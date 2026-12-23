@@ -13,6 +13,12 @@ Downbeat Interactive is a small indie studio specializing in casual mobile games
 
 ## 🕹️ Our Games
 
+### In Development
+
+- **[Driftline](https://downbeat.games/games/driftline/)** — Flight automation
+  - Write Python-like code to fly a survey ship, manage power and diagnose faults.
+  - [Play in a desktop browser or download for Windows, Linux or macOS](https://downbeat-interactive.itch.io/driftline).
+
 ### Released Games
 
 - **[Dandy Drift](https://downbeat.games/dandy-drift)** (November 2020)

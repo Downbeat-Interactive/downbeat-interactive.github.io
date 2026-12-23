@@ -15,6 +15,19 @@ export default [
     },
 
     {
+        id: 'driftline',
+        title: 'Driftline',
+        subtitle: 'Program a survey ship',
+        bannerImg: '/games/driftline/cover.png',
+        url: '/games/driftline/',
+        nScreens: 0,
+        videoUrl: '',
+        videoDimensions: [undefined, undefined],
+        releaseDate: '',
+        description: 'Write Python-like code to fly through asteroid belts and abandoned shipyards. Manage reactor power, diagnose electrical faults and turn your first script into a five-processor flight computer. <a href="https://downbeat-interactive.itch.io/driftline">Play free on itch.io</a>'
+    },
+
+    {
         id: 'scoundrel',
         title: 'Scoundrel Cards',
         subtitle: 'Playable Web Card Game',
