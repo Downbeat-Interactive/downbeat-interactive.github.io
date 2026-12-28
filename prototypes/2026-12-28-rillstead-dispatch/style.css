@@ -124,7 +124,7 @@ body[data-time="Evening"] #window { fill: #ffdc7a; }
 .route.fixed { color: #086561; }
 .route.covered { color: #155d88; }
 .route.fixed path + path, .route.covered path + path { stroke-dasharray: none; }
-.route.fault path + path { animation: signal 1.55s linear infinite; stroke-width: 8; }
+.route.fault path + path { animation: signal 1.55s linear 2; stroke-width: 8; }
 .route circle { fill: currentColor; stroke: #fffbdf; stroke-width: 3; }
 .route text { font: bold 23px var(--mono); text-anchor: middle; fill: white; }
 @keyframes signal { to { stroke-dashoffset: -38; } }
@@ -206,10 +206,11 @@ body[data-time="Evening"] #window { fill: #ffdc7a; }
 .priority .ico { height: 1.55em; width: 1.55em; }
 .priority small { margin: 0 0 .22rem; }
 .priority b { margin-left: auto; background: var(--ink); color: var(--paper); white-space: nowrap; }
+.projection { display: none; }
 .ticket { padding: 1.15rem 1.25rem; flex: 1; display: flex; flex-direction: column; }
 .ticket h2 { display: flex; align-items: center; flex-wrap: wrap; gap: .4em; }
 .link { padding: .3rem; font-size: .9rem; color: var(--teal); border: none; background: transparent; }
-.link:disabled { opacity: 0; background: transparent; }
+.link:disabled { background: transparent; font-size: .8rem; }
 .caller { color: var(--soft); margin-top: .3rem; }
 .quote { font: 1.16rem/1.36 var(--serif); margin: .75rem 0; }
 .trace, .job, .waiting { margin: .55rem 0 0; }
@@ -315,6 +316,23 @@ dialog::backdrop { background: #0c282fd6; }
 }
 @media (max-width: 770px) {
   body { max-width: 630px; }
+  .projection {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .2rem;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: .86rem;
+    padding: .5rem;
+  }
+  .projection.loss strong { color: #ffab95; }
+  .ticket button, #dispatch button { scroll-margin-top: 4rem; }
+  #dispatch .primary { flex-direction: column; gap: .15rem; }
+  #dispatch small { margin: 0; }
   .mast { padding: .75rem 0; }
   .brand { gap: .4rem; }
   .brand > svg { width: 2rem; height: 2.5rem; }
@@ -346,8 +364,8 @@ dialog::backdrop { background: #0c282fd6; }
   body { padding: 0 8px; }
   .mast { padding: .5rem .15rem; }
   .brand h1 { font-size: clamp(1.22rem, 5.9vw, 1.72rem); }
-  .brand span { font-size: clamp(.52rem, 2.25vw, .68rem); }
-  nav button { font-size: .7rem; padding: .1rem; }
+  .brand span { font-size: .7rem; letter-spacing: 0; }
+  nav button { font-size: .8125rem; padding: .1rem; }
   nav { gap: .5rem; }
   .when .week, .meter .ico { display: none; }
   .trace button, .water button { min-height: 44px; }
@@ -356,15 +374,18 @@ dialog::backdrop { background: #0c282fd6; }
   .water { padding-top: .65rem; }
   .ticket .caller { margin-top: .1rem; }
   .when, .meter { padding: 0 .15rem; }
-  .when span, .meter span { font-size: .64rem; letter-spacing: 0; }
+  .when span, .meter span { font-size: .75rem; letter-spacing: 0; }
   .when strong, .meter strong { font-size: 1.08rem; }
+  .place { width: 45%; }
+  .landmark { width: 42%; }
+  .place[aria-pressed="true"]::before { width: 38%; }
   .sign { font-size: clamp(.78rem, 3.55vw, .96rem); top: 74%; padding: 3px; border-radius: 6px; gap: .24em; }
-  .sign b { font-size: .68rem; padding: .35em; }
+  .sign b { font-size: .75rem; padding: .25em; }
   .route text { font-size: 27px; }
   .route circle { r: 20px; }
   .place[aria-pressed="true"]::before { border-width: 2px; box-shadow: 0 0 0 2px #fffbed; }
   .place[aria-pressed="true"] .sign { box-shadow: 0 0 0 2px #fffbed; }
-  .map-note { font-size: clamp(.7rem, 3vw, .83rem); padding: .6rem .45rem; }
+  .map-note { font-size: clamp(.75rem, 3vw, .83rem); padding: .6rem .45rem; }
   .priority { font-size: 1rem; gap: .55rem; }
   .priority small, .caller { font-size: .72rem; }
   .ticket, .priority { padding: .65rem .8rem; }
@@ -381,8 +402,14 @@ dialog::backdrop { background: #0c282fd6; }
 @media (max-width: 370px) {
   .brand > svg, .row .ico, #dispatch .primary .ico { display: none; }
   .priority { padding: .65rem .45rem; }
-  .map-note { font-size: .67rem; }
-  .sign { top: 70%; font-size: .76rem; }
+  .map-note { font-size: .75rem; }
+  .sign { top: 70%; font-size: .78rem; gap: .15em; padding: 2px; }
+  .projection { font-size: .8125rem; }
+  .trace button { padding: .5rem; }
+  .job { padding-top: .45rem; margin-top: .35rem; }
+  .waiting { padding: .4rem; }
+  .row { margin-top: .35rem; }
+  .map-note span + span { text-align: right; }
   .ticket { padding: .55rem; }
   .ticket h2 { font-size: 1.5rem; }
   .map-note .ico { display: none; }
