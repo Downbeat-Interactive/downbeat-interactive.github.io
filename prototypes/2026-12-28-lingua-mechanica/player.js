@@ -10,6 +10,8 @@ const decoder = new TextDecoder();
 let game, columns, rows, last;
 let previous = [];
 let buttons = [];
+const joints = document.querySelector('#joints');
+let elbows = [];
 let layout = '';
 
 // Copy audio out of Wasm during the call. A replay replaces just the speech,
@@ -107,16 +109,33 @@ function paint(pointer, width, height) {
   }
 }
 
+function joint(number, x, y, orientation) {
+  elbows.push({number, x, y, orientation});
+}
+
 function button(code, pointer, length, selected, tool) {
   const label = decoder.decode(new Uint8Array(game.memory.buffer, pointer, length));
   buttons.push({code, label, selected, tool});
 }
 
 function controls(paused) {
-  const next = JSON.stringify([buttons, paused]);
+  const next = JSON.stringify([buttons, paused, elbows, columns, rows]);
   if (layout === next) return;
   layout = next;
   const focus = document.activeElement.dataset.code;
+  joints.replaceChildren();
+  for (const {number, x, y, orientation} of elbows) {
+    const element = document.createElement('button');
+    const ports = ['up and right', 'down and right', 'down and left', 'up and left'];
+    element.setAttribute('aria-label', 'Turn elbow ' + number + ', pointing ' + ports[orientation]);
+    element.dataset.code = 48 + number;
+    element.style.left = ((x - 4) * 100 / columns) + '%';
+    element.style.top = ((y - 1) * 100 / rows) + '%';
+    element.style.width = (900 / columns) + '%';
+    element.style.height = (300 / rows) + '%';
+    joints.append(element);
+    if (element.dataset.code === focus) element.focus({preventScroll: true});
+  }
   actions.replaceChildren();
   tools.replaceChildren();
   for (const {code, label, selected, tool} of buttons) {
@@ -134,12 +153,14 @@ function controls(paused) {
     (tool ? tools : actions).append(element);
     if (String(code) === focus) element.focus({preventScroll: true});
   }
-  hint.textContent = paused ? 'Paused until you act' :
+  hint.textContent = elbows.length ? 'Tap an elbow to turn it clockwise, or press 1–4. Follow the flow from the left.' :
+    paused ? 'Paused until you act' :
     actions.childElementCount > 1 ? '← →  Select    ·    Enter  Act' : '';
 }
 
 function draw(elapsed) {
   buttons = [];
+  elbows = [];
   const paused = game.frame(elapsed, columns + 4, rows + 6);
   controls(paused);
 }
@@ -155,14 +176,14 @@ function animate() {
   requestAnimationFrame(animate);
 }
 
-function input(code, forward) {
+function input(code, forward, vertical) {
   unlock();
   const now = Math.round(performance.now());
   draw(now - last);
   last = now;
   if (forward !== undefined) {
     document.activeElement.blur();
-    game.select(forward);
+    game.select(forward, vertical);
   } else if (game.command(code)) {
     location.assign(archive.href);
     return;
@@ -179,16 +200,16 @@ function keydown(event) {
   }
   const arrow = ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].indexOf(key);
   const code = ({Enter: 10, Escape: 27})[key] ||
-    (key.length === 1 && /[a-z12? ]/i.test(key) ? key.toLowerCase().codePointAt(0) : 0);
+    (key.length === 1 && /[a-z1-4? ]/i.test(key) ? key.toLowerCase().codePointAt(0) : 0);
   if (!code && arrow < 0) return;
   event.preventDefault();
-  if (!event.repeat) input(code, arrow < 0 ? undefined : arrow >= 2);
+  if (!event.repeat) input(code, arrow < 0 ? undefined : arrow >= 2, key === 'ArrowUp' || key === 'ArrowDown');
 }
 
 async function start() {
-  const response = await fetch('game.wasm');
+  const response = await fetch('game.wasm' + new URL(import.meta.url).search);
   if (!response.ok) throw Error('Game download failed (' + response.status + ')');
-  const host = {paint, button, play, stop, has_audio: () => !!Audio};
+  const host = {paint, joint, button, play, stop, has_audio: () => !!Audio};
   const {instance} = await WebAssembly.instantiate(await response.arrayBuffer(), {host});
   game = instance.exports;
   resize();

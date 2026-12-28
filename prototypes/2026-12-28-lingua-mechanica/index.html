@@ -6,8 +6,8 @@
   <title>Lingua Mechanica | Downbeat Interactive</title>
   <meta name="description" content="Your first shift as station engineer. Two checks before the last flight to Earth.">
   <meta name="theme-color" content="#071420">
-  <link rel="stylesheet" href="player.css">
-  <script type="module" src="player.js"></script>
+  <link rel="stylesheet" href="player.css?v=991951834">
+  <script type="module" src="player.js?v=991951834"></script>
 </head>
 <body>
   <main aria-label="Lingua Mechanica">
@@ -17,7 +17,10 @@
     </nav>
     <p id="status" role="status">Loading the station…</p>
     <noscript>Enable JavaScript to play.</noscript>
-    <pre id="terminal" aria-label="Service terminal"></pre>
+    <div id="face">
+      <pre id="terminal" aria-label="Service terminal"></pre>
+      <div id="joints"></div>
+    </div>
     <footer>
       <div id="actions" role="group" aria-label="Actions"></div>
       <p id="hint"></p>

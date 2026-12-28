@@ -65,6 +65,19 @@ kbd {
 }
 #tools kbd { padding: 0; }
 #tools button:disabled { cursor: default; }
+#face { position: relative; }
+#joints button {
+  position: absolute;
+  min-height: 0;
+  background: transparent;
+  padding: 0;
+  border: 1px solid #f5a46688;
+}
+#joints button:hover, #joints button:focus-visible {
+  border-color: var(--copper);
+  background: #f5a46614;
+}
+#joints button:active { background: #f5a46638; }
 #terminal, #measure {
   font: inherit;
   line-height: 1.2;
