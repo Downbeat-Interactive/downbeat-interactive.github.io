@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#183d42">
+  <title>Rillstead Dispatch | Downbeat Interactive</title>
+  <meta name="description" content="Dispatch two water crews across a river town. Trace calls, repair shared lines and keep five days of promises to six neighborhoods.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <path id="drop" d="M12 2C10 6 4.8 11.2 4.8 15a7.2 7.2 0 0014.4 0C19.2 11.2 14 6 12 2Z M8.5 15a3.5 3.5 0 003.5 3.5"/>
+      <path id="crew" d="M3 17v-2a9 9 0 016-8V5q3-1 6 0v2a9 9 0 016 8v2M9 7v5m6-5v5M2 17h20v3H2Z"/>
+      <path id="heart" d="M12 21 3.5 12C-1 6 7.5 0 12 6.5 16.5 0 25 6 20.5 12Z"/>
+      <path id="radio" d="M6 7h12q1 0 1 1v13H5V8q0-1 1-1m1 0V2m5 5V5h4v2M9 11h6m-6 4h6m-6 3h6"/>
+      <path id="reset" d="M4 11a8 8 0 118 9 8 8 0 01-6-3M4 5v6h6"/>
+      <path id="back" d="M9 5 3 11l6 6m-6-6h11a6 6 0 016 6v2"/>
+      <path id="arrow" d="M3 12h17m-7-7 7 7-7 7"/>
+      <path id="spanner" d="M14 4a5.5 5.5 0 00-2 6l-9 9a2 2 0 003 3l9-9a5.5 5.5 0 006-2 6 6 0 001-5l-4 4-4-4 4-4a6 6 0 00-4 2Z"/>
+      <path id="patch" d="M7 16H2V8h5m10 0h5v8h-5M7 5h10v14H7ZM10 12h4m-2-2v4"/>
+      <path id="book" d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>
+      <path id="star" d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"/>
+      <path id="check" d="m4 12 5 5L20 6"/>
+      <path id="cross" d="m6 6 12 12M18 6 6 18"/>
+      <!-- Six clickable landmarks, drawn in the same coordinate system as the map. -->
+      <g id="window" fill="#8ed0d0">
+        <path d="M-5-7H5V7H-5Z"/><path d="M-5-2H5" stroke-width="1.6"/>
+      </g>
+      <g id="awning" fill="#fff5d3">
+        <path d="M-38 0H38l7 14q-1 11-10 5-6 6-14 0-7 6-14 0-7 6-14 0-7 6-14 0-7 6-14 0-9 6-10-5Z"/>
+        <path d="M-38 1l-6 14q0 8 10 3l5-17Zm19 0-3 17q7 5 15 0l1-17ZM6 1l1 17q7 5 15 0L19 1Zm23 0 5 17q10 5 10-3L38 1Z" stroke="none" fill="currentColor"/>
+      </g>
+      <g id="site0">
+        <path d="M20-28v-15h13v18" fill="#cd7954"/>
+        <path d="M-38-17H38V35H-38Z" fill="#ffd183"/>
+        <path d="M-45-12l10-23h68l12 23Z" fill="#d86743"/>
+        <path d="M-28 11H7V29H-28Zm44-1h13v25H16Z" fill="#7fb3b7"/>
+        <use href="#awning" y="-10" color="#ed6648"/>
+        <ellipse cy="-24" rx="21" ry="12" fill="#fff3c7"/>
+        <path d="M-13-23q1-8 13-8t13 8q0 5-13 5t-13-5Z" fill="#e9aa4e"/>
+        <path d="M-6-29l3 5m4-5 3 5" stroke="#fff3c7"/>
+      </g>
+      <g id="site1">
+        <path d="M-47 35v-45h94v45Z" fill="#fffae0"/>
+        <path d="M-49-10v-8h98v8Z" fill="#e06d54"/>
+        <path d="M-17 35v-69h34v69Z" fill="#ffe5b2"/>
+        <path d="M-20-35v-7h40v7Z" fill="#eb7258"/>
+        <path d="M-5-28H5v7h7v10H5v7H-5v-7h-7v-10h7Z" fill="#cb4737" stroke="none"/>
+        <path d="M-9 35V11H9v24M0 11v24" fill="#87cccd"/>
+        <use href="#window" x="-32" y="3"/><use href="#window" x="32" y="3"/>
+        <use href="#window" x="-32" y="23"/><use href="#window" x="32" y="23"/>
+        <path d="M-15 9V3h30v6Z" fill="#e06d54"/>
+      </g>
+      <g id="site2">
+        <path d="M-48 35v-54h32v54Z" fill="#83b1bb"/>
+        <path d="M-19 35v-71h40v71Z" fill="#e79869"/>
+        <path d="M20 35v-60h30v60Z" fill="#ffe1a0"/>
+        <path d="M-51-19v-6h32v6Zm29-17v-6h46v6Zm42 11v-6h33v6Z" fill="#6a8892"/>
+        <g fill="#ffe6a8" stroke-width="2">
+          <path d="M-41-11h7v12h-7Zm0 24h7v12h-7Zm31-37h7v12h-7Zm14 0h7v12H4ZM-10-3h7V9h-7ZM4-3h7V9H4Zm23-11h7v12h-7Zm12 0h6v12h-6ZM27 9h7v12h-7Zm12 0h6v12h-6Z"/>
+        </g>
+        <path d="M-6 35V20H6v15m-20-23h30M-14-9h30" fill="#44747b"/>
+      </g>
+      <g id="site3">
+        <path d="M-44 35v-47h88v47Z" fill="#edb961"/>
+        <path d="M-50-10l9-16h82l9 16Z" fill="#458c93"/>
+        <path d="M-17 35v-55L0-34l17 14v55Z" fill="#ffe4a3"/>
+        <path d="M0-38v-13l18 4-18 6" fill="#e56645"/>
+        <path d="M-22-19 0-38l22 19" stroke-width="5" fill="none"/>
+        <circle cy="-11" r="9" fill="#fffae0"/><path d="M0-17v6l5 2" fill="none"/>
+        <use href="#window" x="-30" y="7"/><use href="#window" x="30" y="7"/>
+        <path d="M-8 35V12H8v23M0 12v23" fill="#c76b50"/>
+        <path d="M-13 35H13v4h-26Z" fill="#fffae0"/>
+      </g>
+      <g id="site4">
+        <path d="M-37 31v-42M37 31v-42M0-33v-13l18 4-18 6" fill="#ef6b42" stroke-width="4"/>
+        <path d="M-38-12 0-35l38 23Z" fill="#ffcf5d"/>
+        <use href="#awning" y="-14" color="#257f79"/>
+        <path d="M-43 17h86v18h-86Z" fill="#de9458"/>
+        <path d="M-40 25h80M-15 17v17m30-17v17" fill="none"/>
+        <g stroke-width="1.7">
+          <circle cx="-30" cy="13" r="5" fill="#d85536"/><circle cx="-20" cy="13" r="6" fill="#e45d39"/>
+          <circle cx="-5" cy="11" r="7" fill="#86b853"/><circle cx="7" cy="11" r="7" fill="#a0ca69"/>
+          <circle cx="26" cy="11" r="7" fill="#ffca55"/>
+        </g>
+      </g>
+      <g id="site5">
+        <path d="M-45 33V-7L0-37 45-7v40Z" fill="#a2e0d6"/>
+        <path d="M-42-7H42M-23 31V-7L-2-35M23 31V-7L2-35M0-36v27" fill="none"/>
+        <path d="M-44 23q-12-17 6-17 2-21 18-5 8-7 14 9 5-13 19-6 3-21 16-8 17-7 16 13 16 7 1 17Z" fill="#65a658"/>
+        <path d="M-48 23h96v12h-96Z" fill="#d99a65"/>
+        <path d="M-11 35V4h22v31Z" fill="#eef3bc"/><path d="M0 4v31M-48-6 0-39 48-6" fill="none"/>
+        <path d="M-34 6v-8m66 7V0" stroke="#fff8c9"/>
+      </g>
+    </defs>
+  </svg>
+  <header class="mast">
+    <div class="brand">
+      <svg width="50" height="54" viewBox="0 0 50 54" aria-hidden="true">
+        <path d="M25 1C21 10 5 24 5 34a20 20 0 0040 0C45 24 29 10 25 1Z" fill="#137776" stroke="#163b3f" stroke-width="2.6"/>
+        <path d="M10 31q7 6 15 0t15 0M11 39q7 6 14 0t14 0" fill="none" stroke="#fff9dd" stroke-width="3.7" stroke-linecap="round"/>
+      </svg>
+      <h1>Rillstead Dispatch<span>Waterworks emergency desk</span></h1>
+    </div>
+    <nav aria-label="Game tools">
+      <button data-do="guide"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#book"/></svg> How to play</button>
+      <button data-do="restart"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#reset"/></svg> Restart</button>
+    </nav>
+  </header>
+  <main>
+    <noscript>Enable JavaScript to play Rillstead Dispatch.</noscript>
+    <section id="meters" aria-label="Shift and resources"></section>
+    <div class="desk">
+      <section class="atlas" aria-label="Rillstead service map">
+        <div class="map">
+          <svg class="town" viewBox="0 0 760 570" aria-hidden="true">
+            <defs>
+              <pattern id="grass" width="42" height="35" patternUnits="userSpaceOnUse">
+                <path d="M7 14l2 3 3-4m20 14 2-2" fill="none" stroke="#88ab75" stroke-width="1.6" opacity=".6"/>
+                <circle cx="23" cy="5" r="1.4" fill="#b3c78d"/>
+              </pattern>
+              <pattern id="waves" width="68" height="56" patternUnits="userSpaceOnUse">
+                <path d="M12 15h16m5 5h9m-8 22h21" stroke="#d5f2d7" stroke-width="3" opacity=".6" stroke-linecap="round"/>
+              </pattern>
+              <path id="river" d="M401-40C480 67 279 151 361 248S491 359 401 466Q330 546 393 635"/>
+              <path id="roads" d="M-20 36H781M-20 517H781M58-10V600M696-20V600M-30 170H308L299 244 260 311 285 404H-10M795 161H451L489 228 529 294 498 407H782M270-10V112L311 161M495-10V126L452 162M282 407L228 481V600M500 405L527 513V600"/>
+              <g id="tree">
+                <ellipse rx="13" ry="6" cy="2" cx="4" fill="#567b54" opacity=".28"/>
+                <path d="M0 1v-12" stroke="#654e34" stroke-width="4" stroke-linecap="round"/>
+                <path d="M-10-14q0-15 10-15t11 15Q12-4 0-4-11-4-10-14" fill="#589667" stroke="#416f54" stroke-width="1.8"/>
+                <path d="M-6-15q0-9 6-10" stroke="#afd478" stroke-width="4" fill="none" stroke-linecap="round"/>
+              </g>
+              <g id="grove">
+                <use href="#tree" x="2" y="-18"/><use href="#tree" x="20" y="-10"/><use href="#tree" x="-8"/><use href="#tree" x="9" y="7"/>
+              </g>
+              <g id="cottages" stroke="#627258" stroke-width="1.5" stroke-linejoin="round">
+                <path fill="#758c67" opacity=".35" stroke="none" d="M0 0h58l7 6H6Z"/>
+                <path d="M0 0v-15h25V0Zm32 0v-15h23V0Z" fill="#fff2ce"/>
+                <path d="M-2-13 4-24h17l6 11Zm32 0 5-11h16l6 11Z" fill="#c48862"/>
+                <path d="M6-9h4v4H6zm9 0h5v9h-5zm22 0h6v9h-6zm10 0h4v4h-4z" fill="#769694"/>
+              </g>
+              <g id="bridge">
+                <path d="M-87-19h174v38H-87Z" fill="#ffe9b1" stroke="#967d55" stroke-width="3"/>
+                <path d="M-81-13H81M-81 13H81" stroke="#d7b97d" stroke-width="3"/>
+                <path d="M-84-23v10m0 26v10m168-46v10m0 26v10" stroke="#745f47" stroke-width="8"/>
+              </g>
+              <g id="boat" stroke="#2b5c5c" stroke-width="2" stroke-linejoin="round">
+                <path d="M-9 14q-6-23 9-35 15 12 9 35Q0 19-9 14" fill="#fff6dc"/>
+                <path d="M-5 10V-4H5v14Z" fill="#e97e52"/><path d="M-4 21v5m9-5v11" stroke="#d8fcf6" stroke-linecap="round"/>
+              </g>
+            </defs>
+            <path fill="#cadd9d" d="M0 0h760v570H0z"/>
+            <path fill="#b1cf8a" d="M0 0h113L51 124 0 153ZM600 0h160v270l-56-55-10-132zM0 338l114 64-69 168H0zM495 570l179-136 86 41v95z"/>
+            <path fill="url(#grass)" d="M0 0h760v570H0z"/>
+            <g fill="none" stroke-linejoin="round">
+              <use href="#roads" stroke="#c1b783" stroke-width="21"/>
+              <use href="#roads" stroke="#f9e7b8" stroke-width="17"/>
+              <use href="#river" stroke="#789e73" stroke-width="126"/>
+              <use href="#river" stroke="#f7df99" stroke-width="118"/>
+              <use href="#river" stroke="#419da4" stroke-width="104"/>
+              <use href="#river" stroke="#67c6cb" stroke-width="94"/>
+              <use href="#river" stroke="url(#waves)" stroke-width="86"/>
+            </g>
+            <use href="#bridge" x="395" y="90"/><use href="#bridge" x="394" y="280"/><use href="#bridge" x="397" y="470"/>
+            <use href="#boat" transform="translate(349 182) rotate(18)"/>
+            <use href="#boat" transform="translate(437 389) rotate(198)"/>
+            <use href="#grove" x="14" y="89"/><use href="#tree" x="20" y="129"/>
+            <use href="#cottages" x="82" y="31"/><use href="#grove" x="285" y="72"/>
+            <use href="#grove" x="500" y="63"/><use href="#cottages" x="608" y="31"/>
+            <use href="#grove" x="732" y="104"/><use href="#tree" x="733" y="137"/>
+            <use href="#grove" x="88" y="219"/><use href="#cottages" x="221" y="212"/>
+            <use href="#tree" x="286" y="245"/><use href="#tree" x="468" y="219"/>
+            <use href="#cottages" x="611" y="211"/><use href="#grove" x="718" y="260"/>
+            <use href="#cottages" transform="translate(39 240) rotate(90)"/>
+            <use href="#tree" x="79" y="304"/><use href="#tree" x="684" y="298"/>
+            <use href="#grove" x="303" y="336"/><use href="#tree" x="345" y="359"/>
+            <use href="#cottages" x="67" y="391"/><use href="#grove" x="239" y="392"/>
+            <use href="#grove" x="525" y="396"/><use href="#cottages" x="602" y="393"/>
+            <use href="#grove" x="731" y="376"/><use href="#grove" x="12" y="481"/>
+            <use href="#tree" x="294" y="502"/><use href="#tree" x="473" y="523"/>
+            <use href="#cottages" x="265" y="558"/><use href="#cottages" x="447" y="562"/>
+            <use href="#grove" x="84" y="558"/><use href="#grove" x="690" y="558"/>
+            <g id="links"></g>
+          </svg>
+          <div id="sites"></div>
+        </div>
+        <div class="map-note" id="mapNote"></div>
+      </section>
+      <section id="desk" aria-label="Selected call and crew orders"></section>
+    </div>
+    <section id="dispatch" aria-label="Shift forecast"></section>
+    <p id="announce" role="status" class="sr"></p>
+  </main>
+  <footer>
+    <a href="../">← Daily Prototypes</a>
+    <span>Downbeat Interactive</span>
+  </footer>
+  <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+</body>
+</html>
