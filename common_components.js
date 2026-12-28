@@ -41,6 +41,10 @@ class NavigationMenu extends React.Component {
     }), "    About Us")), /*#__PURE__*/React.createElement(GamesDropdown, {
       data: this.props.data
     }), /*#__PURE__*/React.createElement("li", null, /*#__PURE__*/React.createElement("a", {
+      href: "/prototypes/"
+    }, /*#__PURE__*/React.createElement("i", {
+      class: "fas fa-flask"
+    }), "    Daily Prototypes")), /*#__PURE__*/React.createElement("li", null, /*#__PURE__*/React.createElement("a", {
       target: "_blank",
       href: "https://us7.list-manage.com/contact-form?u=38cc654b1acbc51ccf30871b4&form_id=e7f0d3184720285b9c1a3012f721277c"
     }, /*#__PURE__*/React.createElement("i", {

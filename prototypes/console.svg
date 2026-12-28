@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 208 152" shape-rendering="crispEdges">
+  <defs>
+    <path id="star" d="M-1-5h2v4h4v2H1v4h-2V1h-4v-2h4z"/>
+    <g id="key"><circle cy="2" r="6" fill="#272447"/><circle r="6" fill="#ff7897"/><path d="M-3-3h5v1h-5z" fill="#ffced4"/></g>
+  </defs>
+  <g fill="#73f6cd">
+    <use href="#star" x="24" y="26"/><use href="#star" x="184" y="119"/>
+    <path d="M11 92h3v3h-3zM158 9h3v3h-3zM61 140h3v3h-3z"/>
+  </g>
+  <g fill="#ffce7b"><use href="#star" x="193" y="34"/><use href="#star" x="132" y="133"/></g>
+  <g transform="rotate(-10 104 76)">
+    <rect x="19" y="37" width="170" height="86" rx="14" fill="#544690"/>
+    <rect x="19" y="30" width="170" height="86" rx="14" fill="#aaa0ff" stroke="#d1caff" stroke-width="2"/>
+    <rect x="54" y="37" width="100" height="72" rx="6" fill="#211f44"/>
+    <path fill="#544adb" d="M60 43h88v60H60z"/>
+    <path fill="#9982fd" d="M60 62h88v41H60z"/>
+    <path fill="#fa87ac" d="M60 71h88v32H60z"/>
+    <circle cx="105" cy="71" r="14" fill="#ffda89"/>
+    <path fill="#514497" d="M60 76l12-12 28 28 29-29 19 19v21H60z"/>
+    <path fill="#242352" d="M60 69l30 28h25l33-26v32H60z"/>
+    <path fill="#78ffdc" d="M60 79l35 10h18l35-10v3l-33 9H94L60 82z"/>
+    <path fill="#fff" d="M71 50h2v2h-2zM83 56h2v2h-2zM127 49h2v2h-2zM137 55h2v2h-2z"/>
+    <path fill="#302959" d="M33 62h7v7h7v7h-7v7h-7v-7h-7v-7h7z"/>
+    <use href="#key" x="165" y="77"/><use href="#key" x="178" y="68"/>
+  </g>
+</svg>

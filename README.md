@@ -11,6 +11,8 @@ Downbeat Interactive is a small indie studio specializing in casual mobile games
 
 **Contact:** [contact@downbeat.games](mailto:contact@downbeat.games)
 
+See [Daily Prototypes](prototypes/README.md) for the game starters and publishing workflow.
+
 ## 🕹️ Our Games
 
 ### In Development

@@ -35,6 +35,7 @@ class NavigationMenu extends React.Component{
               <a href="/about/"><i class="fas fa-info-circle"></i>    About Us</a>
             </li>
               <GamesDropdown data={this.props.data}/>
+            <li><a href="/prototypes/"><i class="fas fa-flask"></i>    Daily Prototypes</a></li>
             <li><a target = "_blank" href="https://us7.list-manage.com/contact-form?u=38cc654b1acbc51ccf30871b4&form_id=e7f0d3184720285b9c1a3012f721277c">
                 <i class="fas fa-envelope"></i>    Contact Us</a></li>
             <li> <a target="_blank"
