@@ -9,7 +9,8 @@ const finish = document.querySelector('#finish');
 const retry = document.querySelector('button');
 const cue = document.querySelector('#cue span');
 const params = new URLSearchParams(location.search);
-const survival = params.get('survival') === '1';
+const survival = params.get('survival') === '1' ||
+  (params.get('hazards') !== '1' && params.get('classic') !== '1');
 const single = !survival && params.get('hazards') === '1';
 const variant = survival || single;
 const touchCue = variant ? 'Tap to boost · Drag to redirect' : cue.textContent;
