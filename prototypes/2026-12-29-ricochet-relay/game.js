@@ -91,7 +91,21 @@ function reset() {
 // Patrols run along the short axis and rotate with the court.
 const along = p => width < height ? p.x : p.y;
 const across = p => width < height ? p.y : p.x;
-const onLane = (h, pos = h.pos) => width < height ? { x: pos, y: h.lane } : { x: h.lane, y: pos };
+
+// The rail bends as the hazard travels. Fade in from zero lateral velocity.
+function laneAt(h, pos, ahead = 0) {
+  if (!h.sweep) return h.lane;
+  const { distance, reach, period } = h.sweep;
+  const run = distance + ahead;
+  const t = Math.min(1, run / 420);
+  const bend = .65 * Math.cos(Math.PI * (pos - 48) / 264);
+  return h.lane + reach * t * t * (3 - 2 * t) * Math.sin(2 * Math.PI * run / period + bend);
+}
+
+function onLane(h, pos = h.pos) {
+  const lane = laneAt(h, pos);
+  return width < height ? { x: pos, y: lane } : { x: lane, y: pos };
+}
 
 function addHazard(lane, pos) {
   if (pos === undefined) {
@@ -132,12 +146,14 @@ function patrolDistance(h, seconds, advance = false) {
 
 function moveHazard(h, step) {
   // Slow with the ball during a drag, independently of the real-time countdown.
-  h.pos += h.direction * patrolDistance(h, step / SPEED, true);
+  const distance = patrolDistance(h, step / SPEED, true);
+  if (h.sweep) h.sweep.distance += distance;
+  h.pos += h.direction * distance;
   if (h.pos < h.from || h.pos > h.to) {
     h.pos = clamp(h.pos, h.from, h.to);
     h.direction *= -1;
   }
-  const touching = Math.hypot(along(ball) - h.pos, across(ball) - h.lane) <= R + DANGER;
+  const touching = Math.hypot(along(ball) - h.pos, across(ball) - laneAt(h, h.pos)) <= R + DANGER;
   if (touching && !h.inside && clock >= h.ready) {
     const contact = onLane(h);
     changeTime(-COST, contact);
@@ -148,8 +164,13 @@ function moveHazard(h, step) {
   h.inside = touching;
 }
 
+// Keep even the widest part of a future sweep clear of the star.
+function laneGap(h, goal) {
+  return Math.max(0, Math.abs(across(goal) - h.lane) - (h.sweep?.reach ?? 0));
+}
+
 function rail(h, goal) {
-  const gap = Math.sqrt(Math.max(0, 65 ** 2 - (across(goal) - h.lane) ** 2));
+  const gap = Math.sqrt(Math.max(0, 65 ** 2 - laneGap(h, goal) ** 2));
   return {
     from: gap && along(goal) < h.pos ? Math.max(48, along(goal) + gap) : 48,
     to: gap && along(goal) > h.pos ? Math.min(312, along(goal) - gap) : 312
@@ -163,11 +184,12 @@ function riskyShot(turn, goal, leg) {
     const span = to - from;
     for (let i = 0; i <= 12; i++) {
       const f = i / 12, seconds = (turn.moved + leg * f) / SPEED;
-      const phase = (h.pos - from + h.direction * patrolDistance(h, seconds)) % (2 * span);
+      const distance = patrolDistance(h, seconds);
+      const phase = (h.pos - from + h.direction * distance) % (2 * span);
       const pos = to - Math.abs(Math.abs(phase) - span);
       const u = along(turn) + f * (along(goal) - along(turn));
       const v = across(turn) + f * (across(goal) - across(turn));
-      if (Math.hypot(u - pos, v - h.lane) < R + DANGER + 9) return true;
+      if (Math.hypot(u - pos, v - laneAt(h, pos, distance)) < R + DANGER + 9) return true;
     }
     return false;
   });
@@ -190,7 +212,7 @@ function nextGoal() {
       y: 44 + (height - 88) * (i < 0 ? Math.random() : Math.floor(i / 5) / 6)
     };
     const d = distance(ball, goal);
-    if (d < 100 || hazards.some(h => distance(onLane(h), goal) < 90) ||
+    if (d < 100 || hazards.some(h => Math.hypot(along(goal) - h.pos, laneGap(h, goal)) < 90) ||
         coast.some(p => distance(p, goal) < STAR + R + 5)) continue;
     for (const turn of turns) {
       const leg = distance(turn, goal);
@@ -215,6 +237,9 @@ function hitStar() {
     changeTime(BONUS, target);
     const lane = { 3: 138, 8: 414, 15: 276 }[points];
     if (lane) addHazard(lane);
+    // The outside rails sweep in opposite phases. The center stays straight.
+    if (points === 12) hazards[0].sweep = { distance: 0, reach: 66, period: 820 };
+    if (points === 22) hazards[1].sweep = { distance: 0, reach: 70, period: -1070 };
   }
 
   if (variant) {
@@ -334,7 +359,7 @@ function stroke(e) {
   if (!drag || e.pointerId !== drag.id || drag.used) return;
   const p = position(e), dx = p.x - drag.x, dy = p.y - drag.y;
   const length = Math.hypot(dx, dy);
-  if (variant ? Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 8 : length < 7) return;
+  if (variant ? Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < drag.threshold : length < 7) return;
   if (variant && !drag.drawn) play('draw', drag.x / width);
   drag.drawn = true;
   const vx = dx / length, vy = dy / length;
@@ -362,7 +387,7 @@ canvas.onpointerdown = e => {
   aim = null;
   cue.textContent = touchCue;
   drag = { ...position(e), id: e.pointerId, until: performance.now() + 880,
-    sx: e.clientX, sy: e.clientY, start: e.timeStamp };
+    sx: e.clientX, sy: e.clientY, start: e.timeStamp, threshold: e.pointerType === 'touch' ? 18 : 8 };
 };
 canvas.onpointermove = stroke;
 canvas.onpointerup = e => {
@@ -370,8 +395,8 @@ canvas.onpointerup = e => {
   stroke(e);
   if (variant) {
     unlock();
-    // An 8px drag owns its whole gesture, even if it returns to the start.
-    if (!drag.drawn && e.timeStamp - drag.start <= 220 && clock >= boostUntil + .32) {
+    // Finger drift leaves the live reflector alone. Once drawn, a swipe can't boost.
+    if (!drag.drawn && e.timeStamp - drag.start <= 300 && clock >= boostUntil + .32) {
       running = true;
       boostUntil = clock + .54;
       play('boost', ball.x / width);
@@ -604,7 +629,16 @@ function paintBall() {
 function paintHazard(h) {
   const { x, y } = onLane(h);
   const a = onLane(h, h.from), b = onLane(h, h.to);
-  segment(a.x, a.y, b.x, b.y, '#ff869d55', 1.4);
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  const steps = h.sweep ? 16 : 1;
+  for (let i = 1; i <= steps; i++) {
+    const p = onLane(h, h.from + (h.to - h.from) * i / steps);
+    ctx.lineTo(p.x, p.y);
+  }
+  ctx.strokeStyle = '#ff869d55';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
   for (const end of [a, b]) disk(end.x, end.y, 2.6, '#ff879c');
 
   const flash = clamp((h.ready - clock) / .85, 0, 1);
