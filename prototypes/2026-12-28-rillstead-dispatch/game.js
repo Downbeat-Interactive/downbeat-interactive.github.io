@@ -317,14 +317,22 @@ function firstCall() {
 }
 
 function bridge(p) {
+  // At this first choice there are no other orders. Preview either handoff
+  // with the same restock and capacity rules used when ending the shift.
+  const preview = orders => {
+    const plan = project({...game, orders});
+    return `<span>${count(plan.water + plan.restock, 'reserve')} next shift</span>`;
+  };
   return `${speaker('Bell Bridge', 'map')}
     <h2>One break. Two dry taps.</h2>
     <p>The clinic shares the bakery’s pipe.</p>
-    <div class="actions">
-      ${button('both', icon('spanner') + 'Fix both taps<small>2 of 2 crews</small>', 'primary', 0)}
-      ${button('water', icon('drop') + 'Supply bakery' + cost(p.water, 'reserve'), 'secondary', 0)}
+    <div class="actions routes">
+      ${button('both', icon('spanner') + 'Fix both taps<small>2 of 2 crews</small>' +
+        preview([['repair', 0], ['repair', 0]]), 'primary', 0)}
+      ${button('water', icon('drop') + 'Supply bakery' + cost(p.water, 'reserve') +
+        preview([['water', 0]]), 'secondary', 0)}
     </div>
-    <p class="fine">A delivery lasts one shift.</p>
+    <p class="fine">A one-shift delivery lets crews restock.</p>
     ${townLink()}`;
 }
 

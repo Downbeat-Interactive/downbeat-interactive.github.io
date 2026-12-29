@@ -123,6 +123,8 @@ button:disabled { opacity: .56; cursor: default; }
 button small, .primary .ico:last-child { margin-left: auto; white-space: nowrap; font-size: .88em; font-weight: 550; }
 .link { color: var(--teal); font-size: .94rem; }
 .fine { color: var(--quiet); font-size: .92rem; font-weight: 500; }
+.routes button { display: grid; grid-template-columns: auto 1fr auto; row-gap: 5px; }
+.routes button span { grid-column: 2 / -1; font-size: .86em; font-weight: 500; }
 .actions + .fine, button + .fine { margin-top: 17px; }
 .actions + .link, .fine + .link { margin-top: 12px; }
 .secondary + button, .primary + .secondary, .actions + .secondary { margin-top: 13px; }
@@ -284,6 +286,7 @@ summary { font-weight: 650; padding: 9px 0; color: var(--teal); }
     padding: 0 0 4svh;
   }
   #atlas { order: -1; max-width: min(100%, 58svh); margin: 0 auto; }
+  [data-view="bridge"] #atlas { max-width: min(100%, 120svh - 610px); }
   #desk { width: min(87%, 390px); text-align: center; }
   h2 { font-size: clamp(34px, 9vw, 46px); }
   #desk .actions { margin: 24px auto 0; max-width: 100%; }
@@ -319,7 +322,7 @@ summary { font-weight: 650; padding: 9px 0; color: var(--teal); }
   .menu .ico { width: 22px; }
   main { padding-bottom: 4px; gap: 6px; }
   #atlas { max-width: min(96%, 51svh); }
-  [data-view="bridge"] #atlas { max-width: min(96%, 47svh); }
+  [data-view="bridge"] #atlas { max-width: min(96%, 40svh); }
   #desk { width: min(92%, 400px); }
   #desk .eyebrow { margin-bottom: 8px; }
   #desk .actions { margin-top: 16px; }
@@ -357,6 +360,10 @@ summary { font-weight: 650; padding: 9px 0; color: var(--teal); }
   .forecast { margin-top: 15px; padding: 0; }
   main, [data-view="town"] main { padding-bottom: 12px; }
   #atlas { max-width: 109svh; }
+}
+@media (min-width: 761px) and (min-height: 521px) {
+  [data-view="bridge"] #atlas { max-width: 106svh; }
+  [data-view="bridge"] h2 { font-size: clamp(38px, min(4.25vw, 8svh), 60px); }
 }
 @media (min-width: 550px) and (max-height: 520px) {
   body { width: 97%; font-size: 15px; }
@@ -396,6 +403,7 @@ summary { font-weight: 650; padding: 9px 0; color: var(--teal); }
   .sign { font-size: 12px; top: 77%; padding: 2px 5px; }
 }
 @media (max-width: 360px), (min-width: 550px) and (max-height: 520px) and (max-width: 640px) {
+  .routes button { padding-inline: 12px; }
   .forecast [data-do="end"] .ico { display: none; }
 }
 @media (max-height: 360px) and (min-width: 550px) {
