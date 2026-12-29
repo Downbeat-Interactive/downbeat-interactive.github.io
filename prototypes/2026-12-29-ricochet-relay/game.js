@@ -17,6 +17,7 @@ const touchCue = variant ? 'Tap to boost · Drag to redirect' : cue.textContent;
 const quiet = matchMedia('(prefers-reduced-motion: reduce)');
 const R = 10, STAR = 25, DURATION = survival ? 30 : 45, SPEED = 222;
 const DANGER = 20, PATROL = 40, BONUS = 3, COST = 2, CAP = 40;
+const START_SPEED = 12, MAX_SPEED = 60, EASE_SECONDS = 3;
 const hazards = [];
 if (variant) {
   enableSounds();
@@ -98,7 +99,8 @@ function addHazard(lane, pos) {
     const ahead = travel({ ...ball }, 130, bar);
     pos = along(ball) + along(ahead) < 360 ? 312 : 48;
   }
-  hazards.push({ lane, pos, direction: pos >= 180 ? -1 : 1, from: 48, to: 312, inside: false, ready: 0 });
+  hazards.push({ lane, pos, direction: pos >= 180 ? -1 : 1, from: 48, to: 312,
+    speed: survival ? START_SPEED : PATROL, inside: false, ready: 0 });
 }
 
 function changeTime(seconds, where) {
@@ -117,9 +119,20 @@ function changeTime(seconds, where) {
   time.animate({ color: [color, color, '#f8f9ff'] }, 750);
 }
 
+// At 15 stars, patrols aim halfway between their entry speed and the limit.
+// Integrate the same gradual acceleration for real movement and shot prediction.
+function patrolDistance(h, seconds, advance = false) {
+  if (!survival) return PATROL * seconds;
+  const progress = (points - 3) ** 2;
+  const pace = START_SPEED + (MAX_SPEED - START_SPEED) * progress / (progress + 12 ** 2);
+  const gain = (pace - h.speed) * (1 - Math.exp(-seconds / EASE_SECONDS));
+  if (advance) h.speed += gain;
+  return pace * seconds - EASE_SECONDS * gain;
+}
+
 function moveHazard(h, step) {
   // Slow with the ball during a drag, independently of the real-time countdown.
-  h.pos += h.direction * step * PATROL / SPEED;
+  h.pos += h.direction * patrolDistance(h, step / SPEED, true);
   if (h.pos < h.from || h.pos > h.to) {
     h.pos = clamp(h.pos, h.from, h.to);
     h.direction *= -1;
@@ -150,7 +163,7 @@ function riskyShot(turn, goal, leg) {
     const span = to - from;
     for (let i = 0; i <= 12; i++) {
       const f = i / 12, seconds = (turn.moved + leg * f) / SPEED;
-      const phase = (h.pos - from + h.direction * PATROL * seconds) % (2 * span);
+      const phase = (h.pos - from + h.direction * patrolDistance(h, seconds)) % (2 * span);
       const pos = to - Math.abs(Math.abs(phase) - span);
       const u = along(turn) + f * (along(goal) - along(turn));
       const v = across(turn) + f * (across(goal) - across(turn));
