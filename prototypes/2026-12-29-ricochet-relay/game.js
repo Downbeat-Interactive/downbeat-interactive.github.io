@@ -1,3 +1,5 @@
+import { enableSounds, unlock, play } from './sound.js';
+
 const main = document.querySelector('main');
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
@@ -9,22 +11,25 @@ const cue = document.querySelector('#cue span');
 const params = new URLSearchParams(location.search);
 const survival = params.get('survival') === '1';
 const single = !survival && params.get('hazards') === '1';
-const touchCue = survival ? 'Draw a line · Stars add 3s' : cue.textContent;
+const variant = survival || single;
+const touchCue = variant ? 'Tap to boost · Drag to redirect' : cue.textContent;
 const quiet = matchMedia('(prefers-reduced-motion: reduce)');
 const R = 10, STAR = 25, DURATION = survival ? 20 : 45, SPEED = 222;
-const DANGER = 20, BONUS = 3, COST = 3, CAP = 30;
+const DANGER = 20, PATROL = 40, BONUS = 3, COST = 3, CAP = 30;
 const hazards = [];
-if (survival || single) {
+if (variant) {
+  enableSounds();
   const instructions = document.querySelector('#instructions');
   if (survival) instructions.textContent = instructions.textContent.replace('in 45 seconds',
     'before time runs out. Start with 20 seconds. Each star adds three seconds, up to 30');
-  instructions.textContent += ' Avoid the moving red X. It costs three seconds.';
+  instructions.textContent += ' Tap to boost straight ahead. Avoid the red X. It costs three seconds. Tap the title or press M to mute.';
 }
 const mint = '#56ffdb', gold = '#fff364';
 const clamp = (n, low, high) => Math.max(low, Math.min(n, high));
 const digits = n => String(n).padStart(2, '0');
 let width = 360, height = 552;
 let ball, target, points, remaining, running, bar, drag, aim;
+let boostUntil, power;
 let trail = [], effects = [], lastFrame, clock = 0;
 
 // Rotate the same court for wide screens. Resizing never starts a fresh round.
@@ -39,6 +44,7 @@ function fit() {
       [p.x, p.y] = [p.y, p.x];
       if ('vx' in p) [p.vx, p.vy] = [p.vy, p.vx];
     }
+    for (const e of effects) if (e.line) e.line = null;
     drag = aim = null;
   }
   const scale = Math.max(.1, Math.min(main.clientWidth / width, free / height, 2.25));
@@ -60,6 +66,8 @@ function reset() {
   target = { x: width / 2, y: height / 2 };
   hazards.length = 0;
   if (single) addHazard(138, 180);
+  boostUntil = -1;
+  power = 0;
   points = 0;
   remaining = DURATION;
   running = false;
@@ -107,21 +115,82 @@ function changeTime(seconds, where) {
 
 function moveHazard(h, step) {
   // Slow with the ball during a drag, independently of the real-time countdown.
-  h.pos += h.direction * step * 40 / SPEED;
+  h.pos += h.direction * step * PATROL / SPEED;
   if (h.pos < h.from || h.pos > h.to) {
     h.pos = clamp(h.pos, h.from, h.to);
     h.direction *= -1;
   }
   const touching = Math.hypot(along(ball) - h.pos, across(ball) - h.lane) <= R + DANGER;
   if (touching && !h.inside && clock >= h.ready) {
-    changeTime(-COST, onLane(h));
+    const contact = onLane(h);
+    changeTime(-COST, contact);
+    play('hazard', contact.x / width);
+    effects.push({ ...contact, color: '#ff8495', age: 0, size: 42, kind: 'hazard' });
     h.ready = clock + .85;
   }
   h.inside = touching;
 }
 
+function rail(h, goal) {
+  const gap = Math.sqrt(Math.max(0, 65 ** 2 - (across(goal) - h.lane) ** 2));
+  return {
+    from: gap && along(goal) < h.pos ? Math.max(48, along(goal) + gap) : 48,
+    to: gap && along(goal) > h.pos ? Math.min(312, along(goal) - gap) : 312
+  };
+}
+
+// Estimate the return shot in the same court, including the patrol turning at a rail end.
+function riskyShot(turn, goal, leg) {
+  return hazards.some(h => {
+    const { from, to } = rail(h, goal);
+    const span = to - from;
+    for (let i = 0; i <= 12; i++) {
+      const f = i / 12, seconds = (turn.moved + leg * f) / SPEED;
+      const phase = (h.pos - from + h.direction * PATROL * seconds) % (2 * span);
+      const pos = to - Math.abs(Math.abs(phase) - span);
+      const u = along(turn) + f * (along(goal) - along(turn));
+      const v = across(turn) + f * (across(goal) - across(turn));
+      if (Math.hypot(u - pos, v - h.lane) < R + DANGER + 9) return true;
+    }
+    return false;
+  });
+}
+
+function nextGoal() {
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  // Allow time for a stroke. The approach can bank off a wall before the turn.
+  const budget = SPEED * clamp(remaining - .2, .8, 2.05);
+  const coast = [], turns = [];
+  travel({ ...ball }, 240, bar, (p, contact, moved) => {
+    if (moved % 12 === 0) coast.push({ x: p.x, y: p.y });
+    if (moved === 92 || moved === 150) turns.push({ x: p.x, y: p.y, moved });
+  });
+  let best, cost = Infinity;
+  // A finite grid, including safe corners, backs up random samples on a crowded court.
+  for (let i = -24; i < 35; i++) {
+    const goal = {
+      x: 44 + (width - 88) * (i < 0 ? Math.random() : i % 5 / 4),
+      y: 44 + (height - 88) * (i < 0 ? Math.random() : Math.floor(i / 5) / 6)
+    };
+    const d = distance(ball, goal);
+    if (d < 100 || hazards.some(h => distance(onLane(h), goal) < 90) ||
+        coast.some(p => distance(p, goal) < STAR + R + 5)) continue;
+    for (const turn of turns) {
+      const leg = distance(turn, goal);
+      const needed = turn.moved + leg - STAR - R;
+      const miss = Math.max(0, needed - budget, d - 310, Math.min(160, budget * .58) - d);
+      if (miss >= cost) continue;
+      const penalty = miss + (riskyShot(turn, goal, leg) ? 150 : 0);
+      if (!penalty) return goal;
+      if (penalty < cost) { cost = penalty; best = goal; }
+    }
+  }
+  return best;
+}
+
 function hitStar() {
-  effects.push({ ...target, color: gold, age: 0, size: 51 });
+  effects.push({ ...target, color: gold, age: 0, size: 51, kind: 'star' });
+  if (variant) play('star', target.x / width);
   score.textContent = digits(++points);
   score.parentElement.classList.add('pop');
   if (survival) {
@@ -130,18 +199,15 @@ function hitStar() {
     if (lane) addHazard(lane);
   }
 
-  // Never spawn on the ball or a hazard.
-  do {
-    target.x = 44 + Math.random() * (width - 88);
-    target.y = 44 + Math.random() * (height - 88);
-  } while (Math.hypot(target.x - ball.x, target.y - ball.y) < 190 ||
-    hazards.some(h => Math.hypot(along(target) - h.pos, across(target) - h.lane) < 90));
-
-  // Stop the visible rail short of the star so a patrol cannot cover it.
-  for (const h of hazards) {
-    const gap = Math.sqrt(Math.max(0, 65 ** 2 - (across(target) - h.lane) ** 2));
-    h.from = gap && along(target) < h.pos ? Math.max(48, along(target) + gap) : 48;
-    h.to = gap && along(target) > h.pos ? Math.min(312, along(target) - gap) : 312;
+  if (variant) {
+    target = nextGoal();
+    for (const h of hazards) Object.assign(h, rail(h, target));
+  } else {
+    // Preserve the original 45-second game's placement rule.
+    do {
+      target.x = 44 + Math.random() * (width - 88);
+      target.y = 44 + Math.random() * (height - 88);
+    } while (Math.hypot(target.x - ball.x, target.y - ball.y) < 190);
   }
 }
 score.parentElement.onanimationend = () => score.parentElement.classList.remove('pop');
@@ -182,19 +248,22 @@ function travel(p, distance, line, visit) {
 }
 
 function onStep(p, contact, moved, step) {
-  if (running) for (const h of hazards) moveHazard(h, step);
+  if (running) for (const h of hazards) moveHazard(h, step / (1 + power));
   if (contact === 'line') {
-    effects.push({ x: p.x, y: p.y, color: mint, age: 0, size: 32 });
+    effects.push({ x: p.x, y: p.y, color: mint, age: 0, size: 32, kind: 'line', line: bar });
+    if (variant) play('line', p.x / width, Math.abs(p.vx * bar.vy - p.vy * bar.vx));
     bar = null;
     if (drag) drag.used = true;
   } else if (contact) {
+    if (variant && running) play('wall', p.x / width,
+      Math.min(p.x, width - p.x) < R + 2 ? Math.abs(p.vx) : Math.abs(p.vy));
     effects.push({ x: p.x, y: p.y, color: '#bdbaff', age: 0, size: 18 });
   }
   if (running && Math.hypot(target.x - p.x, target.y - p.y) <= STAR + R) hitStar();
   const tip = trail.at(-1);
   if (!tip || Math.hypot(tip.x - p.x, tip.y - p.y) >= 2) {
     trail.push({ x: p.x, y: p.y });
-    if (trail.length > 30) trail.shift();
+    while (trail.length > (power ? 52 : 30)) trail.shift();
   }
 }
 
@@ -205,8 +274,9 @@ function frame(now) {
   if (remaining > 0) {
     const elapsed = Math.min(dt, remaining);
     // Give a moving hand a brief aiming window. The round clock stays in real time.
-    const slow = drag && !drag.used ? clamp((drag.until - now) / 240, 0, 1) : 0;
-    const speed = (running ? SPEED : 155) * (1 - .7 * slow);
+    const slow = drag && !drag.used && (!variant || drag.drawn) ? clamp((drag.until - now) / 240, 0, 1) : 0;
+    power = 1.25 * clamp((boostUntil - clock) / .26, 0, 1);
+    const speed = (running ? SPEED : 155) * (1 - .7 * slow) * (1 + power);
     travel(ball, speed * elapsed, bar, onStep);
     effects = effects.filter(e => (e.age += dt) < (e.label ? .85 : .4));
     if (running) {
@@ -215,6 +285,7 @@ function frame(now) {
       if (time.textContent !== display) time.textContent = display;
       if (remaining <= 0) {
         drag = bar = aim = null;
+        if (variant) play('finish');
         finish.hidden = false;
         retry.focus({ preventScroll: true });
       }
@@ -234,7 +305,9 @@ function stroke(e) {
   if (!drag || e.pointerId !== drag.id || drag.used) return;
   const p = position(e), dx = p.x - drag.x, dy = p.y - drag.y;
   const length = Math.hypot(dx, dy);
-  if (length < 7) return;
+  if (variant ? Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 8 : length < 7) return;
+  if (variant && !drag.drawn) play('draw', drag.x / width);
+  drag.drawn = true;
   const vx = dx / length, vy = dy / length;
   const half = clamp(length, 50, 148) / 2;
   let middle = Math.max(25, length / 2);
@@ -254,16 +327,34 @@ function stroke(e) {
 canvas.onpointerdown = e => {
   if (e.button !== 0 || drag || remaining <= 0) return;
   e.preventDefault();
+  if (variant) unlock();
   canvas.blur();
   canvas.setPointerCapture(e.pointerId);
   aim = null;
   cue.textContent = touchCue;
-  drag = { ...position(e), id: e.pointerId, until: performance.now() + 880 };
+  drag = { ...position(e), id: e.pointerId, until: performance.now() + 880,
+    sx: e.clientX, sy: e.clientY, start: e.timeStamp };
 };
 canvas.onpointermove = stroke;
 canvas.onpointerup = e => {
+  if (drag?.id !== e.pointerId) return;
   stroke(e);
-  if (drag?.id === e.pointerId) drag = null;
+  if (variant) {
+    unlock();
+    // An 8px drag owns its whole gesture, even if it returns to the start.
+    if (!drag.drawn && e.timeStamp - drag.start <= 220 && clock >= boostUntil + .32) {
+      running = true;
+      boostUntil = clock + .54;
+      play('boost', ball.x / width);
+      effects.push({ x: ball.x, y: ball.y, color: '#80ebff', age: 0, size: 36, kind: 'boost' });
+    }
+  }
+  drag = null;
+};
+canvas.onpointercancel = e => {
+  if (drag?.id !== e.pointerId) return;
+  if (variant && drag.drawn) bar = null;
+  drag = null;
 };
 canvas.onlostpointercapture = e => {
   if (drag?.id === e.pointerId) drag = null;
@@ -284,6 +375,7 @@ window.addEventListener('keydown', e => {
   if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) return;
   e.preventDefault();
   if (e.key === ' ' && e.repeat) return;
+  if (variant) unlock();
   bar = null;
   keyboardAim();
   if (e.key === 'ArrowLeft') aim.angle -= Math.PI / 36;
@@ -291,6 +383,7 @@ window.addEventListener('keydown', e => {
   if (e.key === 'ArrowUp') aim.distance = Math.min(170, aim.distance + 8);
   if (e.key === 'ArrowDown') aim.distance = Math.max(38, aim.distance - 8);
   if (e.key === ' ') {
+    if (variant) play('draw');
     bar = keyboardLine();
     aim = null;
     running = true;
@@ -423,18 +516,50 @@ function paintGuide(line) {
   });
 }
 
+// Flash small facets where a reflector splits or a pickup bursts.
+function paintBurst({ x, y, age, color, size, line, kind }) {
+  if (!variant || quiet.matches || !kind) return;
+  const f = age / .4;
+  ctx.save();
+  ctx.globalAlpha = (1 - f) ** 2;
+  glow(x, y, size * (1 + f), color);
+  ctx.globalAlpha = Math.min(1, 1.6 * (1 - f));
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4 + .4 + .3 * f;
+    const r = size * (.4 + Math.sqrt(f) * (i % 2 ? 1.15 : .68));
+    const dx = line ? line.vx * line.half * (i - 3.5) / 4 : Math.cos(a) * r;
+    const dy = line ? line.vy * line.half * (i - 3.5) / 4 : Math.sin(a) * r;
+    const kick = line ? (i % 2 ? 1 : -1) * (8 + 42 * f) : 0;
+    const px = (line?.x ?? x) + dx - (line?.vy ?? 0) * kick;
+    const py = (line?.y ?? y) + dy + (line?.vx ?? 0) * kick;
+    const s = (1 - f) * (i % 3 ? 3.7 : 6.5);
+    segment(px - s * .68, py, px + s * .68, py, color, 1.6);
+    segment(px, py - s, px, py + s, color, 1.9);
+  }
+  ctx.restore();
+}
+
 function paintBall() {
+  const boost = power && !quiet.matches;
+  const accent = boost ? '#59e6ff' : '#fa5bb0';
   for (let i = 0; i < trail.length; i++) {
     const a = trail[i], b = trail[i + 1] ?? ball;
     const f = (i + 1) / trail.length;
     ctx.globalAlpha = f;
-    segment(a.x, a.y, b.x, b.y, '#fa5bb0', 15 * f);
-    if (f > .42) segment(a.x, a.y, b.x, b.y, '#ffbdcb', 9 * (f - .42));
+    segment(a.x, a.y, b.x, b.y, accent, (boost ? 19 : 15) * f);
+    if (f > .42) segment(a.x, a.y, b.x, b.y, boost ? '#d8fffa' : '#ffbdcb', 9 * (f - .42));
   }
   ctx.globalAlpha = 1;
   const { x, y } = ball;
-  glow(x, y, 27, '#ffa8ef');
-  disk(x, y, R + 1.6, '#ffc9f1');
+  if (boost) {
+    for (const side of [-1, 1]) {
+      const dx = x - ball.vy * 14 * side, dy = y + ball.vx * 14 * side;
+      const length = Math.min(42 * power, 40);
+      segment(dx - ball.vx * 7, dy - ball.vy * 7, dx - ball.vx * length, dy - ball.vy * length, '#a6faff', 1.7);
+    }
+  }
+  glow(x, y, boost ? 36 : 27, boost ? accent : '#ffa8ef');
+  disk(x, y, R + 1.6, boost ? '#b6fff5' : '#ffc9f1');
   disk(x, y, R, '#fff');
 }
 
@@ -471,7 +596,6 @@ function paintTime({ x, y, vx, vy, age, label, color }) {
 
 function draw() {
   paintCourt();
-  for (const effect of effects) if (effect.label) paintTime(effect);
   for (const h of hazards) paintHazard(h);
   paintTarget();
   const line = aim ? keyboardLine() : bar;
@@ -480,6 +604,7 @@ function draw() {
   if (drag && !drag.used && !bar) ring(drag.x, drag.y, 6, mint, 2);
   for (const effect of effects) {
     if (effect.label) continue;
+    paintBurst(effect);
     const { x, y, color, size, age } = effect;
     const f = Math.sqrt(age / .4);
     ctx.globalAlpha = 1 - f * f;
@@ -493,6 +618,7 @@ function draw() {
     }
     ctx.globalAlpha = 1;
   }
+  for (const effect of effects) if (effect.label) paintTime(effect);
   paintBall();
 }
 
