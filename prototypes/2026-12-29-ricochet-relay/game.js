@@ -1,4 +1,4 @@
-import { enableSounds, unlock, play } from './sound.js';
+import { enableSounds, unlock, play, setMusicTension } from './sound.js';
 
 const main = document.querySelector('main');
 const canvas = document.querySelector('canvas');
@@ -490,6 +490,7 @@ function frame(now) {
       }
     }
   }
+  if (variant) setMusicTension(remaining);
   draw();
   if (remaining > 0) requestAnimationFrame(frame);
 }

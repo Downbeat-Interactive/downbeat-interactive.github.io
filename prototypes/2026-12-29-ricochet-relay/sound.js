@@ -2,34 +2,86 @@
 const logo = document.querySelector('h1');
 const Audio = window.AudioContext || window.webkitAudioContext;
 let audio, output, noise, enabled = false, connected = false, lastWall = -1;
-let pendingMusic;
+let pendingMusic, snapbackGain, redlineGain, tension = 0;
 
-// Loading and the first gesture can finish in either order. Consume the
-// source once so pointer-up, unmute and retries all keep the same playhead.
+// The two mixes share drums. Compensate for their measured correlation
+// so the kick stays at a similar level as the lead and bass crossfade.
+function mixMusic(smooth) {
+  const x = redlineGain ? tension : 0;
+  const level = .3 / Math.sqrt(1 - .6 * x * (1 - x));
+  const now = audio.currentTime;
+  const tau = redlineGain && redlineGain.value > level * x ? .32 : .14;
+  function set(param, value) {
+    if (smooth) param.setTargetAtTime(value, now, tau);
+    else param.value = value;
+  }
+  set(snapbackGain, level * (1 - x));
+  if (redlineGain) set(redlineGain, level * x);
+}
+
+// Pass the game clock in seconds, including bonuses and round resets.
+// Quantize only the target, then let Web Audio smooth between changes.
+export function setMusicTension(remaining) {
+  if (!Number.isFinite(remaining)) return;
+  const next = Math.round(Math.max(0, Math.min(1, (12 - remaining) / 7.5)) * 128) / 128;
+  if (tension === next) return;
+  tension = next;
+  if (redlineGain) mixMusic(true);
+}
+
+// Consume the sources once. Every tap, retry and unmute keeps the same
+// playhead, even if decoding finishes after the first gesture.
 function startMusic() {
   if (!pendingMusic || !connected || !enabled || document.hidden || audio.state !== 'running') return;
-  pendingMusic.start();
+  const when = audio.currentTime + .03;
+  for (const source of pendingMusic) source.start(when, 0);
   pendingMusic = null;
 }
 
-async function loadMusic() {
+async function loadTrack(path, signal) {
   try {
-    const response = await fetch(new URL('./snapback.mp3', import.meta.url), { mode: 'same-origin' });
-    if (!response.ok) return;
-    const buffer = await audio.decodeAudioData(await response.arrayBuffer());
-    const music = audio.createGain();
-    music.gain.value = .3;
-    const loop = audio.createBufferSource();
-    loop.buffer = buffer;
-    loop.loop = true;
-    // 24 bars at 144 BPM. Resampling can shorten the buffer by one frame.
-    loop.loopEnd = Math.min(40, buffer.duration);
-    loop.connect(music).connect(output);
-    pendingMusic = loop;
-    startMusic();
+    const response = await fetch(new URL(path, import.meta.url), { mode: 'same-origin', signal });
+    if (response.ok) return await audio.decodeAudioData(await response.arrayBuffer());
   } catch {
     // A missing or unsupported track must leave the synthesized effects usable.
   }
+}
+
+async function loadMusic() {
+  const optional = new AbortController();
+  const normal = loadTrack('./snapback.mp3');
+  const urgent = loadTrack('./redline.mp3', optional.signal);
+  const base = await normal;
+  if (!base) {
+    optional.abort();
+    return;
+  }
+  // Don't strand Snapback behind a stalled download of the companion cue.
+  let timer;
+  const timeout = new Promise(resolve => { timer = setTimeout(resolve, 2500); });
+  const alt = await Promise.race([urgent, timeout]);
+  clearTimeout(timer);
+  if (!alt) optional.abort();
+
+  // A cached 40-second Snapback can still play alone. Both extended
+  // buffers must use the same end, including any one-frame resampling trim.
+  const match = alt && Math.abs(alt.length - base.length) <= 1;
+  const end = Math.min(80, base.duration, match ? alt.duration : Infinity);
+  pendingMusic = [];
+  function prepare(buffer) {
+    const gain = audio.createGain();
+    const source = audio.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.loopEnd = end;
+    source.connect(gain).connect(output);
+    pendingMusic.push(source);
+    return gain.gain;
+  }
+  snapbackGain = prepare(base);
+  if (match) redlineGain = prepare(alt);
+  mixMusic(false);
+  startMusic();
 }
 
 export function unlock() {
