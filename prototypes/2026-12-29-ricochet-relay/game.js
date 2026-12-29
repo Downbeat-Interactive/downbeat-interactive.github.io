@@ -16,14 +16,15 @@ const variant = survival || single;
 const touchCue = variant ? 'Tap to boost · Drag to redirect' : cue.textContent;
 const quiet = matchMedia('(prefers-reduced-motion: reduce)');
 const R = 10, STAR = 25, DURATION = survival ? 20 : 45, SPEED = 222;
-const DANGER = 20, PATROL = 40, BONUS = 3, COST = 3, CAP = 30;
+const DANGER = 20, PATROL = 40, BONUS = 3, COST = 2, CAP = 30;
 const hazards = [];
 if (variant) {
   enableSounds();
   const instructions = document.querySelector('#instructions');
   if (survival) instructions.textContent = instructions.textContent.replace('in 45 seconds',
-    'before time runs out. Start with 20 seconds. Each star adds three seconds, up to 30');
-  instructions.textContent += ' Tap to boost straight ahead. Avoid the red X. It costs three seconds. Tap the title or press M to mute.';
+    'before time runs out. The first star starts the 20-second clock. Each later star adds three seconds, up to 30');
+  else instructions.textContent += ' The first star starts the clock.';
+  instructions.textContent += ' Tap to boost straight ahead. Each red X costs two seconds. Tap the title or press M to mute.';
 }
 const mint = '#56ffdb', gold = '#fff364';
 const clamp = (n, low, high) => Math.max(low, Math.min(n, high));
@@ -66,7 +67,6 @@ function reset() {
   ball = { x: R + dx * .22, y: R + dy * .72, vx: dx / diagonal, vy: dy / diagonal };
   target = { x: width / 2, y: height / 2 };
   hazards.length = 0;
-  if (single) addHazard(138, 180);
   boostUntil = -1;
   power = 0;
   points = 0;
@@ -77,7 +77,10 @@ function reset() {
   trail = [];
   score.textContent = '00';
   time.textContent = '0:' + DURATION;
-  if (variant) delete document.body.dataset.clock;
+  if (variant) {
+    delete document.body.dataset.clock;
+    for (const animation of time.getAnimations()) animation.cancel();
+  }
   finish.hidden = true;
   cue.textContent = touchCue;
   lastFrame = null;
@@ -100,10 +103,9 @@ function addHazard(lane, pos) {
 
 function changeTime(seconds, where) {
   const before = Math.ceil(remaining);
-  // A late penalty leaves at least the final second to run down naturally.
-  if (seconds < 0) seconds = -Math.min(-seconds, Math.max(0, Math.floor(remaining) - 1));
-  remaining = seconds > 0 ? Math.min(CAP, remaining + seconds) : remaining + seconds;
-  const change = Math.ceil(remaining) - before;
+  remaining = seconds > 0 ? Math.min(CAP, remaining + seconds) : Math.max(0, remaining + seconds);
+  // Show the full cost even if the hit uses the last fraction of a second.
+  const change = seconds < 0 ? seconds : Math.ceil(remaining) - before;
   if (!change) return;
   const color = change > 0 ? gold : '#ff98a3';
   const label = (change > 0 ? '+' : '−') + Math.abs(change) + 's';
@@ -195,7 +197,8 @@ function hitStar() {
   if (variant) play('star', target.x / width);
   score.textContent = digits(++points);
   score.parentElement.classList.add('pop');
-  if (survival) {
+  if (single && points === 1) addHazard(138, 180);
+  if (survival && points > 1) {
     changeTime(BONUS, target);
     const lane = { 3: 138, 8: 414, 15: 276 }[points];
     if (lane) addHazard(lane);
@@ -250,7 +253,10 @@ function travel(p, distance, line, visit) {
 }
 
 function onStep(p, contact, moved, step) {
-  if (running) for (const h of hazards) moveHazard(h, step / (1 + power));
+  for (const h of hazards) {
+    moveHazard(h, step / (1 + power));
+    if (remaining === 0) return false;
+  }
   if (contact === 'line') {
     effects.push({ x: p.x, y: p.y, color: mint, age: 0, size: 32, kind: 'line', line: bar });
     if (variant) play('line', p.x / width, Math.abs(p.vx * bar.vy - p.vy * bar.vx));
@@ -274,6 +280,8 @@ function frame(now) {
   lastFrame = now;
   clock += dt;
   if (remaining > 0) {
+    // Count only frames after star one. Classic still starts on the first stroke.
+    const counting = variant ? points > 0 : running;
     const elapsed = Math.min(dt, remaining);
     // Give a moving hand a brief aiming window. The round clock stays in real time.
     const slow = drag && !drag.used && (!variant || drag.drawn) ? clamp((drag.until - now) / 240, 0, 1) : 0;
@@ -281,7 +289,7 @@ function frame(now) {
     const speed = (running ? SPEED : 155) * (1 - .7 * slow) * (1 + power);
     travel(ball, speed * elapsed, bar, onStep);
     effects = effects.filter(e => (e.age += dt) < (e.label ? .85 : .4));
-    if (running) {
+    if (counting) {
       remaining = Math.max(0, remaining - elapsed);
       const display = '0:' + digits(Math.ceil(remaining));
       if (time.textContent !== display) {
