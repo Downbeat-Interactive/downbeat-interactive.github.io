@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Ricochet Relay | Downbeat Interactive</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      height: 100vh;
+      height: 100dvh;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+        max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      background:
+        repeating-linear-gradient(128deg, #51419a0a 0 22px, transparent 22px 52px),
+        radial-gradient(ellipse at 50% 40%, #292057, #110f28 74%);
+      color: #f8f9ff;
+      font-family: system-ui, sans-serif;
+      overflow: hidden;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    main {
+      display: flex;
+      height: 100%;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: clamp(12px, 2.5vh, 24px);
+    }
+    header, header > div, #cue, button { display: flex; align-items: center; }
+    header {
+      width: var(--width);
+      justify-content: space-between;
+      line-height: 1;
+      font-size: clamp(21px, min(7.6vw, 5vh), 44px);
+      font-weight: 900;
+      letter-spacing: -.05em;
+      font-variant-numeric: tabular-nums;
+    }
+    h1 {
+      font: 1000 .82em/.9 Arial, sans-serif;
+      letter-spacing: -.023em;
+      margin: 0 .15em;
+      text-transform: uppercase;
+      transform: skew(-12deg);
+      -webkit-text-stroke: .02em;
+    }
+    h1 span { color: #56ffdb; }
+    h1 span::before {
+      display: inline-block;
+      width: .85em;
+      margin-right: .12em;
+      height: .69em;
+      content: "";
+      background: repeating-linear-gradient(90deg, #56ffdb 0 22%, transparent 22% 36%);
+      transform: skew(-12deg);
+    }
+    header > div { gap: .24em; }
+    header svg { width: .9em; height: .9em; }
+    #hits { color: #fff364; margin-left: auto; margin-right: .85em; }
+    #hits.pop svg { animation: pop .27s ease-out; }
+    @keyframes pop { 35% { transform: scale(1.4) rotate(12deg); } }
+    #court {
+      position: relative;
+      width: var(--width);
+      height: var(--height);
+      border-radius: min(4vw, 24px);
+      background:
+        radial-gradient(circle, #aca6ff33 1px, transparent 1.4px) center / var(--dot) var(--dot),
+        linear-gradient(135deg,#3934a1,#272671 52%,#342b8c);
+      box-shadow: 0 0 0 3px #8179fb, 0 0 0 7px #29225d, 0 12px 44px #080524aa;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+      -webkit-touch-callout: none;
+      border-radius: inherit;
+      outline-offset: 5px;
+    }
+    :focus-visible { outline: 3px solid #56ffdb; }
+    #cue {
+      margin: 0;
+      min-height: 1.6em;
+      font-size: clamp(13px, min(4vw, 2.4vh), 19px);
+      font-weight: 620;
+      gap: .65em;
+      color: #dedaff;
+    }
+    #cue svg { width: 1.85em; height: 1.1em; flex-shrink: 0; }
+    button {
+      color: #121031;
+      background: #56ffdb;
+      border: 0;
+      border-radius: 999px;
+      font: 800 clamp(18px, 3vh, 26px)/1.1 system-ui, sans-serif;
+      gap: .5em;
+      cursor: pointer;
+      padding: .84em 1.4em;
+      box-shadow: 0 5px #169a98, 0 8px 36px #100d30a0;
+      touch-action: manipulation;
+    }
+    button:focus-visible { outline-color: white; outline-offset: 6px; }
+    button:hover { background: #a1fff1; }
+    button:active { transform: translateY(3px); }
+    #finish {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: #110e39a6;
+      border-radius: inherit;
+    }
+    [hidden] { display: none !important; }
+    main:has(#finish:not([hidden])) #cue { visibility: hidden; }
+    @media (max-aspect-ratio: 1/1), (max-width: 600px) {
+      h1 span { display: block; text-align: right; }
+    }
+    @media (max-height: 490px) {
+      body { padding-block: 7px; }
+      main { gap: 9px; }
+      h1 span { display: inline; }
+      h1 span::before { display: none; }
+      header { font-size: clamp(15px, 5.6vh, 24px); }
+      #cue { min-height: 1.1em; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #hits.pop svg { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Ricochet <span>Relay</span></h1>
+      <div id="hits" role="status" aria-label="Stars">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 0 15.5 7.7 24 9 17.7 14.9 19.3 23 12 19 4.7 23 6.3 14.9 0 9 8.5 7.7Z"/></svg>
+        <span id="score">00</span>
+      </div>
+      <div role="timer" aria-label="Time remaining">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13.7" r="8.7"/><path d="M10 1.5h4m-2 4v-4m7.3 6 1.5-1.6M12 13.7V9"/></svg>
+        <span id="time">0:45</span>
+      </div>
+    </header>
+    <div id="court">
+      <canvas tabindex="0" role="application" aria-label="Ricochet Relay" aria-describedby="instructions">
+        Draw a line to bounce the ball into the star.
+      </canvas>
+      <div id="finish" hidden>
+        <button type="button"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v7h7M3 10a9 9 0 1 1 .8 6"/></svg>Play again</button>
+      </div>
+    </div>
+    <p id="cue">
+      <svg viewBox="0 0 34 20" fill="#191637" stroke="#56ffdb" stroke-width="3" aria-hidden="true"><path d="M5 15 29 5"/><circle cx="5" cy="15" r="3.3"/><circle cx="29" cy="5" r="3.3"/></svg>
+      <span>Draw a line across the ball’s path</span>
+    </p>
+    <p hidden id="instructions">Bounce the moving ball into as many stars as you can in 45 seconds. Drag to draw a one-use reflector. With a keyboard, use left and right to rotate, up and down to set the distance and Space to place it. Press Enter to retry at the end.</p>
+  </main>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
