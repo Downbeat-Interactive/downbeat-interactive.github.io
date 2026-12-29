@@ -1,0 +1,55 @@
+# Ricochet Relay — Android offline candidate
+
+This is an isolated, unreleased Android shell for the tested web game at
+`8644a3c83d6ed959fb188c86722c1b29aebd0088`. The website files have not been changed.
+It bundles original game JavaScript, HTML and both adaptive music tracks from
+`../../prototypes/2026-12-29-ricochet-relay` at build time. A deliberately narrow
+adapter adds a Pause menu and freezes both simulation and audio during Android
+interruptions. There is no internet permission, advertising SDK, analytics,
+remote navigation or player account. Personal best scores stay locally in
+WebView storage. App exit/process death ends the current run; completed scores
+are retained. Daily opening and mode switching remain intact. No cloud score sync.
+App pause opens with the Pause link or Android Back; a second Back while paused
+exits. Returning from a background interruption requires Resume.
+
+## Build prerequisites
+
+Android SDK platform 36 and compatible build tools, JDK 17 or 21,
+Gradle 8.11.1, Python 3. Use an existing trusted Android Studio/SDK installation.
+The project uses Android Gradle Plugin 8.10.1 and no third-party runtime library.
+If Python is not named `python3` (Unix) or `python` (Windows),
+pass `-PpythonExecutable=/path/to/python` to Gradle.
+
+From this directory:
+
+```
+gradle :app:assembleDebug :app:bundleRelease
+```
+
+Outputs: `app/build/outputs/apk/debug/app-debug.apk` and
+`app/build/outputs/bundle/release/app-release.aab`. The release bundle is
+unsigned until an approved upload key and Play App Signing configuration are
+available. The debug APK is a local test artifact, not a Play release.
+Confirm the provisional application ID `games.downbeat.ricochetrelay` in Play
+Console before first upload; after upload it is permanent.
+
+## Checks before publishing
+
+- Compile and inspect APK/AAB manifests and confirm there are no permissions.
+- Install on an Android phone, ideally a Samsung S22, plus a tablet or split-screen.
+  Test tap/drag, first star, timing, hazard hit feedback, audio playback/mute,
+  pause and return from switching apps, lock screen, rotation and interruption.
+- Test a fresh offline install in airplane mode, then complete a run, force
+  stop and reopen to check local scores. Check both Survival and Daily and mode
+  switching. Test a low-end device and a cutout/gesture navigation device.
+- Verify actual display cutouts, 60/90/120 Hz behavior, audio routing, WebView
+  compatibility and Play pre-launch report. A browser smoke test of the generated
+  assets alone is not Android device evidence.
+- Review the in-app privacy text and the separate `privacy-policy-draft.html`
+  against the final merged manifest/data behavior. Publish a permanent public
+  policy URL only with owner authorization. Keep the no-tracking/no-popup decision.
+- App signing, Play developer eligibility, closed testing if applicable, Play
+  listing assets, content rating, Data Safety, age-targeting and pricing are
+  release tasks, not inferred from a source candidate.
+
+Do not add signing credentials, local SDK paths or built binaries to Git.

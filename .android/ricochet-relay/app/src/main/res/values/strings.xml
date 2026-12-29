@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Ricochet Relay</string>
+    <string name="paused">Paused</string>
+    <string name="resume">Resume</string>
+    <string name="exit">Exit game</string>
+    <string name="privacy">Privacy policy</string>
+    <string name="privacy_text">Ricochet Relay is an offline game. It stores personal best scores locally on your device. There is no account, advertising, analytics or network permission. Downbeat Interactive does not collect or share your gameplay data through this app. You can delete the scores by clearing the app data or uninstalling the app. Questions: contact@downbeat.games.</string>
+    <string name="close">Close</string>
+</resources>

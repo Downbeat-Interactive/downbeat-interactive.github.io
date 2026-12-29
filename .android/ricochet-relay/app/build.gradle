@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'games.downbeat.ricochetrelay'
+    compileSdk 36
+
+    defaultConfig {
+        // Provisional ID: verify availability and publisher conventions before first Play upload.
+        applicationId 'games.downbeat.ricochetrelay'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '0.2.0'
+    }
+
+    // The release bundle is intentionally unsigned until the owner supplies an approved
+    // upload key and Play App Signing configuration. No key or secret belongs in source.
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/ricochet-assets'))
+}
+
+def sourceGame = rootProject.file('../../prototypes/2026-12-29-ricochet-relay')
+def generatedAssets = layout.buildDirectory.dir('generated/ricochet-assets')
+def python = providers.gradleProperty('pythonExecutable').orElse(
+        System.getProperty('os.name').toLowerCase(java.util.Locale.ROOT).contains('windows') ? 'python' : 'python3')
+def prepareGame = tasks.register('prepareRicochetAssets', Exec) {
+    inputs.dir(sourceGame)
+    inputs.file(rootProject.file('prepare_assets.py'))
+    outputs.dir(generatedAssets)
+    commandLine python.get(), rootProject.file('prepare_assets.py').absolutePath,
+            sourceGame.absolutePath, generatedAssets.get().asFile.absolutePath
+}
+tasks.named('preBuild').configure { dependsOn prepareGame }
