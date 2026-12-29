@@ -6,10 +6,20 @@ const time = document.querySelector('#time');
 const finish = document.querySelector('#finish');
 const retry = document.querySelector('button');
 const cue = document.querySelector('#cue span');
-const touchCue = cue.textContent;
+const params = new URLSearchParams(location.search);
+const survival = params.get('survival') === '1';
+const single = !survival && params.get('hazards') === '1';
+const touchCue = survival ? 'Draw a line · Stars add 3s' : cue.textContent;
 const quiet = matchMedia('(prefers-reduced-motion: reduce)');
-
-const R = 10, STAR = 25, DURATION = 45, SPEED = 222;
+const R = 10, STAR = 25, DURATION = survival ? 20 : 45, SPEED = 222;
+const DANGER = 20, BONUS = 3, COST = 3, CAP = 30;
+const hazards = [];
+if (survival || single) {
+  const instructions = document.querySelector('#instructions');
+  if (survival) instructions.textContent = instructions.textContent.replace('in 45 seconds',
+    'before time runs out. Start with 20 seconds. Each star adds three seconds, up to 30');
+  instructions.textContent += ' Avoid the moving red X. It costs three seconds.';
+}
 const mint = '#56ffdb', gold = '#fff364';
 const clamp = (n, low, high) => Math.max(low, Math.min(n, high));
 const digits = n => String(n).padStart(2, '0');
@@ -48,6 +58,8 @@ function reset() {
   // The opening orbit misses the center. A horizontal or vertical bank can break it.
   ball = { x: R + dx * .22, y: R + dy * .72, vx: dx / diagonal, vy: dy / diagonal };
   target = { x: width / 2, y: height / 2 };
+  hazards.length = 0;
+  if (single) addHazard(138, 180);
   points = 0;
   remaining = DURATION;
   running = false;
@@ -62,15 +74,75 @@ function reset() {
   requestAnimationFrame(frame);
 }
 
+// Patrols run along the short axis and rotate with the court.
+const along = p => width < height ? p.x : p.y;
+const across = p => width < height ? p.y : p.x;
+const onLane = (h, pos = h.pos) => width < height ? { x: pos, y: h.lane } : { x: h.lane, y: pos };
+
+function addHazard(lane, pos) {
+  if (pos === undefined) {
+    // Enter from the end farther from the ball and its next stretch of flight.
+    const ahead = travel({ ...ball }, 130, bar);
+    pos = along(ball) + along(ahead) < 360 ? 312 : 48;
+  }
+  hazards.push({ lane, pos, direction: pos >= 180 ? -1 : 1, from: 48, to: 312, inside: false, ready: 0 });
+}
+
+function changeTime(seconds, where) {
+  const before = Math.ceil(remaining);
+  // A late penalty leaves at least the final second to run down naturally.
+  if (seconds < 0) seconds = -Math.min(-seconds, Math.max(0, Math.floor(remaining) - 1));
+  remaining = seconds > 0 ? Math.min(CAP, remaining + seconds) : remaining + seconds;
+  const change = Math.ceil(remaining) - before;
+  if (!change) return;
+  const color = change > 0 ? gold : '#ff98a3';
+  const label = (change > 0 ? '+' : '−') + Math.abs(change) + 's';
+  // Put the badge beside the incoming path and keep it inside the court.
+  const side = Math.abs(ball.vy) > Math.abs(ball.vx);
+  const vx = side ? Math.sign(width / 2 - where.x) || 1 : 0;
+  const vy = side ? 0 : Math.sign(height / 2 - where.y) || -1;
+  effects.push({ ...where, vx, vy, age: 0, color, label });
+  time.animate({ color: [color, color, '#f8f9ff'] }, 750);
+}
+
+function moveHazard(h, step) {
+  // Slow with the ball during a drag, independently of the real-time countdown.
+  h.pos += h.direction * step * 40 / SPEED;
+  if (h.pos < h.from || h.pos > h.to) {
+    h.pos = clamp(h.pos, h.from, h.to);
+    h.direction *= -1;
+  }
+  const touching = Math.hypot(along(ball) - h.pos, across(ball) - h.lane) <= R + DANGER;
+  if (touching && !h.inside && clock >= h.ready) {
+    changeTime(-COST, onLane(h));
+    h.ready = clock + .85;
+  }
+  h.inside = touching;
+}
+
 function hitStar() {
   effects.push({ ...target, color: gold, age: 0, size: 51 });
   score.textContent = digits(++points);
   score.parentElement.classList.add('pop');
-  // Keep the next shot within reach but never spawn it on the ball.
+  if (survival) {
+    changeTime(BONUS, target);
+    const lane = { 3: 138, 8: 414, 15: 276 }[points];
+    if (lane) addHazard(lane);
+  }
+
+  // Never spawn on the ball or a hazard.
   do {
     target.x = 44 + Math.random() * (width - 88);
     target.y = 44 + Math.random() * (height - 88);
-  } while (Math.hypot(target.x - ball.x, target.y - ball.y) < 190);
+  } while (Math.hypot(target.x - ball.x, target.y - ball.y) < 190 ||
+    hazards.some(h => Math.hypot(along(target) - h.pos, across(target) - h.lane) < 90));
+
+  // Stop the visible rail short of the star so a patrol cannot cover it.
+  for (const h of hazards) {
+    const gap = Math.sqrt(Math.max(0, 65 ** 2 - (across(target) - h.lane) ** 2));
+    h.from = gap && along(target) < h.pos ? Math.max(48, along(target) + gap) : 48;
+    h.to = gap && along(target) > h.pos ? Math.min(312, along(target) - gap) : 312;
+  }
 }
 score.parentElement.onanimationend = () => score.parentElement.classList.remove('pop');
 
@@ -104,12 +176,13 @@ function travel(p, distance, line, visit) {
         line = null;
       }
     }
-    if (visit?.(p, contact, moved) === false) break;
+    if (visit?.(p, contact, moved, step) === false) break;
   }
   return p;
 }
 
-function onStep(p, contact) {
+function onStep(p, contact, moved, step) {
+  if (running) for (const h of hazards) moveHazard(h, step);
   if (contact === 'line') {
     effects.push({ x: p.x, y: p.y, color: mint, age: 0, size: 32 });
     bar = null;
@@ -135,9 +208,9 @@ function frame(now) {
     const slow = drag && !drag.used ? clamp((drag.until - now) / 240, 0, 1) : 0;
     const speed = (running ? SPEED : 155) * (1 - .7 * slow);
     travel(ball, speed * elapsed, bar, onStep);
-    effects = effects.filter(e => (e.age += dt) < .4);
+    effects = effects.filter(e => (e.age += dt) < (e.label ? .85 : .4));
     if (running) {
-      remaining -= elapsed;
+      remaining = Math.max(0, remaining - elapsed);
       const display = '0:' + digits(Math.ceil(remaining));
       if (time.textContent !== display) time.textContent = display;
       if (remaining <= 0) {
@@ -365,14 +438,49 @@ function paintBall() {
   disk(x, y, R, '#fff');
 }
 
+function paintHazard(h) {
+  const { x, y } = onLane(h);
+  const a = onLane(h, h.from), b = onLane(h, h.to);
+  segment(a.x, a.y, b.x, b.y, '#ff869d55', 1.4);
+  for (const end of [a, b]) disk(end.x, end.y, 2.6, '#ff879c');
+
+  const flash = clamp((h.ready - clock) / .85, 0, 1);
+  glow(x, y, 42, '#ff2648');
+  disk(x, y, DANGER, flash > .75 ? '#ff6276' : '#d91240');
+  ring(x, y, DANGER - 1.5, '#ff8796', 3);
+  segment(x - 7, y - 7, x + 7, y + 7, '#fff2ea', 4.5);
+  segment(x + 7, y - 7, x - 7, y + 7, '#fff2ea', 4.5);
+}
+
+function paintTime({ x, y, vx, vy, age, label, color }) {
+  const offset = 44 + (quiet.matches ? 0 : 16 * age);
+  x += vx * offset;
+  y += vy * offset;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, (.85 - age) * 4);
+  ctx.font = '900 19px system-ui';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#361538';
+  ctx.fillStyle = color;
+  ctx.strokeText(label, x, y);
+  ctx.fillText(label, x, y);
+  ctx.restore();
+}
+
 function draw() {
   paintCourt();
+  for (const effect of effects) if (effect.label) paintTime(effect);
+  for (const h of hazards) paintHazard(h);
   paintTarget();
   const line = aim ? keyboardLine() : bar;
   paintGuide(line);
   if (line) paintBar(line);
   if (drag && !drag.used && !bar) ring(drag.x, drag.y, 6, mint, 2);
-  for (const { x, y, color, size, age } of effects) {
+  for (const effect of effects) {
+    if (effect.label) continue;
+    const { x, y, color, size, age } = effect;
     const f = Math.sqrt(age / .4);
     ctx.globalAlpha = 1 - f * f;
     ring(x, y, 5 + size * f, color, 3 * (1 - f) + 1);
