@@ -11,7 +11,9 @@ const copy = document.querySelector('#copy');
 const summary = document.querySelector('#summary');
 const cue = document.querySelector('#cue span');
 const params = new URLSearchParams(location.search);
-const survival = params.get('survival') === '1' ||
+const alternate = document.querySelector('#alternate');
+const daily = params.get('daily') === '1';
+const survival = daily || params.get('survival') === '1' ||
   (params.get('hazards') !== '1' && params.get('classic') !== '1');
 const single = !survival && params.get('hazards') === '1';
 const variant = survival || single;
@@ -27,7 +29,13 @@ if (variant) {
   if (survival) instructions.textContent = instructions.textContent.replace('in 45 seconds',
     'before time runs out. The first star starts the 30-second clock. Each later star adds three seconds, up to 40');
   else instructions.textContent += ' The first star starts the clock.';
-  instructions.textContent += ' Tap to boost straight ahead. Each red X costs two seconds. Tap the title or press M to mute.';
+  if (survival) instructions.textContent += ' Hit your line, then bank off a wall into a star within 2.5 seconds for one extra second.';
+  if (daily) {
+    alternate.href = './';
+    alternate.textContent = '← Survival';
+    instructions.textContent += ' The daily challenge changes at midnight UTC.';
+  }
+  instructions.textContent += ' Tap to boost straight ahead. Each red rotor costs two seconds. Tap the title or press M to mute.';
 }
 const PICKUP_TIME = .56, BURST_LIMIT = 8;
 const mint = '#56ffdb', gold = '#fff364';
@@ -36,9 +44,9 @@ const digits = n => String(n).padStart(2, '0');
 let width = 360, height = 552;
 let ball, target, points, remaining, running, bar, drag, aim;
 let boostUntil, power, nextEntry;
-const mode = survival ? 'Survival' : single ? 'Hazard' : 'Classic';
+const mode = daily ? 'Daily' : survival ? 'Survival' : single ? 'Hazard' : 'Classic';
 let bestScores = [], runs = 0;
-let activeSeconds, hazardHits, input;
+let activeSeconds, hazardHits, input, day, bankUntil, banked;
 let trail = [], effects = [], lastFrame, clock = 0, pressure = 0;
 
 // Rotate the same court for wide screens. Resizing never starts a fresh round.
@@ -67,11 +75,46 @@ function fit() {
   if (remaining === 0) draw();
 }
 
+// Use a separate stream for each pickup. Skipping a crowded candidate never
+// consumes the next star's sequence. All samples use the upright court.
+function dailyStream(index) {
+  let state = Math.imul(Number(day.replaceAll('-', '')) ^ Math.imul(index + 1, 0x9e3779b9), 0x85ebca6b);
+  return () => {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    return (state >>> 0) / 4294967296;
+  };
+}
+
+function startDaily() {
+  const date = new Date().toISOString().slice(0, 10);
+  if (date !== day) bestScores = [];
+  day = date;
+  const stamp = new Date(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const title = document.querySelector('h1');
+  title.firstChild.textContent = 'Daily ';
+  title.querySelector('span').textContent = stamp;
+  title.setAttribute('aria-label', 'Ricochet Relay daily challenge, ' + day + ' UTC');
+  document.title = 'Ricochet Relay · Daily ' + day + ' UTC';
+
+  const sample = dailyStream(0), start = .13 + .24 * sample();
+  const left = sample() < .5, top = sample() < .5;
+  const dx = 360 - 2 * R, dy = 552 - 2 * R, diagonal = Math.hypot(dx, dy);
+  const v = court((left ? 1 : -1) * dx / diagonal, (top ? 1 : -1) * dy / diagonal);
+  ball = { ...court(R + dx * (left ? start : 1 - start), R + dy * (top ? start + .5 : .5 - start)),
+    vx: v.x, vy: v.y };
+}
+
 function reset() {
   const dx = width - 2 * R, dy = height - 2 * R;
   const diagonal = Math.hypot(dx, dy);
   // The opening orbit misses the center. A horizontal or vertical bank can break it.
   ball = { x: R + dx * .22, y: R + dy * .72, vx: dx / diagonal, vy: dy / diagonal };
+  if (daily) startDaily();
+  alternate.hidden = !survival;
+  bankUntil = -1;
+  banked = false;
   target = { x: width / 2, y: height / 2 };
   hazards.length = 0;
   nextEntry = 0;
@@ -104,11 +147,40 @@ const court = (u, v) => width < height ? { x: u, y: v } : { x: v, y: u };
 const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const tau = 2 * Math.PI;
 
+// Shared progress (in court units) keeps the three patrols in phase. Each
+// return trip flips the formation end for end. Even the pinwheel leaves both
+// long banks open and a safe pocket around the centre.
+const laps = [650, 680, 496];
+const formation = round => (round - 1) % laps.length;
+const triangle = n => Math.abs(((n % 4 + 4) % 4) - 2) - 1;
+
+function dance(round, slot, d) {
+  const kind = formation(round), phase = d / laps[kind];
+  const a = phase * tau;
+  let u, v;
+  if (kind === 0) {
+    // A pair of shutters pinches the central gap while a wide sweep cuts off the exit.
+    const side = slot ? 1 : -1;
+    u = 180 + (slot === 2 ? 122 * Math.sin(a) : side * (98 + 50 * Math.cos(a)));
+    v = slot === 2 ? 385 - 32 * Math.sin(2 * a) : 186 + 58 * Math.sin(a);
+  } else if (kind === 1) {
+    // A breathing, rotating triangle. The three hazards share one scalloped orbit.
+    const angle = a + slot * tau / 3, radius = 108 + 20 * Math.sin(3 * a);
+    u = 180 + radius * Math.cos(angle);
+    v = 276 + radius * Math.sin(angle);
+  } else {
+    // Three broad diamonds pass the opening down the court like a wave.
+    const leg = phase * 4 + slot * 4 / 3;
+    u = 180 + 124 * triangle(leg);
+    v = 130 + 146 * slot + 40 * triangle(leg - 1);
+  }
+  return court(u, (round - 1) % 6 < 3 ? v : 552 - v);
+}
+
 // Work in court coordinates, so a resize rotates the entire route with the ball.
 function loop(lane, d, orientation = d) {
   if (lane === 138) {
     // Four straight legs, with a slow rocking rotation independent of the corners.
-    const triangle = n => Math.abs(((n % 4 + 4) % 4) - 2) - 1;
     const u = 84 * triangle(d / 100), v = 54 * triangle(d / 100 - 1);
     const a = .36 * Math.sin(orientation / 230);
     return court(143 + u * Math.cos(a) - v * Math.sin(a), 102 + u * Math.sin(a) + v * Math.cos(a));
@@ -122,11 +194,11 @@ function loop(lane, d, orientation = d) {
 function at(h, pos = h.pos) {
   if (!h.pattern) return court(pos, h.lane);
   const j = h.join;
-  if (!j || pos >= 0) return loop(h.lane, h.phase + pos);
+  if (!j || pos >= 0) return h.round ? dance(h.round, h.slot, h.phase + pos) : loop(h.lane, h.phase + pos);
   const t = 1 + pos / j.length, f = t * t * (3 - 2 * t);
   const m = t * (1 - t) * j.length;
-  return court(j.u + f * (j.x - j.u) + m * ((1 - t) * j.dir - t * j.vx),
-    h.lane + f * (j.y - h.lane) - m * t * j.vy);
+  return court(j.u + f * (j.x - j.u) + m * ((1 - t) * j.dx - t * j.vx),
+    j.v + f * (j.y - j.v) + m * ((1 - t) * j.dy - t * j.vy));
 }
 
 function patrol(lane, pos) {
@@ -145,27 +217,48 @@ function bend(h) {
   }
   const a = loop(h.lane, phase), b = loop(h.lane, phase + .1);
   const length = Math.max(32, nearest * 1.45);
-  const join = { u: h.pos, dir: h.direction, length,
+  const join = { u: h.pos, v: h.lane, dx: h.direction, dy: 0, length,
     x: along(a), y: across(a), vx: (along(b) - along(a)) * 10, vy: (across(b) - across(a)) * 10 };
   return { ...h, pattern: true, phase, join, pos: -length, direction: 1 };
 }
 
-function changeTime(seconds, where) {
+function changeTime(seconds, where, combo = false) {
   const before = Math.ceil(remaining);
   remaining = seconds > 0 ? Math.min(CAP, remaining + seconds) : Math.max(0, remaining + seconds);
   // Show the full cost even if the hit uses the last fraction of a second.
   const change = seconds < 0 ? seconds : Math.ceil(remaining) - before;
   if (!change) return;
-  const color = change > 0 ? gold : '#ff98a3';
-  const label = (change > 0 ? '+' : '−') + Math.abs(change) + 's';
+  const color = change > 0 ? gold : '#ff997b';
+  const extra = combo && change > BONUS;
+  const label = (change > 0 ? '+' : '−') + (extra ? BONUS : Math.abs(change)) + 's';
   // Put the badge beside the incoming path and keep it inside the court.
   const side = Math.abs(ball.vy) > Math.abs(ball.vx);
-  const vx = side ? Math.sign(width / 2 - where.x) || 1 : 0;
-  const vy = side ? 0 : Math.sign(height / 2 - where.y) || -1;
-  effects.push({ ...where, vx, vy, age: 0, color, label, life: .85 });
+  let vx = side ? Math.sign(width / 2 - where.x) || 1 : 0;
+  let vy = side ? 0 : Math.sign(height / 2 - where.y) || -1;
+  if (extra || change < 0) {
+    // Keep large labels away from the ball's direction of travel.
+    const sign = Math.sign((height / 2 - where.y) * ball.vx - (width / 2 - where.x) * ball.vy) || 1;
+    vx = -ball.vy * sign;
+    vy = ball.vx * sign;
+  }
+  if (change < 0) {
+    // A hit can be right beside the star. Pick a clear side for the penalty
+    // once, so the badge never chases the moving ball or covers the goal.
+    let best = -Infinity;
+    for (const [u, v] of [[vx, vy], [-vx, -vy], [-vy, vx], [vy, -vx]]) {
+      const p = { x: clamp(where.x + u * 66, 35, width - 35),
+        y: clamp(where.y + v * 66, 20, height - 20) };
+      const room = Math.min(gap(p, target) - 67, gap(p, ball) - 44,
+        ...hazards.map(h => gap(p, at(h)) - 55));
+      if (room > best) { best = room; vx = u; vy = v; }
+      if (room >= 0) break;
+    }
+  }
+  effects.push({ ...where, vx, vy, age: 0, color, label, extra, life: .85 });
   const flash = { color: [color, color, '#f8f9ff'] };
-  if (!quiet.matches && change > 0) {
-    flash.transform = ['none', 'scale(1.13)', 'scale(.98)', 'none', 'none', 'none'];
+  if (!quiet.matches) {
+    flash.transform = change > 0 ? ['none', 'scale(1.13)', 'scale(.98)', 'none', 'none', 'none'] :
+      ['none', 'translateY(.08em) scale(1.06, 1.22)', 'translateY(-.04em) scale(.96)', 'none', 'none', 'none', 'none', 'none'];
   }
   time.animate(flash, 690);
 }
@@ -195,6 +288,17 @@ function advance(h, distance, goal) {
   if (!h.pattern) {
     h.pos = clamp(pos, h.from, h.to);
     if (h.pos !== pos) h.direction *= -1;
+  } else if (h.round) {
+    // Reverse the whole formation together when one member would cover the star.
+    // Everyone advances at the same pace, including copies used by shot prediction.
+    if (!h.join) for (let i = 0; i < 3; i++) {
+      if (gap(dance(h.round, i, h.phase + pos), goal) < 65) {
+        h.direction *= -1;
+        return;
+      }
+    }
+    h.pos = pos;
+    if (pos >= 0) h.join = null;
   } else if (gap(at(h, pos), goal) < 65) {
     if (!h.join) h.direction *= -1;
   } else {
@@ -210,9 +314,11 @@ function moveHazard(h, step) {
   const touching = gap(contact, ball) <= R + DANGER;
   if (touching && !h.inside && clock >= h.ready) {
     hazardHits++;
+    bankUntil = -1;
     changeTime(-COST, contact);
     play('hazard', contact.x / width);
-    effects.push({ ...contact, color: '#ff8495', age: 0, size: 42, kind: 'hazard' });
+    h.hit = court(ball.vx, ball.vy);
+    effects.push({ ...contact, vx: ball.vx, vy: ball.vy, color: '#ff8495', age: 0, size: 42, kind: 'hazard' });
     h.ready = clock + .85;
   }
   h.inside = touching;
@@ -245,9 +351,55 @@ function safeEntry(candidate) {
 
 const routes = [
   { lane: 138, enter: 3, turn: 12 },  // rocking diamond
-  { lane: 414, enter: 8, turn: 20 },  // circle
-  { lane: 276, enter: 15, turn: 28 }  // spiral
+  { lane: 414, enter: 8, turn: 16 },  // circle
+  { lane: 276, enter: 15, turn: 20 }  // spiral
 ];
+
+// Assign each live hazard to a nearby point on the same beat. A short cubic
+// lead-in keeps both headings and positions continuous. Try only a bounded
+// set of low-travel arrangements, otherwise keep the existing patrols moving.
+function arrange(round) {
+  const starts = hazards.map(h => at(h));
+  if (starts.some(p => gap(p, ball) < 70 || gap(p, target) < 75)) return;
+  const plans = [];
+  for (let i = 0; i < 12; i++) {
+    const phase = laps[formation(round)] * i / 12;
+    const ends = [0, 1, 2].map(slot => dance(round, slot, phase));
+    for (const slots of [[0,1,2], [0,2,1], [1,0,2], [1,2,0], [2,0,1], [2,1,0]]) {
+      const distances = starts.map((p, j) => gap(p, ends[slots[j]]));
+      const longest = Math.max(...distances);
+      plans.push({ phase, slots, longest, cost: longest + .25 * distances.reduce((a, b) => a + b) });
+    }
+  }
+  const speed = hazards.reduce((sum, h) => sum + h.speed, 0) / 3;
+  for (const { phase, slots, longest } of plans.sort((a, b) => a.cost - b.cost).slice(0, 12)) {
+    const length = Math.max(48, longest * 1.45);
+    const trio = hazards.map((h, i) => {
+      const start = starts[i], next = at(h, h.pos + .1 * h.direction);
+      const slot = slots[i], end = dance(round, slot, phase), after = dance(round, slot, phase + .1);
+      const scale = 10 * Math.min(1, 60 / length);
+      const join = { length, u: along(start), v: across(start),
+        dx: (along(next) - along(start)) * scale, dy: (across(next) - across(start)) * scale,
+        x: along(end), y: across(end),
+        vx: (along(after) - along(end)) * scale, vy: (across(after) - across(end)) * scale };
+      return { ...h, round, slot, phase, speed, pattern: true, join, pos: -length, direction: 1 };
+    });
+    if (!clearApproach(trio, length) || !trio.every(safeEntry)) continue;
+    hazards.splice(0, 3, ...trio);
+    return;
+  }
+}
+
+function clearApproach(trio, length) {
+  for (let s = -length; s < 0; s += 5) {
+    const [a, b, c] = trio.map(h => at(h, s));
+    if (Math.min(gap(a, b), gap(b, c), gap(c, a)) < 72) return false;
+    for (const p of [a, b, c]) {
+      if (Math.min(p.x, p.y, width - p.x, height - p.y) < DANGER + 7) return false;
+    }
+  }
+  return true;
+}
 
 function stagePatrols() {
   nextEntry = clock + .25;
@@ -260,6 +412,12 @@ function stagePatrols() {
       Object.assign(h, rail(h, target));
       if (safeEntry(h)) { hazards.push(h); break; }
     }
+  }
+  // From 24 stars, change the shared route every eight pickups.
+  if (points >= 24 && hazards.length === 3) {
+    const round = 1 + Math.floor((points - 24) / 8);
+    if (hazards[0].round !== round && !hazards.some(h => h.join)) arrange(round);
+    return;
   }
   // Separate bands, including the curved entries, keep centers 64+ units apart.
   for (let j = 0; j < hazards.length; j++) {
@@ -308,13 +466,14 @@ function nextGoal() {
     const extra = survival && points >= 12 && (moved === 56 || moved === 196);
     if (moved === 92 || moved === 150 || extra) turns.push({ x: p.x, y: p.y, moved });
   });
+  const sample = daily ? dailyStream(points) : Math.random;
   let best, cost = Infinity;
   // A finite grid, including safe corners, backs up random samples on a crowded court.
   for (let i = -24; i < 35; i++) {
-    const goal = {
-      x: 44 + (width - 88) * (i < 0 ? Math.random() : i % 5 / 4),
-      y: 44 + (height - 88) * (i < 0 ? Math.random() : Math.floor(i / 5) / 6)
-    };
+    const u = i < 0 ? sample() : i % 5 / 4;
+    const v = i < 0 ? sample() : Math.floor(i / 5) / 6;
+    const goal = daily ? court(44 + 272 * u, 44 + 464 * v) :
+      { x: 44 + (width - 88) * u, y: 44 + (height - 88) * v };
     const d = distance(ball, goal);
     if (d < 100 || hazards.some(h => gap(at(h), goal) < 90 || !clearJoin(h, goal)) ||
         coast.some(p => distance(p, goal) < STAR + R + 5)) continue;
@@ -338,10 +497,14 @@ function hitStar() {
   score.parentElement.classList.add('pop');
   if (single && points === 1) hazards.push(patrol(138, 180));
   if (survival && points > 1) {
-    changeTime(BONUS, target);
+    const combo = banked && clock <= bankUntil;
+    changeTime(BONUS + (combo ? 1 : 0), target, combo);
     nextEntry = 0;
   }
 
+  bankUntil = -1;
+  banked = false;
+  alternate.hidden = true;
   if (variant) {
     target = nextGoal();
     for (const h of hazards) if (!h.pattern) Object.assign(h, rail(h, target));
@@ -396,6 +559,10 @@ function onStep(p, contact, moved, step) {
     if (remaining === 0) return false;
   }
   if (contact === 'line') {
+    if (survival && points) {
+      bankUntil = clock + 2.5;
+      banked = false;
+    }
     effects.push({ ...p, color: mint, age: 0, size: 32, kind: 'line', line: bar });
     if (variant) play('line', p.x / width, Math.abs(p.vx * bar.vy - p.vy * bar.vx));
     bar = null;
@@ -403,7 +570,9 @@ function onStep(p, contact, moved, step) {
   } else if (contact) {
     if (variant && running) play('wall', p.x / width,
       Math.min(p.x, width - p.x) < R + 2 ? Math.abs(p.vx) : Math.abs(p.vy));
-    effects.push({ x: p.x, y: p.y, color: '#bdbaff', age: 0, size: 18 });
+    const bank = clock <= bankUntil;
+    if (bank) banked = true;
+    effects.push({ x: p.x, y: p.y, color: bank ? mint : '#bdbaff', age: 0, size: 18 });
   }
   if (running && Math.hypot(target.x - p.x, target.y - p.y) <= STAR + R) hitStar();
   const tip = trail.at(-1);
@@ -416,14 +585,14 @@ function onStep(p, contact, moved, step) {
 // Keep distinct scores only. Blocked storage still allows a best for this page.
 function showResults() {
   if (!finish.hidden) return;
-  const key = 'ricochet-relay.scores.' + mode;
+  const key = 'ricochet-relay.scores.' + mode + (daily ? '.' + day : '');
   try {
     const saved = JSON.parse(localStorage.getItem(key));
     if (Array.isArray(saved)) bestScores.push(...saved.slice(0, 5));
   } catch {}
   bestScores = [...new Set([...bestScores, points])]
     .filter(n => Number.isSafeInteger(n) && n >= 0).sort((a, b) => b - a).slice(0, 5);
-  let bestLabel = 'Personal best';
+  let bestLabel = daily ? 'Daily best' : 'Personal best';
   try {
     localStorage.setItem(key, JSON.stringify(bestScores));
   } catch {
@@ -438,12 +607,15 @@ function showResults() {
 
   // The rest of the run stays in memory. Only a deliberate click copies it.
   const duration = points ? activeSeconds.toFixed(1) + 's from first star' : 'No star collected';
-  summary.value = ['Ricochet Relay v0.2', mode, result, duration,
+  runs++;
+  summary.value = daily ? ['Ricochet Relay', 'Daily ' + day + ' UTC', result, duration].join(' · ') :
+    ['Ricochet Relay v0.2', mode, result, duration,
     hazardHits + (hazardHits === 1 ? ' hazard hit' : ' hazard hits'),
-    'Run ' + (++runs) + ' this session', input, width < height ? 'portrait' : 'landscape'].join(' · ');
+    'Run ' + runs + ' this session', input, width < height ? 'portrait' : 'landscape'].join(' · ');
   summary.hidden = true;
   copy.hidden = false;
-  copy.textContent = 'Copy run summary';
+  copy.textContent = daily ? 'Copy daily result' : 'Copy run summary';
+  alternate.hidden = !survival;
   finish.hidden = false;
   retry.focus({ preventScroll: true });
 }
@@ -580,9 +752,13 @@ function keyboardAim() {
   aim ??= { angle: 0, distance: 94 };
   cue.textContent = '←→ Angle · ↑↓ Distance · Space Place';
 }
+alternate.onfocus = () => {
+  aim = null;
+  cue.textContent = touchCue;
+};
 canvas.onfocus = () => { if (!bar && remaining > 0 && canvas.matches(':focus-visible')) keyboardAim(); };
 window.addEventListener('keydown', e => {
-  if (e.altKey || e.ctrlKey || e.metaKey || drag || remaining <= 0) return;
+  if (e.target === alternate || e.altKey || e.ctrlKey || e.metaKey || drag || remaining <= 0) return;
   if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) return;
   e.preventDefault();
   if (e.key === ' ' && e.repeat) return;
@@ -867,7 +1043,36 @@ function paintImpact(e) {
   ctx.restore();
 }
 
-// Smaller facets for boost and hazard feedback.
+// A short, directional burst under the active pieces. The rim takes the
+// shock while the court and the player's aim stay still.
+function paintDamage({ x, y, vx, vy, age }) {
+  const t = age / .4, f = 1 - (1 - t) ** 3;
+  ctx.save();
+  if (t < .6) {
+    ctx.globalAlpha = .85 * (1 - t / .6) ** 2;
+    ctx.lineWidth = 12;
+    ctx.strokeStyle = '#ff364c';
+    ctx.strokeRect(0, 0, width, height);
+  }
+  ctx.globalAlpha = (1 - t) ** 2;
+  glow(x, y, 106, '#ff330d');
+  ring(x, y, 20 + 56 * f, '#ff2e47', 14 * (1 - f) + 3);
+  ring(x, y, 20 + 53 * f, '#ffcd69', 3.5);
+  ctx.translate(x, y);
+  ctx.rotate(Math.atan2(vy, vx));
+  ctx.globalAlpha = 1 - t * t;
+  for (let i = 0; i < 14; i++) {
+    const a = tau * i / 14 + .19;
+    const r = 21 + f * (i % 3 ? 52 : 76);
+    const tip = r + (1 - t) ** 2 * (i % 2 ? 19 : 30);
+    const dx = Math.cos(a), dy = Math.sin(a);
+    segment(dx * r + f * 20, dy * r, dx * tip + f * 20, dy * tip,
+      i % 2 ? '#ff5341' : '#ffd579', 4 * (1 - t) + .3);
+  }
+  ctx.restore();
+}
+
+// Smaller facets for boost feedback.
 function paintBurst({ x, y, age, color, size, kind }) {
   if (!variant || quiet.matches || !kind) return;
   const f = age / .4;
@@ -889,8 +1094,9 @@ function paintBurst({ x, y, age, color, size, kind }) {
 function paintBall(impact) {
   const boost = power && !quiet.matches;
   const kick = impact && impact.age < .23;
-  const accent = boost ? '#59e6ff' : '#fa5bb0';
-  const core = boost || kick ? '#d8fffa' : '#ffbdcb';
+  const hurt = kick && impact.kind === 'hazard';
+  const accent = hurt ? '#ff532d' : boost ? '#59e6ff' : '#fa5bb0';
+  const core = hurt ? '#ffe17c' : boost || kick ? '#d8fffa' : '#ffbdcb';
   for (let i = 0; i < trail.length; i++) {
     const a = trail[i], b = trail[i + 1] ?? ball;
     const f = (i + 1) / trail.length;
@@ -919,15 +1125,61 @@ function paintBall(impact) {
     ctx.rotate(-heading);
     ctx.translate(-x, -y);
   }
-  glow(x, y, boost || kick ? 36 : 27, kick ? mint : boost ? accent : '#ffa8ef');
-  disk(x, y, R + 1.6, boost || kick ? '#b6fff5' : '#ffc9f1');
+  glow(x, y, boost || kick ? 36 : 27, hurt ? accent : kick ? mint : boost ? accent : '#ffa8ef');
+  disk(x, y, R + 1.6, hurt ? core : boost || kick ? '#b6fff5' : '#ffc9f1');
   disk(x, y, R, '#fff');
   if (kick) ctx.restore();
 }
 
+// Show the incoming shape during the approach. Cache the faint full track;
+// only the short direction traces need to be predicted each frame.
+let track;
+function paintTracks(round) {
+  if (track?.round !== round || track.width !== width) {
+    const path = new Path2D(), kind = formation(round);
+    // The three pinwheel hazards share a single orbit.
+    for (let slot = 0; slot < (kind === 1 ? 1 : 3); slot++) {
+      for (let i = 0; i < 72; i++) {
+        const p = dance(round, slot, laps[kind] * i / 72);
+        if (i === 0) path.moveTo(p.x, p.y);
+        else path.lineTo(p.x, p.y);
+      }
+      path.closePath();
+    }
+    track = { round, width, path };
+  }
+  ctx.strokeStyle = '#ff9ba947';
+  ctx.lineWidth = 1.25;
+  ctx.stroke(track.path);
+}
+
+// A dashed approach shows the hand-off before the group settles. A short
+// solid trace and a direction marker follow the same turns as collisions.
+function paintFormation(h, x, y) {
+  const preview = { ...h };
+  ctx.save();
+  ctx.strokeStyle = '#ff95acac';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  let marker;
+  for (let step = 1; step <= 24; step++) {
+    advance(preview, 4, target);
+    const p = at(preview);
+    if (step === 8) marker = p;
+    ctx.lineTo(p.x, p.y);
+  }
+  if (h.join) ctx.setLineDash([4, 4]);
+  ctx.stroke();
+  disk(marker.x, marker.y, 2.8, '#ffadb9');
+  ctx.restore();
+}
+
 function paintHazard(h) {
   const { x, y } = at(h);
-  if (!h.pattern) {
+  if (h.round) {
+    paintFormation(h, x, y);
+  } else if (!h.pattern) {
     const a = at(h, h.from), b = at(h, h.to);
     segment(a.x, a.y, b.x, b.y, '#ff869d55', 1.4);
     for (const end of [a, b]) disk(end.x, end.y, 2.6, '#ff879c');
@@ -952,21 +1204,61 @@ function paintHazard(h) {
     disk(marker.x, marker.y, 2.6, '#ffadb9');
   }
 
-  const flash = clamp((h.ready - clock) / .85, 0, 1);
-  glow(x, y, 42, '#ff2648');
-  disk(x, y, DANGER, flash > .75 ? '#ff6276' : '#d91240');
-  ring(x, y, DANGER - 1.5, '#ff8796', 3);
-  segment(x - 7, y - 7, x + 7, y + 7, '#fff2ea', 4.5);
-  segment(x + 7, y - 7, x - 7, y + 7, '#fff2ea', 4.5);
+  // The rim stays fixed at the collision radius. Only the inner rotor
+  // compresses along the hit, leaving the real boundary readable.
+  const age = .85 + clock - h.ready;
+  const struck = age < .22 && !quiet.matches;
+  const phase = quiet.matches ? 0 : clock * 1.8 + h.lane;
+  const pulse = .5 + .5 * Math.sin(phase * 3);
+  glow(x, y, 41 + 4 * pulse, struck ? '#ff6732' : '#ff183d');
+  disk(x, y, DANGER, struck ? '#ff6276' : '#d91240');
+  ring(x, y, DANGER - 1, struck ? '#fff2aa' : '#ff8a9f', 2);
+  ctx.save();
+  ctx.translate(x, y);
+  if (struck) {
+    const dir = court(h.hit.x, h.hit.y);
+    const angle = Math.atan2(dir.y, dir.x);
+    const recoil = Math.cos(31 * age) * (1 - age / .22) ** 2;
+    ctx.rotate(angle);
+    ctx.translate(3 * recoil, 0);
+    ctx.scale(1 - .42 * recoil, 1);
+    ctx.rotate(-angle);
+  }
+  disk(0, 0, 13, '#530829');
+  for (let i = 0; i < 6; i++) {
+    const a = phase + i * tau / 6;
+    ring(0, 0, 15.2, struck ? '#fff28c' : '#ff864d', 4.7, a, a + .48);
+  }
+  disk(0, 0, 9 + pulse * 2, struck ? '#ff4b21' : '#aa0832');
+  for (const side of [-1, 1]) {
+    segment(side * 7.3, -3, side * 3, 1.2 + pulse, '#ffe895', 3.6);
+  }
+  ctx.restore();
 }
 
-function paintTime({ x, y, vx, vy, age, label, color, life }) {
-  const offset = 44 + (quiet.matches ? 0 : 16 * age);
+function paintTime({ x, y, vx, vy, age, label, color, life, extra }) {
+  const cost = label.startsWith('−');
+  const offset = (extra ? 74 : cost ? 61 : 44) + (quiet.matches ? 0 : 16 * age);
   x += vx * offset;
   y += vy * offset;
+  if (extra) {
+    x = clamp(x, 40, width - 40);
+    y = clamp(y - 8, 14, height - 30);
+  } else if (cost) {
+    x = clamp(x, 35, width - 35);
+    y = clamp(y, 20, height - 20);
+  }
   ctx.save();
   ctx.globalAlpha = Math.min(1, (life - age) * 4);
-  ctx.font = '900 19px system-ui';
+  if (cost) {
+    const punch = quiet.matches ? 1 : 1 + .24 * Math.max(0, 1 - age / .21) ** 2;
+    ctx.translate(x, y);
+    ctx.scale(punch, punch);
+    x = y = 0;
+    segment(-14, 0, 14, 0, '#8b092f', 28);
+    color = '#ffe8aa';
+  }
+  ctx.font = cost ? '900 22px system-ui' : '900 19px system-ui';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 5;
@@ -974,6 +1266,12 @@ function paintTime({ x, y, vx, vy, age, label, color, life }) {
   ctx.fillStyle = color;
   ctx.strokeText(label, x, y);
   ctx.fillText(label, x, y);
+  if (extra) {
+    ctx.font = '900 13px system-ui';
+    ctx.fillStyle = mint;
+    ctx.strokeText('BANK +1s', x, y + 18);
+    ctx.fillText('BANK +1s', x, y + 18);
+  }
   ctx.restore();
 }
 
@@ -985,6 +1283,11 @@ function draw() {
     const effect = effects[i];
     if (effect.label) continue;
     if (variant && !quiet.matches) {
+      if (effect.kind === 'hazard') {
+        impact = effect;
+        paintDamage(effect);
+        continue;
+      }
       if (effect.kind === 'star') {
         pickup = effect;
         paintPickup(effect);
@@ -1011,13 +1314,14 @@ function draw() {
     }
     ctx.globalAlpha = 1;
   }
+  if (hazards[0]?.round) paintTracks(hazards[0].round);
+  for (const effect of effects) if (effect.label) paintTime(effect);
   for (const h of hazards) paintHazard(h);
   paintTarget(pickup);
   const line = aim ? keyboardLine() : bar;
   paintGuide(line);
   if (line) paintBar(line);
   if (drag && !drag.used && !bar) ring(drag.x, drag.y, 6, mint, 2);
-  for (const effect of effects) if (effect.label) paintTime(effect);
   paintBall(impact);
 }
 

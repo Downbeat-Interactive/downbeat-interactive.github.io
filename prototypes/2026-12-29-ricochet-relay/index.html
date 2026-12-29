@@ -145,6 +145,20 @@
       color: #dedaff;
     }
     #cue svg { width: 1.85em; height: 1.1em; flex-shrink: 0; }
+    #alternate {
+      position: relative;
+      color: #68ffdf;
+      font-size: .96em;
+      font-weight: 800;
+      text-underline-offset: 3px;
+      white-space: nowrap;
+    }
+    #alternate::after { content: ""; position: absolute; inset: max(-9px, 50% - 22px) -5px calc(50% - 22px); }
+    #cue:has(#alternate:not([hidden])) svg { display: none; }
+    #cue:has(#alternate:not([hidden])) { gap: 1.2em; }
+    main:has(canvas:focus-visible) #alternate { position: absolute; opacity: 0; pointer-events: none; }
+    main:has(#finish:not([hidden])) #cue:has(#alternate:not([hidden])) span { display: none; }
+    main:has(#finish:not([hidden])) #alternate { visibility: visible; }
     button {
       color: #121031;
       background: #56ffdb;
@@ -265,6 +279,7 @@
     <p id="cue">
       <svg viewBox="0 0 34 20" fill="#191637" stroke="#56ffdb" stroke-width="3" aria-hidden="true"><path d="M5 15 29 5"/><circle cx="5" cy="15" r="3.3"/><circle cx="29" cy="5" r="3.3"/></svg>
       <span>Draw a line across the ball’s path</span>
+      <a id="alternate" href="?daily=1" hidden>Daily run</a>
     </p>
     <p hidden id="instructions">Bounce the moving ball into as many stars as you can in 45 seconds. Drag to draw a one-use reflector. With a keyboard, use left and right to rotate, up and down to set the distance and Space to place it. Press Enter to retry at the end.</p>
   </main>
