@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Thirty Terns | Downbeat Interactive</title>
-  <meta name="description" content="Drag gusts through a migrating flock. Bring all thirty terns home through islands, narrow passages and crosswinds.">
+  <meta name="description" content="Drag gusts through a migrating flock. Guide thirty terns between the lights through islands, narrow passages and crosswinds.">
   <style>
     * { box-sizing: border-box; }
     body {
@@ -13,7 +13,7 @@
       height: 100dvh;
       padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
                max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-      background: #092834;
+      background: radial-gradient(ellipse at 60% 18%, #103e48, #081c2e 90%);
       color: #fff6da;
       font: 550 clamp(14px, 2.05vh, 20px)/1.3 system-ui, sans-serif;
       overflow: hidden;
@@ -34,7 +34,8 @@
       width: 100%;
       height: 100%;
       border-radius: 15px;
-      outline: 1px solid #bbe2cf45;
+      outline: 1px solid #bef1d760;
+      box-shadow: 0 8px 30px #01142260;
       touch-action: none;
       cursor: crosshair;
       -webkit-touch-callout: none;
@@ -54,7 +55,9 @@
     button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
     #restart {
       color: #ffcf78;
-      font: bold 24px/1 system-ui;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
       width: 42px;
       margin: -8px -8px -8px -.55em;
       height: 42px;
@@ -64,42 +67,71 @@
       color: #ffcf78;
       height: 42px;
       margin-block: -8px;
+      padding-inline: .55em;
       flex: none;
+      position: relative;
+    }
+    #route::before {
+      content: "";
+      position: absolute;
+      inset: 5px 0;
+      border-radius: 8px;
+      border: 1px solid #ffcf7859;
+      background: #ffcf780c;
     }
     #route::after { content: " ▾"; }
     #panel {
       position: absolute;
       inset: 0;
-      background: #041d2859;
+      background: #041d282b;
       border-radius: 15px;
       display: grid;
       justify-items: center;
       align-content: center;
       gap: 1em;
     }
-    #panel.done { background: #041d28be; }
+    #panel.done { background: radial-gradient(ellipse, #041c2aee 12%, #041d2899); }
+    #panel.perfect #result { color: #ffe297; text-shadow: 0 0 .9em #ffbd5488; }
+    #result { position: relative; text-align: center; }
+    .perfect #result::before, .perfect #result::after {
+      content: "";
+      position: absolute;
+      inset: .27em auto auto -.6em;
+      width: .4em;
+      height: .55em;
+      background: #ffdf88;
+      clip-path: polygon(50% 0, 62% 37%, 100% 50%, 62% 63%, 50% 100%, 38% 63%, 0 50%, 38% 37%);
+    }
+    .perfect #result::after { left: auto; right: -.6em; }
+    @media (prefers-reduced-motion: no-preference) {
+      .done #result { animation: arrive .38s cubic-bezier(.2,.85,.25,1.32); }
+      .perfect #result::before, .perfect #result::after { animation: shine .6s .15s both; }
+      @keyframes shine { from { transform: scale(0); } 60% { transform: scale(1.4); } }
+      @keyframes arrive { from { transform: translateY(.14em) scale(.86); opacity: .4; } }
+    }
     #finish, #routes { display: grid; justify-items: center; gap: .65em; }
     #record { font-size: .92em; color: #bff6e4; }
     #routes {
       width: min(95%, 24em);
-      background: #092834f5;
-      border: 1px solid #bbe2cf55;
+      background: #082737f7;
+      border: 1px solid #aeeace70;
+      box-shadow: 0 9px 24px #00172455;
       padding: 1em .7em .7em;
       border-radius: 18px;
     }
-    #routes span { font-size: .88em; font-weight: 650; letter-spacing: .03em; }
+    #routes span { font: bold 1.25em/1.1 Georgia, serif; }
     #routes div { display: grid; gap: .42em; grid-template-columns: repeat(3, 1fr); width: 100%; }
     #routes button {
       display: grid;
       justify-items: center;
       gap: .45em;
-      padding: .8em 0;
+      padding: .3em .25em .65em;
       font-weight: 700;
-      background: #194755;
+      background: #164351;
       border-radius: 11px;
     }
-    #routes svg { width: 2em; height: 1.6em; stroke: #a8f5da; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; fill: none; }
-    #routes button:hover, #routes button:focus-visible { background: #286576; }
+    #routes svg { width: 100%; border-radius: 8px; background: #12677a; }
+    #routes button:hover, #routes button:focus-visible { background: #246278; box-shadow: 0 0 0 2px #ffd579; }
     #routes button:active, #retry:active { transform: translateY(1px); }
     .done #routes { padding-block: .55em; background: #092834b8; }
     .done #routes svg, .done #routes span { display: none; }
@@ -117,7 +149,10 @@
       background: #ffcf78;
       border-radius: 3em;
       padding: .75em 1.6em;
+      box-shadow: inset 0 -3px 0 #b17738, 0 4px 16px #01172855;
     }
+    #retry:hover { background: #ffe3a2; }
+    #route:hover, #restart:hover { color: #fff4d5; }
     @media (max-height: 460px) {
       body { padding-block: 6px; }
       main { gap: 6px; }
@@ -136,7 +171,9 @@
     <header>
       <h1>Thirty <em>Terns</em></h1>
       <div><span id="count">30 aloft</span><time>0:18</time>
-        <button id="restart" type="button" aria-label="Restart flight" title="Restart flight (R)" hidden>↻</button></div>
+        <button id="restart" type="button" aria-label="Restart flight" title="Restart flight (R)" hidden>
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10A8.2 8.2 0 1 1 17 5.5L20 9M20 3v7h-7"/></svg>
+        </button></div>
     </header>
     <section>
       <canvas aria-label="Tern migration" aria-describedby="guide"></canvas>
@@ -150,15 +187,27 @@
           <span>Choose a route</span>
           <div>
             <button type="button" data-route="islands">
-              <svg viewBox="0 0 36 28" aria-hidden="true"><path d="M3 14Q9 14 13 8T27 6L33 14M3 14Q9 14 13 20T27 22L33 14"/><path d="m16 14 4-4 4 4-4 4Z" fill="#ffcf78" stroke="none"/></svg>
+              <svg viewBox="0 0 96 48" aria-hidden="true">
+                <path d="M22 0l16 10 20 1L77 0M19 48l21-11 17 1 20 10" fill="#db9265"/>
+                <path d="M37 24l8-8 12 1 5 8-11 8-10-2z" fill="#e2a165"/><path d="M42 23l6-5 7 2 3 5-7 4-7-2z" fill="#517b58"/>
+                <path d="M8 24C28 24 32 9 49 9S70 24 88 24M8 24C28 24 32 39 49 39S70 24 88 24" fill="none" stroke="#fff3c5" stroke-width="2" stroke-dasharray="3 3"/>
+              </svg>
               Islands
             </button>
             <button type="button" data-route="narrows">
-              <svg viewBox="0 0 36 28" aria-hidden="true"><path d="M2 14C12 38 22-10 34 14M3 4H11L7 9M33 24H25L29 19"/></svg>
+              <svg viewBox="0 0 96 48" aria-hidden="true">
+                <path d="M0 0h54L43 14 27 26 19 25 8 14 0 13M43 48l13-19 11-8 12 2 8 13 9 4v8" fill="#e0a16a"/>
+                <path d="M0 0h42L25 19 14 11 0 7M52 48l14-21 10 1 10 20" fill="#58845c"/>
+                <path d="M5 22Q24 51 47 24T91 27" fill="none" stroke="#fff3c5" stroke-width="2.5" stroke-dasharray="3 3"/>
+              </svg>
               Narrows
             </button>
             <button type="button" data-route="crosswind">
-              <svg viewBox="0 0 36 28" aria-hidden="true"><path d="M2 9H22a4 4 0 1 0-4-4M10 14H30l-4-4m4 4-4 4M2 19h11a3 3 0 1 1-3 3"/></svg>
+              <svg viewBox="0 0 96 48" aria-hidden="true">
+                <path d="M22 0h20l-5 48H17M57 0h20l-5 48H52" fill="#839ddb"/>
+                <path d="M30 8v30m-6-7 6 7 6-7M65 40V10l6 7m-6-7-6 7" fill="none" stroke="#fff" stroke-width="2.3"/>
+                <path d="M42 48l5-9 8-4 7 13M72 0l6 11 8 2L96 0" fill="#e0a16a"/>
+              </svg>
               Crosswind
             </button>
           </div>
@@ -168,7 +217,7 @@
     <footer id="guide">
       <button id="route" type="button" aria-label="Choose a different route" hidden></button>
       <svg viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M1 9h15a4 4 0 1 0-4-4M6 13h21a4.5 4.5 0 1 0-4.5-4.5M2 17h16a3 3 0 1 1-3 3"/></svg>
-      <span id="hint">Drag near birds to guide all 30 home.</span>
+      <span id="hint">Drag near the birds to guide all 30 between the lights.</span>
     </footer>
   </main>
   <script type="module" src="game.js"></script>
