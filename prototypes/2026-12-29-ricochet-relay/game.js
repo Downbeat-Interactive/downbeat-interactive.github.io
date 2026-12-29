@@ -42,7 +42,8 @@ const clamp = (n, low, high) => Math.max(low, Math.min(n, high));
 const digits = n => String(n).padStart(2, '0');
 let width = 360, height = 552;
 let ball, target, points, remaining, running, bar, drag, aim;
-let boostUntil, power, nextEntry;
+const BOOST = .54, REBOUND = .18;
+let boostUntil, boostLimit, power, nextEntry;
 let arena, incoming, warningAt, changedAt;
 const sessionBests = new Map();
 let frameId, runs = 0;
@@ -132,7 +133,7 @@ function reset() {
   arena = incoming = null;
   warningAt = changedAt = 0;
   nextEntry = 0;
-  boostUntil = -1;
+  boostUntil = boostLimit = -1;
   power = pressure = 0;
   points = activeSeconds = hazardHits = 0;
   input = 'keyboard';
@@ -344,17 +345,27 @@ function clearJoin(h, goal) {
   return gap(at(h, 0), goal) >= 71;
 }
 
+// An active tap can earn up to two full extensions. Preserve the speed cap
+// and the original decay curve. Previewing a line never spends this budget.
+function reflectedBoost(until, now) {
+  return until > now ? Math.min(until + REBOUND, now + BOOST, boostLimit) : until;
+}
+
 // Reserve the next .8 seconds of the current shot, including boosts, banks and
 // a live reflector. Use the same small collision steps as the real ball.
 function safeEntry(candidate) {
   const start = at(candidate);
   if (gap(start, ball) < 70 || gap(start, target) < 75 || !clearJoin(candidate, target)) return false;
   const p = { ...ball }, h = { ...candidate };
-  let line = bar, clear = true;
+  let line = bar, clear = true, until = boostUntil;
   for (let i = 0; i < 48 && clear; i++) {
-    const boost = 1.25 * clamp((boostUntil - clock - i / 60) / .26, 0, 1);
+    const now = clock + i / 60;
+    const boost = 1.25 * clamp((until - now) / .26, 0, 1);
     travel(p, SPEED * (1 + boost) / 60, line, (q, hit, moved, step) => {
-      if (hit === 'line') line = null;
+      if (hit === 'line') {
+        until = reflectedBoost(until, now);
+        line = null;
+      }
       advance(h, patrolDistance(h, step / SPEED / (1 + boost), true), target);
       clear = gap(q, at(h)) > R + DANGER + 17;
       return clear;
@@ -635,6 +646,11 @@ function onStep(p, contact, moved, step) {
     if (remaining === 0) return false;
   }
   if (contact === 'line') {
+    const extended = reflectedBoost(boostUntil, clock);
+    if (extended > boostUntil) {
+      boostUntil = extended;
+      effects.push({ x: p.x, y: p.y, color: '#80ebff', age: 0, size: 36, kind: 'boost' });
+    }
     if (survival && points) {
       bankUntil = clock + 2.5;
       banked = false;
@@ -809,7 +825,8 @@ canvas.onpointerup = e => {
     // Finger drift leaves the live reflector alone. Once drawn, a swipe can't boost.
     if (!drag.drawn && e.timeStamp - drag.start <= 300 && clock >= boostUntil + .32) {
       running = true;
-      boostUntil = clock + .54;
+      boostUntil = clock + BOOST;
+      boostLimit = boostUntil + 2 * REBOUND;
       play('boost', ball.x / width);
       effects.push({ x: ball.x, y: ball.y, color: '#80ebff', age: 0, size: 36, kind: 'boost' });
     }
