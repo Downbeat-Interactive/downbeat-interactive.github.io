@@ -12,7 +12,10 @@ const summary = document.querySelector('#summary');
 const cue = document.querySelector('#cue span');
 const params = new URLSearchParams(location.search);
 const alternate = document.querySelector('#alternate');
-const daily = params.get('daily') === '1';
+const title = document.querySelector('h1');
+const pageTitle = document.title;
+const instructions = document.querySelector('#instructions');
+let daily = params.get('daily') === '1';
 const survival = daily || params.get('survival') === '1' ||
   (params.get('hazards') !== '1' && params.get('classic') !== '1');
 const single = !survival && params.get('hazards') === '1';
@@ -25,18 +28,13 @@ const START_SPEED = 12, MAX_SPEED = 60, EASE_SECONDS = 3;
 const hazards = [];
 if (variant) {
   enableSounds();
-  const instructions = document.querySelector('#instructions');
   if (survival) instructions.textContent = instructions.textContent.replace('in 45 seconds',
     'before time runs out. The first star starts the 30-second clock. Each later star adds three seconds, up to 40');
   else instructions.textContent += ' The first star starts the clock.';
   if (survival) instructions.textContent += ' Hit your line, then bank off a wall into a star within 2.5 seconds for one extra second.';
-  if (daily) {
-    alternate.href = './index.html';
-    alternate.textContent = '← Survival';
-    instructions.textContent += ' The daily challenge changes at midnight UTC.';
-  }
   instructions.textContent += ' Tap to boost straight ahead. Each red rotor costs two seconds. Tap the title or press M to mute.';
 }
+const rules = instructions.textContent;
 const PICKUP_TIME = .56, BURST_LIMIT = 8;
 const mint = '#56ffdb', gold = '#fff364';
 const clamp = (n, low, high) => Math.max(low, Math.min(n, high));
@@ -44,8 +42,8 @@ const digits = n => String(n).padStart(2, '0');
 let width = 360, height = 552;
 let ball, target, points, remaining, running, bar, drag, aim;
 let boostUntil, power, nextEntry;
-const mode = daily ? 'Daily' : survival ? 'Survival' : single ? 'Hazard' : 'Classic';
-let bestScores = [], runs = 0;
+const sessionBests = new Map();
+let frameId, runs = 0;
 let activeSeconds, hazardHits, input, day, bankUntil, banked;
 let trail = [], effects = [], lastFrame, clock = 0, pressure = 0;
 
@@ -88,11 +86,8 @@ function dailyStream(index) {
 }
 
 function startDaily() {
-  const date = new Date().toISOString().slice(0, 10);
-  if (date !== day) bestScores = [];
-  day = date;
+  day = new Date().toISOString().slice(0, 10);
   const stamp = new Date(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  const title = document.querySelector('h1');
   title.firstChild.textContent = 'Daily ';
   title.querySelector('span').textContent = stamp;
   title.setAttribute('aria-label', 'Ricochet Relay daily challenge, ' + day + ' UTC');
@@ -107,11 +102,24 @@ function startDaily() {
 }
 
 function reset() {
+  // A mode switch can interrupt the opening orbit, unlike a retry after time expires.
+  cancelAnimationFrame(frameId);
   const dx = width - 2 * R, dy = height - 2 * R;
   const diagonal = Math.hypot(dx, dy);
   // The opening orbit misses the center. A horizontal or vertical bank can break it.
   ball = { x: R + dx * .22, y: R + dy * .72, vx: dx / diagonal, vy: dy / diagonal };
-  if (daily) startDaily();
+  if (daily) {
+    startDaily();
+    alternate.textContent = '← Survival';
+    instructions.textContent = rules + ' The daily challenge changes at midnight UTC.';
+  } else if (survival) {
+    title.firstChild.textContent = 'Ricochet ';
+    title.querySelector('span').textContent = 'Relay';
+    title.removeAttribute('aria-label');
+    document.title = pageTitle;
+    alternate.textContent = 'Daily run';
+    instructions.textContent = rules;
+  }
   alternate.hidden = !survival;
   bankUntil = -1;
   banked = false;
@@ -136,7 +144,7 @@ function reset() {
   finish.hidden = true;
   cue.textContent = touchCue;
   lastFrame = null;
-  requestAnimationFrame(frame);
+  frameId = requestAnimationFrame(frame);
 }
 
 // Patrols run along the short axis and rotate with the court.
@@ -585,13 +593,16 @@ function onStep(p, contact, moved, step) {
 // Keep distinct scores only. Blocked storage still allows a best for this page.
 function showResults() {
   if (!finish.hidden) return;
+  const mode = daily ? 'Daily' : survival ? 'Survival' : single ? 'Hazard' : 'Classic';
   const key = 'ricochet-relay.scores.' + mode + (daily ? '.' + day : '');
+  let bestScores = sessionBests.get(key) ?? [];
   try {
     const saved = JSON.parse(localStorage.getItem(key));
     if (Array.isArray(saved)) bestScores.push(...saved.slice(0, 5));
   } catch {}
   bestScores = [...new Set([...bestScores, points])]
     .filter(n => Number.isSafeInteger(n) && n >= 0).sort((a, b) => b - a).slice(0, 5);
+  sessionBests.set(key, bestScores);
   let bestLabel = daily ? 'Daily best' : 'Personal best';
   try {
     localStorage.setItem(key, JSON.stringify(bestScores));
@@ -624,7 +635,7 @@ copy.onclick = async () => {
   const run = runs;
   try {
     await navigator.clipboard.writeText(summary.value);
-    if (runs === run) copy.textContent = 'Copied';
+    if (!finish.hidden && runs === run) copy.textContent = 'Copied';
   } catch {
     if (finish.hidden || runs !== run) return;
     copy.hidden = true;
@@ -674,7 +685,7 @@ function frame(now) {
     setMusicTension(remaining);
   }
   draw();
-  if (remaining > 0) requestAnimationFrame(frame);
+  if (remaining > 0) frameId = requestAnimationFrame(frame);
 }
 
 function position(e) {
@@ -752,6 +763,23 @@ function keyboardAim() {
   aim ??= { angle: 0, distance: 94 };
   cue.textContent = '←→ Angle · ↑↓ Distance · Space Place';
 }
+alternate.onclick = e => {
+  e.preventDefault();
+  if (!survival || alternate.hidden) return;
+  daily = !daily;
+  reset();
+  fit();
+  if (e.detail === 0) canvas.focus({ preventScroll: true });
+  else alternate.blur();
+
+  // Keep reloads shareable when permitted. Embedded games can deny history access.
+  try {
+    const url = new URL(location.href);
+    for (const key of ['daily', 'survival', 'classic', 'hazards']) url.searchParams.delete(key);
+    if (daily) url.searchParams.set('daily', '1');
+    history.replaceState(history.state, '', url);
+  } catch {}
+};
 alternate.onfocus = () => {
   aim = null;
   cue.textContent = touchCue;
