@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.graphics.Color;
 import android.graphics.Insets;
-import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -36,15 +35,15 @@ public final class GameActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String ROOT = "https://" + HOST + "/game/";
     private static final int INK = Color.rgb(17, 15, 40);
-    private static final int MINT = Color.rgb(86, 255, 219);
     private static final String CSP = "default-src 'none'; script-src 'self'; "
             + "style-src 'unsafe-inline'; connect-src 'self'; media-src 'self'; "
             + "img-src 'self' data:; base-uri 'none'; object-src 'none'; frame-ancestors 'none'";
 
     private WebView web;
     private FrameLayout root;
-    private FrameLayout pauseOverlay;
-    private boolean pageLoaded, foreground, focused, didFocus, resumeRequired, startupFailed;
+    private boolean pageLoaded, foreground, focused, startupFailed;
+    private boolean lastInactive = true;
+    private int interruptionGeneration;
     private static final String[] GAME_FILES = {
             "index.html", "game.js", "sound.js", "snapback.mp3", "redline.mp3"
     };
@@ -91,8 +90,10 @@ public final class GameActivity extends Activity {
                                                                WebResourceRequest request) {
                 Uri url = request.getUrl();
                 if (request.isForMainFrame() && isOrigin(url)
-                        && "/game/pause".equals(url.getPath())) {
-                    requestPause();
+                        && "/game/privacy".equals(url.getPath())) {
+                    new AlertDialog.Builder(GameActivity.this)
+                            .setTitle(R.string.privacy).setMessage(R.string.privacy_text)
+                            .setPositiveButton(R.string.close, null).show();
                     return true;
                 }
                 // The game is a single document. No other navigation, even inside this origin.
@@ -116,14 +117,12 @@ public final class GameActivity extends Activity {
             @Override public void onPageFinished(WebView view, String url) {
                 if (!startupFailed && url.startsWith(ROOT + "index.html")) {
                     pageLoaded = true;
-                    if (didFocus && (!focused || !foreground)) resumeRequired = true;
                     applyPauseState();
                 }
             }
         });
 
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
-        createPauseOverlay();
         setContentView(root);
         configureInsets();
         hideBars();
@@ -153,7 +152,6 @@ public final class GameActivity extends Activity {
         startupFailed = true;
         pageLoaded = false;
         web.setVisibility(View.GONE);
-        pauseOverlay.setVisibility(View.GONE);
         LinearLayout notice = new LinearLayout(this);
         notice.setOrientation(LinearLayout.VERTICAL);
         notice.setGravity(Gravity.CENTER);
@@ -255,82 +253,34 @@ public final class GameActivity extends Activity {
         return (int) (n * getResources().getDisplayMetrics().density + .5f);
     }
 
-    private void createPauseOverlay() {
-        pauseOverlay = new FrameLayout(this);
-        pauseOverlay.setBackgroundColor(Color.argb(245, 17, 15, 40));
-        pauseOverlay.setClickable(true);
-        LinearLayout menu = new LinearLayout(this);
-        menu.setOrientation(LinearLayout.VERTICAL);
-        menu.setGravity(Gravity.CENTER_HORIZONTAL);
-        menu.setPadding(dp(16), dp(8), dp(16), dp(8));
-
-        TextView heading = new TextView(this);
-        heading.setText(R.string.paused);
-        heading.setTextColor(Color.WHITE);
-        heading.setTextSize(28);
-        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        heading.setGravity(Gravity.CENTER);
-        menu.addView(heading, new LinearLayout.LayoutParams(-1, -2));
-
-        Button resume = new Button(this);
-        resume.setText(R.string.resume);
-        resume.setTextColor(INK);
-        resume.setBackgroundTintList(android.content.res.ColorStateList.valueOf(MINT));
-        resume.setOnClickListener(v -> {
-            resumeRequired = false;
-            hideBars();
-            applyPauseState();
-        });
-        LinearLayout.LayoutParams first = new LinearLayout.LayoutParams(-1, dp(54));
-        first.topMargin = dp(12);
-        menu.addView(resume, first);
-
-        Button privacy = new Button(this);
-        privacy.setText(R.string.privacy);
-        privacy.setOnClickListener(v -> new AlertDialog.Builder(this)
-                .setTitle(R.string.privacy).setMessage(R.string.privacy_text)
-                .setPositiveButton(R.string.close, null).show());
-        menu.addView(privacy, new LinearLayout.LayoutParams(-1, dp(48)));
-
-        Button exit = new Button(this);
-        exit.setText(R.string.exit);
-        exit.setOnClickListener(v -> finish());
-        menu.addView(exit, new LinearLayout.LayoutParams(-1, dp(48)));
-
-        // Wrap instead of filling the entire landscape court; fit tiny multi-window heights.
-        android.widget.ScrollView scrolling = new android.widget.ScrollView(this);
-        scrolling.setFillViewport(false);
-        scrolling.addView(menu, new android.widget.ScrollView.LayoutParams(-1, -2));
-        FrameLayout.LayoutParams menuSize =
-                new FrameLayout.LayoutParams(dp(250), -2, Gravity.CENTER);
-        pauseOverlay.addView(scrolling, menuSize);
-        pauseOverlay.setVisibility(View.GONE);
-        root.addView(pauseOverlay, new FrameLayout.LayoutParams(-1, -1));
-    }
-
-    private void requestPause() {
-        resumeRequired = true;
-        applyPauseState();
-    }
-
     private void applyPauseState() {
         if (web == null || startupFailed) return;
-        boolean paused = resumeRequired || !foreground || !focused;
-        web.setImportantForAccessibility(paused
+        boolean inactive = !foreground || !focused;
+        if (inactive && !lastInactive && pageLoaded) interruptionGeneration++;
+        lastInactive = inactive;
+        web.setImportantForAccessibility(inactive
                 ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                 : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
-        pauseOverlay.setVisibility(resumeRequired ? View.VISIBLE : View.GONE);
         if (pageLoaded) {
-            // The page resets its elapsed-time anchor and suspends music explicitly.
-            // Only literal booleans are passed to this trusted, bundled document.
-            web.evaluateJavascript("window.__ricochetAppPaused=" + paused
+            // The generation records interruptions even if a backgrounded WebView
+            // executes its queued JavaScript only after returning to the foreground.
+            web.evaluateJavascript("window.__ricochetAppPaused=" + inactive
+                    + ";window.__ricochetAppInterruption=" + interruptionGeneration
                     + ";window.dispatchEvent(new Event('ricochet-app-lifecycle'));", null);
         }
     }
 
     private void back() {
-        if (startupFailed || resumeRequired) finish();
-        else requestPause();
+        if (startupFailed || !pageLoaded || web == null) {
+            finish();
+            return;
+        }
+        // The local game owns its own menu stack. Back at home exits the Activity.
+        web.evaluateJavascript(
+                "Boolean(window.__ricochetHandleBack && window.__ricochetHandleBack())",
+                handled -> {
+                    if ("false".equals(handled) && !isFinishing()) finish();
+                });
     }
 
     @SuppressWarnings("deprecation")
@@ -348,7 +298,6 @@ public final class GameActivity extends Activity {
 
     @Override protected void onPause() {
         foreground = false;
-        if (pageLoaded && didFocus) resumeRequired = true;
         applyPauseState();
         if (web != null) web.onPause();
         super.onPause();
@@ -356,12 +305,8 @@ public final class GameActivity extends Activity {
 
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (!hasFocus && focused && didFocus && pageLoaded) resumeRequired = true;
         focused = hasFocus;
-        if (hasFocus) {
-            didFocus = true;
-            hideBars();
-        }
+        if (hasFocus) hideBars();
         applyPauseState();
     }
 

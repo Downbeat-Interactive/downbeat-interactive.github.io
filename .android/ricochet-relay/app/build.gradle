@@ -11,8 +11,8 @@ android {
         applicationId 'games.downbeat.ricochetrelay'
         minSdk 26
         targetSdk 36
-        versionCode 2
-        versionName '0.2.1'
+        versionCode 3
+        versionName '0.3.0'
     }
 
     // The release bundle is intentionally unsigned until the owner supplies an approved
@@ -37,6 +37,7 @@ def python = providers.gradleProperty('pythonExecutable').orElse(
 def prepareGame = tasks.register('prepareRicochetAssets', Exec) {
     inputs.dir(sourceGame)
     inputs.file(rootProject.file('prepare_assets.py'))
+    inputs.dir(rootProject.file('shell'))
     outputs.dir(generatedAssets)
     commandLine python.get(), rootProject.file('prepare_assets.py').absolutePath,
             sourceGame.absolutePath, generatedAssets.get().asFile.absolutePath

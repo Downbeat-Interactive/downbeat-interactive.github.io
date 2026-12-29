@@ -3,14 +3,16 @@
 This is an isolated, unreleased Android shell for the tested web game at
 `8644a3c83d6ed959fb188c86722c1b29aebd0088`. The website files have not been changed.
 It bundles original game JavaScript, HTML and both adaptive music tracks from
-`../../prototypes/2026-12-29-ricochet-relay` at build time. A deliberately narrow
-adapter adds a Pause menu and freezes both simulation and audio during Android
+`../../prototypes/2026-12-29-ricochet-relay` at build time. An Android-only adapter adds a Survival/Daily main menu, local audio and
+reduced-motion settings, and freezes both simulation and audio during Android
 interruptions. There is no internet permission, advertising SDK, analytics,
 remote navigation or player account. Personal best scores stay locally in
 WebView storage. App exit/process death ends the current run; completed scores
 are retained. Daily opening and mode switching remain intact. No cloud score sync.
-App pause opens with the Pause link or Android Back; a second Back while paused
-exits. Returning from a background interruption requires Resume.
+Pause uses the compact in-game icon or Android Back; paused runs can resume or
+return to the main menu. Android Back at the main menu exits. Returning from a
+background interruption requires Resume only if a run was in progress. Settings
+remain local; the existing privacy policy opens from Settings.
 
 ## Build prerequisites
 

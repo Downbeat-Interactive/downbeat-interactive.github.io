@@ -1,0 +1,27 @@
+  <section id="app-home" class="app-screen" aria-label="Ricochet Relay main menu">
+    <div class="app-panel app-home-panel">
+      <div class="app-mark" aria-hidden="true"><svg viewBox="0 0 120 70"><path d="M18 20 43 49 80 14" fill="none" stroke="#9d94ff" stroke-width="2.5" stroke-dasharray="4 6" stroke-linecap="round"/><path d="M25 44 61 58" stroke="#56ffdb" stroke-width="6" stroke-linecap="round"/><circle cx="18" cy="20" r="7" fill="#e5ffff"/><path d="m87 5 3.4 9.5 10.2.3-8.1 6.2 3 9.7-8.5-5.7-8.5 5.7 3-9.7-8.1-6.2 10.2-.3Z" fill="#fff364"/></svg></div>
+      <div class="app-title" role="heading" aria-level="1">Ricochet <span>Relay</span></div>
+      <button type="button" class="app-primary" id="app-survival">Survival <span aria-hidden="true">→</span></button>
+      <p id="app-best" hidden>Personal best <strong></strong></p>
+      <button type="button" class="app-secondary" id="app-daily">Daily run</button>
+      <button type="button" class="app-quiet" id="app-open-settings">Settings</button>
+    </div>
+  </section>
+  <section id="app-settings" class="app-screen" aria-labelledby="app-settings-title" hidden>
+    <div class="app-panel app-settings-panel">
+      <h2 id="app-settings-title">Settings</h2>
+      <label class="app-volume" for="music-volume"><span>Music</span><output id="music-value" for="music-volume"></output><input type="range" id="music-volume" min="0" max="100" step="5"></label>
+      <label class="app-volume" for="effects-volume"><span>Sound effects</span><output id="effects-value" for="effects-volume"></output><input type="range" id="effects-volume" min="0" max="100" step="5"></label>
+      <label class="app-motion"><span>Reduced motion</span><input id="reduce-motion" type="checkbox"></label>
+      <a id="app-privacy" class="app-quiet" href="https://appassets.androidplatform.net/game/privacy">Privacy policy</a>
+      <button type="button" class="app-secondary" id="app-settings-back">Back</button>
+    </div>
+  </section>
+  <section id="app-paused" class="app-screen app-pause-screen" aria-labelledby="app-pause-title" hidden>
+    <div class="app-panel">
+      <h2 id="app-pause-title">Paused</h2>
+      <button type="button" class="app-primary" id="app-resume">Resume</button>
+      <button type="button" class="app-secondary" id="app-pause-menu">Back to menu</button>
+    </div>
+  </section>
