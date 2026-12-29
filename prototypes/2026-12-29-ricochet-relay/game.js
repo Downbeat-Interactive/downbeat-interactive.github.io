@@ -15,14 +15,14 @@ const single = !survival && params.get('hazards') === '1';
 const variant = survival || single;
 const touchCue = variant ? 'Tap to boost · Drag to redirect' : cue.textContent;
 const quiet = matchMedia('(prefers-reduced-motion: reduce)');
-const R = 10, STAR = 25, DURATION = survival ? 20 : 45, SPEED = 222;
-const DANGER = 20, PATROL = 40, BONUS = 3, COST = 2, CAP = 30;
+const R = 10, STAR = 25, DURATION = survival ? 30 : 45, SPEED = 222;
+const DANGER = 20, PATROL = 40, BONUS = 3, COST = 2, CAP = 40;
 const hazards = [];
 if (variant) {
   enableSounds();
   const instructions = document.querySelector('#instructions');
   if (survival) instructions.textContent = instructions.textContent.replace('in 45 seconds',
-    'before time runs out. The first star starts the 20-second clock. Each later star adds three seconds, up to 30');
+    'before time runs out. The first star starts the 30-second clock. Each later star adds three seconds, up to 40');
   else instructions.textContent += ' The first star starts the clock.';
   instructions.textContent += ' Tap to boost straight ahead. Each red X costs two seconds. Tap the title or press M to mute.';
 }
