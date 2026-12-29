@@ -1,4 +1,5 @@
 import { enableSounds, unlock, play, setMusicTension } from './sound.js';
+import { makeCourt, clearance, trim, rebound, paintRails } from './arena.js';
 
 const main = document.querySelector('main');
 const canvas = document.querySelector('canvas');
@@ -42,6 +43,7 @@ const digits = n => String(n).padStart(2, '0');
 let width = 360, height = 552;
 let ball, target, points, remaining, running, bar, drag, aim;
 let boostUntil, power, nextEntry;
+let arena, incoming, warningAt, changedAt;
 const sessionBests = new Map();
 let frameId, runs = 0;
 let activeSeconds, hazardHits, input, day, bankUntil, banked;
@@ -54,6 +56,8 @@ function fit() {
     cue.parentElement.offsetHeight - 2 * gap;
   if ((main.clientWidth > free) !== (width > height)) {
     [width, height] = [height, width];
+    if (arena) arena = makeCourt(arena.level, width, height);
+    if (incoming) incoming = makeCourt(incoming.level, width, height);
     for (const p of [ball, target, bar, ...trail, ...effects]) {
       if (!p) continue;
       [p.x, p.y] = [p.y, p.x];
@@ -125,6 +129,8 @@ function reset() {
   banked = false;
   target = { x: width / 2, y: height / 2 };
   hazards.length = 0;
+  arena = incoming = null;
+  warningAt = changedAt = 0;
   nextEntry = 0;
   boostUntil = -1;
   power = pressure = 0;
@@ -403,14 +409,62 @@ function clearApproach(trio, length) {
     const [a, b, c] = trio.map(h => at(h, s));
     if (Math.min(gap(a, b), gap(b, c), gap(c, a)) < 72) return false;
     for (const p of [a, b, c]) {
-      if (Math.min(p.x, p.y, width - p.x, height - p.y) < DANGER + 7) return false;
+      if ((arena ? clearance(arena, p) : Math.min(p.x, p.y, width - p.x, height - p.y)) < DANGER + 7) return false;
     }
   }
   return true;
 }
 
+// Reserve an unchanged shot for the first .8 s under the new walls, including
+// a committed reflector. Don't change a wall during a boost or while aiming.
+function roomToChange() {
+  if (drag || power || clearance(incoming, ball) < R + 8 ||
+      clearance(incoming, target) < STAR + 10 || hazards.some(h => h.inside || h.join ||
+        clearance(incoming, at(h)) < DANGER + 7 || clock < h.ready)) return false;
+  const line = aim ? keyboardLine() : bar;
+  if (line && (trim(incoming, line)?.half ?? 0) < line.half - .001) return false;
+  const copies = hazards.map(h => ({ ...h }));
+  let clear = true;
+  travel({ ...ball }, SPEED * .8, line, (p, hit, moved, step) => {
+    // Existing flat rails can still bank. Leave a margin at each new slope.
+    if (clearance(incoming, p, true) < R + 2) clear = false;
+    for (const h of copies) {
+      advance(h, patrolDistance(h, step / SPEED, true), target);
+      if (gap(p, at(h)) < R + DANGER + 9) clear = false;
+    }
+    return clear;
+  });
+  return clear;
+}
+
+// Queue at a pickup so every new star already fits the incoming outline.
+// Keep the current court live during the warning, with no pause or time cost.
+function stageCourt() {
+  if (!incoming || remaining < 4) return;
+  if (!warningAt) {
+    // Only the later coordinated patrols fit the pointed ends.
+    if (hazards.length < 3 || clock - changedAt < 6 ||
+        hazards.some(h => h.join || clock < h.ready || (incoming.level === 2 && !h.round))) return;
+    warningAt = clock;
+  }
+  if (clock - warningAt < 1.5 || !roomToChange()) return;
+  arena = incoming;
+  incoming = null;
+  warningAt = 0;
+  changedAt = clock;
+}
+
 function stagePatrols() {
-  nextEntry = clock + .25;
+  nextEntry = clock + (warningAt ? .12 : .25);
+  const round = points >= 24 ? 1 + Math.floor((points - 24) / 8) : 0;
+  stageCourt();
+  // A stale reflector can pin a corner. Give a due patrol its turn, then
+  // announce the bank again once that hand-off finishes.
+  if (warningAt && clock - warningAt >= 6) {
+    const due = round ? hazards[0].round !== round : points >= 20 && !hazards[2].pattern;
+    if (due) warningAt = 0;
+  }
+  if (warningAt || (arena && clock - changedAt < 1)) return;
   const next = routes[hazards.length];
   if (next && points >= next.enter) {
     const lane = next.lane;
@@ -422,8 +476,7 @@ function stagePatrols() {
     }
   }
   // From 24 stars, change the shared route every eight pickups.
-  if (points >= 24 && hazards.length === 3) {
-    const round = 1 + Math.floor((points - 24) / 8);
+  if (round && hazards.length === 3) {
     if (hazards[0].round !== round && !hazards.some(h => h.join)) arrange(round);
     return;
   }
@@ -468,20 +521,27 @@ function nextGoal() {
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   // Allow time for a stroke. The approach can bank off a wall before the turn.
   const budget = SPEED * clamp(remaining - .2, .8, 2.05);
+  const bounds = incoming || arena;
   const coast = [], turns = [];
   travel({ ...ball }, 240, bar, (p, contact, moved) => {
     if (moved % 12 === 0) coast.push({ x: p.x, y: p.y });
     const extra = survival && points >= 12 && (moved === 56 || moved === 196);
-    if (moved === 92 || moved === 150 || extra) turns.push({ x: p.x, y: p.y, moved });
+    // A diagonal can open another safe return between two of the usual turns.
+    const angled = bounds && (moved === 40 || moved === 126 || moved === 220);
+    if (moved === 92 || moved === 150 || extra || angled) {
+      turns.push({ x: p.x, y: p.y, moved });
+    }
   });
   const sample = daily ? dailyStream(points) : Math.random;
   let best, cost = Infinity;
-  // A finite grid, including safe corners, backs up random samples on a crowded court.
-  for (let i = -24; i < 35; i++) {
-    const u = i < 0 ? sample() : i % 5 / 4;
-    const v = i < 0 ? sample() : Math.floor(i / 5) / 6;
+  // Smaller courts get a denser fallback grid, including the ends and flanks.
+  const cols = bounds ? 9 : 5, rows = bounds ? 13 : 7;
+  for (let i = -24; i < cols * rows; i++) {
+    const u = i < 0 ? sample() : i % cols / (cols - 1);
+    const v = i < 0 ? sample() : Math.floor(i / cols) / (rows - 1);
     const goal = daily ? court(44 + 272 * u, 44 + 464 * v) :
       { x: 44 + (width - 88) * u, y: 44 + (height - 88) * v };
+    if (bounds && clearance(bounds, goal) < STAR + 12) continue;
     const d = distance(ball, goal);
     if (d < 100 || hazards.some(h => gap(at(h), goal) < 90 || !clearJoin(h, goal)) ||
         coast.some(p => distance(p, goal) < STAR + R + 5)) continue;
@@ -514,6 +574,10 @@ function hitStar() {
   banked = false;
   alternate.hidden = true;
   if (variant) {
+    if (survival && !daily && !incoming) {
+      if (!arena && points >= 18) incoming = makeCourt(1, width, height);
+      else if (arena?.level === 1 && points >= 28) incoming = makeCourt(2, width, height);
+    }
     target = nextGoal();
     for (const h of hazards) if (!h.pattern) Object.assign(h, rail(h, target));
   } else {
@@ -532,18 +596,22 @@ function travel(p, distance, line, visit) {
   for (let moved = 0; moved < distance;) {
     const step = Math.min(2, distance - moved);
     moved += step;
-    p.x += p.vx * step;
-    p.y += p.vy * step;
     let contact = '';
-    if (p.x < R || p.x > width - R) {
-      p.x = 2 * clamp(p.x, R, width - R) - p.x;
-      p.vx *= -1;
-      contact = 'wall';
-    }
-    if (p.y < R || p.y > height - R) {
-      p.y = 2 * clamp(p.y, R, height - R) - p.y;
-      p.vy *= -1;
-      contact = 'wall';
+    if (arena) {
+      if (rebound(arena, p, step, R)) contact = 'wall';
+    } else {
+      p.x += p.vx * step;
+      p.y += p.vy * step;
+      if (p.x < R || p.x > width - R) {
+        p.x = 2 * clamp(p.x, R, width - R) - p.x;
+        p.vx *= -1;
+        contact = 'wall';
+      }
+      if (p.y < R || p.y > height - R) {
+        p.y = 2 * clamp(p.y, R, height - R) - p.y;
+        p.vy *= -1;
+        contact = 'wall';
+      }
     }
     if (line) {
       const { x, y, vx, vy, half } = line;
@@ -707,13 +775,16 @@ function stroke(e) {
   // Trim long swipes around the part crossing the guide. Never change the angle.
   if (middle > half) {
     const full = { x: (drag.x + p.x) / 2, y: (drag.y + p.y) / 2, vx, vy, half: middle };
-    travel({ ...ball }, 190, full, (q, contact) => {
+    travel({ ...ball }, 190, trim(arena, full), (q, contact) => {
       if (contact !== 'line') return;
       middle = clamp((q.x - drag.x) * vx + (q.y - drag.y) * vy, half, length - half);
       return false;
     });
   }
-  bar = { x: drag.x + vx * middle, y: drag.y + vy * middle, vx, vy, half };
+  const next = trim(arena, { x: drag.x + vx * middle, y: drag.y + vy * middle, vx, vy, half });
+  if (!next) return;
+  drag.placed = true;
+  bar = next;
   running = true;
 }
 
@@ -747,7 +818,7 @@ canvas.onpointerup = e => {
 };
 canvas.onpointercancel = e => {
   if (drag?.id !== e.pointerId) return;
-  if (variant && drag.drawn) bar = null;
+  if (variant && drag.placed) bar = null;
   drag = null;
 };
 canvas.onlostpointercapture = e => {
@@ -757,7 +828,7 @@ canvas.oncontextmenu = e => e.preventDefault();
 
 function keyboardLine() {
   const { x, y } = travel({ ...ball }, aim.distance);
-  return { x, y, vx: Math.cos(aim.angle), vy: Math.sin(aim.angle), half: 57 };
+  return trim(arena, { x, y, vx: Math.cos(aim.angle), vy: Math.sin(aim.angle), half: 57 });
 }
 function keyboardAim() {
   aim ??= { angle: 0, distance: 94 };
@@ -849,8 +920,14 @@ function paintPressure() {
   const amplitude = pressure * (9 + 2 * Math.sin(beat));
   ctx.save();
   ctx.lineJoin = 'miter';
-  for (let side = 0; side < 4; side++) {
-    const length = side % 2 ? height : width;
+  for (let side = 0; side < (arena ? arena.edges.length : 4); side++) {
+    const edge = arena?.edges[side];
+    if (edge) {
+      ctx.save();
+      ctx.translate(edge.x, edge.y);
+      ctx.rotate(edge.angle);
+    }
+    const length = edge ? edge.length : side % 2 ? height : width;
     ctx.beginPath();
     ctx.moveTo(0, -4);
     for (let x = 0; x <= length; x += 12) {
@@ -873,8 +950,11 @@ function paintPressure() {
     ctx.strokeStyle = '#83faff99';
     ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.translate(length, -3 * pressure);
-    ctx.rotate(Math.PI / 2);
+    if (edge) ctx.restore();
+    else {
+      ctx.translate(length, -3 * pressure);
+      ctx.rotate(Math.PI / 2);
+    }
   }
   ctx.restore();
 }
@@ -883,6 +963,8 @@ function paintCourt() {
   ctx.clearRect(0, 0, width, height);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  if (arena) paintRails(ctx, arena, false, 0, pressure);
+  if (warningAt) paintRails(ctx, incoming, true, quiet.matches ? 0 : clock - warningAt, pressure);
   paintPressure();
   // Move the court markings for a fraction of each tick. Keep all play coordinates fixed.
   const tense = variant && !quiet.matches && remaining > 0 && remaining <= 5;
@@ -900,7 +982,7 @@ function paintCourt() {
   if (width > height) segment(cx, 0, cx, height, ink, 1.3);
   else segment(0, cy, width, cy, ink, 1.3);
   ctx.setLineDash([]);
-  for (const cornerX of [0, width]) for (const cornerY of [0, height]) {
+  if (!arena) for (const cornerX of [0, width]) for (const cornerY of [0, height]) {
     ctx.save();
     ctx.translate(cornerX, cornerY);
     ctx.scale(cornerX ? -1 : 1, cornerY ? -1 : 1);

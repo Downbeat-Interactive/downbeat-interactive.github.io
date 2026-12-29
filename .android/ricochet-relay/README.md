@@ -1,7 +1,9 @@
 # Ricochet Relay — Android offline candidate
 
-This is an isolated, unreleased Android shell for the tested web game at
-`8644a3c83d6ed959fb188c86722c1b29aebd0088`. The website files have not been changed.
+This is an isolated, unreleased Android candidate. It combines the Android menu
+pin `1eacdea5f0f729a200e2252b25f44b5dd8442f7e` with the independently reviewed
+changing-court source pin `c87e84b174ef1399a5166158c14b04d57cd5d831`. Only
+the reviewed shared `game.js` and `arena.js` are imported. Nothing is deployed.
 It bundles original game JavaScript, HTML and both adaptive music tracks from
 `../../prototypes/2026-12-29-ricochet-relay` at build time. An Android-only adapter adds a Survival/Daily main menu, local audio and
 reduced-motion settings, and freezes both simulation and audio during Android

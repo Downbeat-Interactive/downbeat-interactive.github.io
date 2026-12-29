@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 import zipfile
 
-FILES = ("index.html", "game.js", "sound.js", "snapback.mp3", "redline.mp3")
+FILES = ("index.html", "game.js", "arena.js", "sound.js", "snapback.mp3", "redline.mp3")
 PATHS = tuple("assets/game/" + name for name in FILES)
 
 def add_assets(target, asset_root):

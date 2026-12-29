@@ -45,7 +45,7 @@ public final class GameActivity extends Activity {
     private boolean lastInactive = true;
     private int interruptionGeneration;
     private static final String[] GAME_FILES = {
-            "index.html", "game.js", "sound.js", "snapback.mp3", "redline.mp3"
+            "index.html", "game.js", "arena.js", "sound.js", "snapback.mp3", "redline.mp3"
     };
 
     @Override protected void onCreate(Bundle state) {
@@ -186,6 +186,8 @@ public final class GameActivity extends Activity {
             asset = "game/index.html"; mime = "text/html";
         } else if ("/game/game.js".equals(path)) {
             asset = "game/game.js"; mime = "text/javascript";
+        } else if ("/game/arena.js".equals(path)) {
+            asset = "game/arena.js"; mime = "text/javascript";
         } else if ("/game/sound.js".equals(path)) {
             asset = "game/sound.js"; mime = "text/javascript";
         } else if ("/game/snapback.mp3".equals(path)) {

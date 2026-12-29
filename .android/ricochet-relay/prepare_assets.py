@@ -157,6 +157,8 @@ def main() -> None:
     target.mkdir(parents=True, exist_ok=True)
     for name, adapter in (("index.html", package_html), ("game.js", package_game), ("sound.js", package_sound)):
         (target / name).write_text(adapter((source / name).read_text(encoding="utf-8")), encoding="utf-8")
+    # Preserve the reviewed module bytes across Git CRLF checkouts.
+    (target / "arena.js").write_bytes((source / "arena.js").read_bytes().replace(b"\r\n", b"\n"))
     for name in ("snapback.mp3", "redline.mp3"):
         shutil.copyfile(source / name, target / name)
 
