@@ -40,3 +40,9 @@ on the studio domain. No package installation or site build is needed.
 - Play the first minute. Show the consequence of that first move, then reveal
   only what helps with the next choice. Compare a quiet screen with a busy one.
   If the next move gets lost in either, simplify and play again.
+- Start with a toy. Give the player one action they can vary to change something
+  already in motion. Make the result obvious with placeholder art and no music.
+- Let players retry immediately. Keep the controls familiar as constraints
+  change so players can get better at timing, aim or judgment.
+- Watch someone play the rough version. If the core loop isn't fun, redesign
+  it or shelve it. Use player feedback to decide what deserves polish.
