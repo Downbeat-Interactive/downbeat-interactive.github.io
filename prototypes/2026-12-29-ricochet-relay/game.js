@@ -644,11 +644,12 @@ function paintPressure() {
   const beat = clock * tau * 1.2; // Half-time pulse under the 144 BPM score.
   const amplitude = pressure * (9 + 2 * Math.sin(beat));
   ctx.save();
+  ctx.lineJoin = 'miter';
   for (let side = 0; side < 4; side++) {
     const length = side % 2 ? height : width;
     ctx.beginPath();
     ctx.moveTo(0, -4);
-    for (let x = 0; x <= length; x += 8) {
+    for (let x = 0; x <= length; x += 12) {
       const a = x / length * tau + side * 1.7;
       const wave = .53 + .32 * Math.sin(3 * a - beat) + .15 * Math.sin(5 * a + beat * .6);
       const taper = clamp(Math.min(x, length - x) / 60, 0, 1);
