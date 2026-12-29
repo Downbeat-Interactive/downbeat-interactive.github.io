@@ -77,6 +77,7 @@ function reset() {
   trail = [];
   score.textContent = '00';
   time.textContent = '0:' + DURATION;
+  if (variant) delete document.body.dataset.clock;
   finish.hidden = true;
   cue.textContent = touchCue;
   lastFrame = null;
@@ -283,7 +284,13 @@ function frame(now) {
     if (running) {
       remaining = Math.max(0, remaining - elapsed);
       const display = '0:' + digits(Math.ceil(remaining));
-      if (time.textContent !== display) time.textContent = display;
+      if (time.textContent !== display) {
+        time.textContent = display;
+        if (variant) {
+          document.body.dataset.clock = remaining <= 0 ? 'over' : remaining <= 5 ? 'crimson' :
+            remaining <= 10 ? 'magenta' : remaining <= 15 ? 'purple' : 'cool';
+        }
+      }
       if (remaining <= 0) {
         drag = bar = aim = null;
         if (variant) play('finish');
@@ -431,6 +438,14 @@ function paintCourt() {
   ctx.clearRect(0, 0, width, height);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  // Move the court markings for a fraction of each tick. Keep all play coordinates fixed.
+  const tense = variant && !quiet.matches && remaining > 0 && remaining <= 5;
+  if (tense) {
+    ctx.save();
+    const phase = Math.ceil(remaining) - remaining;
+    const kick = Math.max(0, 1 - phase * 4);
+    ctx.translate(.7 * kick * Math.sin(phase * 56), .5 * kick * Math.sin(phase * 78));
+  }
   const cx = width / 2, cy = height / 2;
   const ink = '#b1b6ff32';
   ring(cx, cy, 69, ink, 1.2);
@@ -457,6 +472,7 @@ function paintCourt() {
     }
     ctx.restore();
   }
+  if (tense) ctx.restore();
 }
 
 function paintTarget() {
