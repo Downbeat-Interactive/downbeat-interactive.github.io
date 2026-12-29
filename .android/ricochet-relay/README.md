@@ -53,3 +53,15 @@ Console before first upload; after upload it is permanent.
   release tasks, not inferred from a source candidate.
 
 Do not add signing credentials, local SDK paths or built binaries to Git.
+
+### Windows standalone SDK packaging
+
+Do not use the installed Windows `aapt2 link -A` for this project's nested assets:
+the ZIP can contain literal backslashes in `assets/game\index.html`, which
+Android AssetManager cannot open. Python on Windows normalizes `ZipInfo.filename`;
+assert the unmodified `ZipInfo.orig_filename` instead. Link resources without
+`-A`, then use `pack_local_assets.py apk RESOURCE_APK GENERATED_ASSETS` before
+adding DEX, aligning and signing. For App Bundles, link resources with
+`--proto-format` and no `-A`, then use
+`pack_local_assets.py module PROTO_ZIP DEX_FILE GENERATED_ASSETS OUTPUT_ZIP`.
+Validate the raw entry names in the final APK and bundle-generated universal APK.

@@ -13,6 +13,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -26,6 +27,7 @@ import android.window.OnBackInvokedDispatcher;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -42,7 +44,10 @@ public final class GameActivity extends Activity {
     private WebView web;
     private FrameLayout root;
     private FrameLayout pauseOverlay;
-    private boolean pageLoaded, foreground, focused, didFocus, resumeRequired;
+    private boolean pageLoaded, foreground, focused, didFocus, resumeRequired, startupFailed;
+    private static final String[] GAME_FILES = {
+            "index.html", "game.js", "sound.js", "snapback.mp3", "redline.mp3"
+    };
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -94,8 +99,22 @@ public final class GameActivity extends Activity {
                 return true;
             }
 
+            @Override public void onReceivedHttpError(WebView view, WebResourceRequest request,
+                                                        WebResourceResponse response) {
+                if (request.isForMainFrame()) {
+                    showStartupError("Local game response: HTTP " + response.getStatusCode());
+                }
+            }
+
+            @Override public void onReceivedError(WebView view, WebResourceRequest request,
+                                                   WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    showStartupError("Local game load failed (" + error.getErrorCode() + ")");
+                }
+            }
+
             @Override public void onPageFinished(WebView view, String url) {
-                if (url.startsWith(ROOT + "index.html")) {
+                if (!startupFailed && url.startsWith(ROOT + "index.html")) {
                     pageLoaded = true;
                     if (didFocus && (!focused || !foreground)) resumeRequired = true;
                     applyPauseState();
@@ -112,7 +131,45 @@ public final class GameActivity extends Activity {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         }
-        web.loadUrl(ROOT + "index.html");
+        // Check the real Android AssetManager before navigating, not a desktop ZIP view.
+        // A malformed archive path used to masquerade as a network HTTP error.
+        if (preflightGameFiles()) web.loadUrl(ROOT + "index.html");
+    }
+
+    private boolean preflightGameFiles() {
+        for (String name : GAME_FILES) {
+            try (InputStream input = getAssets().open("game/" + name)) {
+                if (input.read() < 0) throw new IOException("empty file");
+            } catch (IOException e) {
+                showStartupError("Missing packaged game file: " + name);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void showStartupError(String detail) {
+        if (startupFailed || isFinishing()) return;
+        startupFailed = true;
+        pageLoaded = false;
+        web.setVisibility(View.GONE);
+        pauseOverlay.setVisibility(View.GONE);
+        LinearLayout notice = new LinearLayout(this);
+        notice.setOrientation(LinearLayout.VERTICAL);
+        notice.setGravity(Gravity.CENTER);
+        notice.setPadding(dp(24), dp(20), dp(24), dp(20));
+        TextView message = new TextView(this);
+        message.setText("Ricochet Relay could not open its offline game files.\n\n"
+                + detail + "\nInstall the corrected app build; Wi-Fi is not required.");
+        message.setTextColor(Color.WHITE);
+        message.setTextSize(18);
+        message.setGravity(Gravity.CENTER);
+        notice.addView(message, new LinearLayout.LayoutParams(-1, -2));
+        Button exit = new Button(this);
+        exit.setText(R.string.exit);
+        exit.setOnClickListener(v -> finish());
+        notice.addView(exit, new LinearLayout.LayoutParams(-2, -2));
+        root.addView(notice, new FrameLayout.LayoutParams(-1, -1));
     }
 
     private static boolean isOrigin(Uri url) {
@@ -257,7 +314,7 @@ public final class GameActivity extends Activity {
     }
 
     private void applyPauseState() {
-        if (web == null) return;
+        if (web == null || startupFailed) return;
         boolean paused = resumeRequired || !foreground || !focused;
         web.setImportantForAccessibility(paused
                 ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -272,7 +329,7 @@ public final class GameActivity extends Activity {
     }
 
     private void back() {
-        if (resumeRequired) finish();
+        if (startupFailed || resumeRequired) finish();
         else requestPause();
     }
 
