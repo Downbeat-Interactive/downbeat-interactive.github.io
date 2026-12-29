@@ -34,7 +34,7 @@ const clamp = (n, low, high) => Math.max(low, Math.min(n, high));
 const digits = n => String(n).padStart(2, '0');
 let width = 360, height = 552;
 let ball, target, points, remaining, running, bar, drag, aim;
-let boostUntil, power;
+let boostUntil, power, nextEntry;
 const mode = survival ? 'Survival' : single ? 'Hazard' : 'Classic';
 let bestScores = [], runs = 0;
 let activeSeconds, hazardHits, input;
@@ -73,6 +73,7 @@ function reset() {
   ball = { x: R + dx * .22, y: R + dy * .72, vx: dx / diagonal, vy: dy / diagonal };
   target = { x: width / 2, y: height / 2 };
   hazards.length = 0;
+  nextEntry = 0;
   boostUntil = -1;
   power = 0;
   points = activeSeconds = hazardHits = 0;
@@ -98,29 +99,54 @@ function reset() {
 const along = p => width < height ? p.x : p.y;
 const across = p => width < height ? p.y : p.x;
 
-// The rail bends as the hazard travels. Fade in from zero lateral velocity.
-function laneAt(h, pos, ahead = 0) {
-  if (!h.sweep) return h.lane;
-  const { distance, reach, period } = h.sweep;
-  const run = distance + ahead;
-  const t = Math.min(1, run / 420);
-  const bend = .65 * Math.cos(Math.PI * (pos - 48) / 264);
-  return h.lane + reach * t * t * (3 - 2 * t) * Math.sin(2 * Math.PI * run / period + bend);
-}
+const court = (u, v) => width < height ? { x: u, y: v } : { x: v, y: u };
+const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const tau = 2 * Math.PI;
 
-function onLane(h, pos = h.pos) {
-  const lane = laneAt(h, pos);
-  return width < height ? { x: pos, y: lane } : { x: lane, y: pos };
-}
-
-function addHazard(lane, pos) {
-  if (pos === undefined) {
-    // Enter from the end farther from the ball and its next stretch of flight.
-    const ahead = travel({ ...ball }, 130, bar);
-    pos = along(ball) + along(ahead) < 360 ? 312 : 48;
+// Work in court coordinates, so a resize rotates the entire route with the ball.
+function loop(lane, d, orientation = d) {
+  if (lane === 138) {
+    // Four straight legs, with a slow rocking rotation independent of the corners.
+    const triangle = n => Math.abs(((n % 4 + 4) % 4) - 2) - 1;
+    const u = 84 * triangle(d / 100), v = 54 * triangle(d / 100 - 1);
+    const a = .36 * Math.sin(orientation / 230);
+    return court(143 + u * Math.cos(a) - v * Math.sin(a), 102 + u * Math.sin(a) + v * Math.cos(a));
   }
-  hazards.push({ lane, pos, direction: pos >= 180 ? -1 : 1, from: 48, to: 312,
-    speed: survival ? START_SPEED : PATROL, inside: false, ready: 0 });
+  if (lane === 414) return court(225 + 58 * Math.cos(d / 58), 450 - 58 * Math.sin(d / 58));
+  // The middle patrol winds in and out over three revolutions.
+  const a = d / 45, r = 39 + 17 * Math.cos(a / 3);
+  return court(180 + r * Math.cos(a), 274 + r * Math.sin(a));
+}
+
+function at(h, pos = h.pos) {
+  if (!h.pattern) return court(pos, h.lane);
+  const j = h.join;
+  if (!j || pos >= 0) return loop(h.lane, h.phase + pos);
+  const t = 1 + pos / j.length, f = t * t * (3 - 2 * t);
+  const m = t * (1 - t) * j.length;
+  return court(j.u + f * (j.x - j.u) + m * ((1 - t) * j.dir - t * j.vx),
+    h.lane + f * (j.y - h.lane) - m * t * j.vy);
+}
+
+function patrol(lane, pos) {
+  return { lane, pos, direction: pos >= 180 ? -1 : 1, from: 48, to: 312,
+    speed: survival ? START_SPEED : PATROL, inside: false, ready: 0 };
+}
+
+// Ease from the real rail position and heading into the tangent of the nearest leg.
+function bend(h) {
+  const start = at(h);
+  let phase, nearest = Infinity;
+  const lap = h.lane === 138 ? 400 : tau * (h.lane === 414 ? 58 : 45);
+  for (let i = 0; i < 24; i++) {
+    const s = (i + .5) * lap / 24, d = gap(start, loop(h.lane, s));
+    if (d < nearest) { nearest = d; phase = s; }
+  }
+  const a = loop(h.lane, phase), b = loop(h.lane, phase + .1);
+  const length = Math.max(32, nearest * 1.45);
+  const join = { u: h.pos, dir: h.direction, length,
+    x: along(a), y: across(a), vx: (along(b) - along(a)) * 10, vy: (across(b) - across(a)) * 10 };
+  return { ...h, pattern: true, phase, join, pos: -length, direction: 1 };
 }
 
 function changeTime(seconds, where) {
@@ -150,18 +176,34 @@ function patrolDistance(h, seconds, advance = false) {
   return pace * seconds - EASE_SECONDS * gain;
 }
 
+// Rails stop short of a star. Loops turn back at the same clearance.
+function rail(h, goal) {
+  const cut = Math.sqrt(Math.max(0, 65 ** 2 - (across(goal) - h.lane) ** 2));
+  return {
+    from: cut && along(goal) < h.pos ? Math.max(48, along(goal) + cut) : 48,
+    to: cut && along(goal) > h.pos ? Math.min(312, along(goal) - cut) : 312
+  };
+}
+
+function advance(h, distance, goal) {
+  const pos = h.pos + h.direction * distance;
+  if (!h.pattern) {
+    h.pos = clamp(pos, h.from, h.to);
+    if (h.pos !== pos) h.direction *= -1;
+  } else if (gap(at(h, pos), goal) < 65) {
+    if (!h.join) h.direction *= -1;
+  } else {
+    h.pos = pos;
+    if (pos >= 0) h.join = null;
+  }
+}
+
 function moveHazard(h, step) {
   // Slow with the ball during a drag, independently of the real-time countdown.
-  const distance = patrolDistance(h, step / SPEED, true);
-  if (h.sweep) h.sweep.distance += distance;
-  h.pos += h.direction * distance;
-  if (h.pos < h.from || h.pos > h.to) {
-    h.pos = clamp(h.pos, h.from, h.to);
-    h.direction *= -1;
-  }
-  const touching = Math.hypot(along(ball) - h.pos, across(ball) - laneAt(h, h.pos)) <= R + DANGER;
+  advance(h, patrolDistance(h, step / SPEED, true), target);
+  const contact = at(h);
+  const touching = gap(contact, ball) <= R + DANGER;
   if (touching && !h.inside && clock >= h.ready) {
-    const contact = onLane(h);
     hazardHits++;
     changeTime(-COST, contact);
     play('hazard', contact.x / width);
@@ -171,32 +213,81 @@ function moveHazard(h, step) {
   h.inside = touching;
 }
 
-// Keep even the widest part of a future sweep clear of the star.
-function laneGap(h, goal) {
-  return Math.max(0, Math.abs(across(goal) - h.lane) - (h.sweep?.reach ?? 0));
+function clearJoin(h, goal) {
+  if (!h.join) return true;
+  for (let s = h.pos; s <= 0; s += 5) if (gap(at(h, s), goal) < 71) return false;
+  return gap(at(h, 0), goal) >= 71;
 }
 
-function rail(h, goal) {
-  const gap = Math.sqrt(Math.max(0, 65 ** 2 - laneGap(h, goal) ** 2));
-  return {
-    from: gap && along(goal) < h.pos ? Math.max(48, along(goal) + gap) : 48,
-    to: gap && along(goal) > h.pos ? Math.min(312, along(goal) - gap) : 312
-  };
+// Reserve the next .8 seconds of the current shot, including boosts, banks and
+// a live reflector. Use the same small collision steps as the real ball.
+function safeEntry(candidate) {
+  const start = at(candidate);
+  if (gap(start, ball) < 70 || gap(start, target) < 75 || !clearJoin(candidate, target)) return false;
+  const p = { ...ball }, h = { ...candidate };
+  let line = bar, clear = true;
+  for (let i = 0; i < 48 && clear; i++) {
+    const boost = 1.25 * clamp((boostUntil - clock - i / 60) / .26, 0, 1);
+    travel(p, SPEED * (1 + boost) / 60, line, (q, hit, moved, step) => {
+      if (hit === 'line') line = null;
+      advance(h, patrolDistance(h, step / SPEED / (1 + boost), true), target);
+      clear = gap(q, at(h)) > R + DANGER + 17;
+      return clear;
+    });
+  }
+  return clear;
 }
 
-// Estimate the return shot in the same court, including the patrol turning at a rail end.
+const routes = [
+  { lane: 138, enter: 3, turn: 12 },  // rocking diamond
+  { lane: 414, enter: 8, turn: 20 },  // circle
+  { lane: 276, enter: 15, turn: 28 }  // spiral
+];
+
+function stagePatrols() {
+  nextEntry = clock + .25;
+  const next = routes[hazards.length];
+  if (next && points >= next.enter) {
+    const lane = next.lane;
+    const far = along(ball) < 180 ? 312 : 48;
+    for (const pos of [far, 360 - far]) {
+      const h = patrol(lane, pos);
+      Object.assign(h, rail(h, target));
+      if (safeEntry(h)) { hazards.push(h); break; }
+    }
+  }
+  // Separate bands, including the curved entries, keep centers 64+ units apart.
+  for (let j = 0; j < hazards.length; j++) {
+    if (hazards[j].pattern || points < routes[j].turn) continue;
+    const candidate = bend(hazards[j]);
+    if (safeEntry(candidate)) hazards[j] = candidate;
+  }
+}
+
+// Predict the return shot on a copy, including turns at a star or rail end.
 function riskyShot(turn, goal, leg) {
-  return hazards.some(h => {
-    const { from, to } = rail(h, goal);
+  return hazards.some(source => {
+    const h = { ...source };
+    const { from, to } = h.pattern ? h : rail(h, goal);
     const span = to - from;
+    let moved = 0;
     for (let i = 0; i <= 12; i++) {
       const f = i / 12, seconds = (turn.moved + leg * f) / SPEED;
       const distance = patrolDistance(h, seconds);
-      const phase = (h.pos - from + h.direction * distance) % (2 * span);
-      const pos = to - Math.abs(Math.abs(phase) - span);
-      const u = along(turn) + f * (along(goal) - along(turn));
-      const v = across(turn) + f * (across(goal) - across(turn));
-      if (Math.hypot(u - pos, v - laneAt(h, pos, distance)) < R + DANGER + 9) return true;
+      let p;
+      if (h.pattern) {
+        while (moved < distance) {
+          const step = Math.min(1, distance - moved);
+          advance(h, step, goal);
+          moved += step;
+        }
+        p = at(h);
+      } else {
+        const phase = (h.pos - from + h.direction * distance) % (2 * span);
+        p = at(h, to - Math.abs(Math.abs(phase) - span));
+      }
+      const x = turn.x + f * (goal.x - turn.x), y = turn.y + f * (goal.y - turn.y);
+      if (Math.hypot(x - p.x, y - p.y) < R + DANGER + 9) return true;
     }
     return false;
   });
@@ -209,7 +300,8 @@ function nextGoal() {
   const coast = [], turns = [];
   travel({ ...ball }, 240, bar, (p, contact, moved) => {
     if (moved % 12 === 0) coast.push({ x: p.x, y: p.y });
-    if (moved === 92 || moved === 150) turns.push({ x: p.x, y: p.y, moved });
+    const extra = survival && points >= 12 && (moved === 56 || moved === 196);
+    if (moved === 92 || moved === 150 || extra) turns.push({ x: p.x, y: p.y, moved });
   });
   let best, cost = Infinity;
   // A finite grid, including safe corners, backs up random samples on a crowded court.
@@ -219,7 +311,7 @@ function nextGoal() {
       y: 44 + (height - 88) * (i < 0 ? Math.random() : Math.floor(i / 5) / 6)
     };
     const d = distance(ball, goal);
-    if (d < 100 || hazards.some(h => Math.hypot(along(goal) - h.pos, laneGap(h, goal)) < 90) ||
+    if (d < 100 || hazards.some(h => gap(at(h), goal) < 90 || !clearJoin(h, goal)) ||
         coast.some(p => distance(p, goal) < STAR + R + 5)) continue;
     for (const turn of turns) {
       const leg = distance(turn, goal);
@@ -239,19 +331,15 @@ function hitStar() {
   if (variant) play('star', target.x / width);
   score.textContent = digits(++points);
   score.parentElement.classList.add('pop');
-  if (single && points === 1) addHazard(138, 180);
+  if (single && points === 1) hazards.push(patrol(138, 180));
   if (survival && points > 1) {
     changeTime(BONUS, target);
-    const lane = { 3: 138, 8: 414, 15: 276 }[points];
-    if (lane) addHazard(lane);
-    // The outside rails sweep in opposite phases. The center stays straight.
-    if (points === 12) hazards[0].sweep = { distance: 0, reach: 66, period: 820 };
-    if (points === 22) hazards[1].sweep = { distance: 0, reach: 70, period: -1070 };
+    nextEntry = 0;
   }
 
   if (variant) {
     target = nextGoal();
-    for (const h of hazards) Object.assign(h, rail(h, target));
+    for (const h of hazards) if (!h.pattern) Object.assign(h, rail(h, target));
   } else {
     // Preserve the original 45-second game's placement rule.
     do {
@@ -345,7 +433,7 @@ function showResults() {
 
   // The rest of the run stays in memory. Only a deliberate click copies it.
   const duration = points ? activeSeconds.toFixed(1) + 's from first star' : 'No star collected';
-  summary.value = ['Ricochet Relay v0.1', mode, result, duration,
+  summary.value = ['Ricochet Relay v0.2', mode, result, duration,
     hazardHits + (hazardHits === 1 ? ' hazard hit' : ' hazard hits'),
     'Run ' + (++runs) + ' this session', input, width < height ? 'portrait' : 'landscape'].join(' · ');
   summary.hidden = true;
@@ -382,6 +470,7 @@ function frame(now) {
     const slow = drag && !drag.used && (!variant || drag.drawn) ? clamp((drag.until - now) / 240, 0, 1) : 0;
     power = 1.25 * clamp((boostUntil - clock) / .26, 0, 1);
     const speed = (running ? SPEED : 155) * (1 - .7 * slow) * (1 + power);
+    if (survival && points >= 3 && clock >= nextEntry && !slow) stagePatrols();
     travel(ball, speed * elapsed, bar, onStep);
     effects = effects.filter(e => (e.age += dt) < (e.label ? .85 : .4));
     if (counting) {
@@ -685,19 +774,31 @@ function paintBall() {
 }
 
 function paintHazard(h) {
-  const { x, y } = onLane(h);
-  const a = onLane(h, h.from), b = onLane(h, h.to);
-  ctx.beginPath();
-  ctx.moveTo(a.x, a.y);
-  const steps = h.sweep ? 16 : 1;
-  for (let i = 1; i <= steps; i++) {
-    const p = onLane(h, h.from + (h.to - h.from) * i / steps);
-    ctx.lineTo(p.x, p.y);
+  const { x, y } = at(h);
+  if (!h.pattern) {
+    const a = at(h, h.from), b = at(h, h.to);
+    segment(a.x, a.y, b.x, b.y, '#ff869d55', 1.4);
+    for (const end of [a, b]) disk(end.x, end.y, 2.6, '#ff879c');
+  } else {
+    // A faint trace of the route ahead and a single brighter direction marker.
+    const lap = h.lane === 138 ? 400 : h.lane === 414 ? tau * 58 : tau * 60;
+    const preview = { ...h };
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    let marker;
+    for (let s = 0; s < lap - (h.join ? h.pos : 0); s += 4) {
+      advance(preview, 4, target);
+      // Freeze the diamond’s angle for this frame so all four sides stay straight.
+      const p = h.lane === 138 && !preview.join ?
+        loop(h.lane, h.phase + preview.pos, h.phase + Math.max(h.pos, 0)) : at(preview);
+      if (s === 36) marker = p;
+      ctx.lineTo(p.x, p.y);
+    }
+    ctx.strokeStyle = '#ff92a966';
+    ctx.lineWidth = 1.45;
+    ctx.stroke();
+    disk(marker.x, marker.y, 2.6, '#ffadb9');
   }
-  ctx.strokeStyle = '#ff869d55';
-  ctx.lineWidth = 1.4;
-  ctx.stroke();
-  for (const end of [a, b]) disk(end.x, end.y, 2.6, '#ff879c');
 
   const flash = clamp((h.ready - clock) / .85, 0, 1);
   glow(x, y, 42, '#ff2648');
