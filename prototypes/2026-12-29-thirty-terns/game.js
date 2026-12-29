@@ -1,4 +1,5 @@
-import { W, H, HOME, GATE, DT, COUNT, SECONDS, STROKE, launch, blow, step, rock, bank } from './flight.js';
+import { W, H, HOME, GATE, DT, COUNT, SECONDS, STROKE, launch, blow, step,
+  rock, bank, shores, fronts, BAND, frontY } from './flight.js';
 
 const main = document.querySelector('main');
 const canvas = document.querySelector('canvas');
@@ -6,10 +7,20 @@ const ctx = canvas.getContext('2d');
 const time = document.querySelector('time');
 const count = document.querySelector('#count');
 const finish = document.querySelector('#finish');
-const retry = document.querySelector('button');
+const panel = document.querySelector('#panel');
+const retry = document.querySelector('#retry');
+const restart = document.querySelector('#restart');
+const picker = document.querySelector('#route');
+const hint = document.querySelector('#hint');
+const guides = {
+  islands: 'Drag near birds to split the flock, then sweep it home.',
+  narrows: 'Drag the outer birds inward to weave through the bends.',
+  crosswind: 'Drag against the wind arrows as birds enter each band.'
+};
+const best = {};
 const quiet = matchMedia('(prefers-reduced-motion: reduce)');
 const mid = W / 2;
-let flight, wide, drag, ribbons, last, carry;
+let flight, wide, drag, ribbons, last, carry, frameId;
 
 function fit() {
   const free = main.clientHeight - document.querySelector('header').offsetHeight -
@@ -35,7 +46,7 @@ function point(event) {
 }
 
 canvas.onpointerdown = e => {
-  if (drag || e.button !== 0 || !finish.hidden) return;
+  if (drag || e.button !== 0 || !panel.hidden) return;
   e.preventDefault();
   canvas.setPointerCapture(e.pointerId);
   drag = { id: e.pointerId, path: [point(e)], budget: STROKE, time: flight.ticks };
@@ -87,6 +98,9 @@ function cliff(points, peak) {
   line(loop, '#7de5c01a', 33);
   line(loop, '#86eed138', 15);
   line(loop, '#c0fff0aa', 6);
+  // Keep the facets inside the winding banks, including their concave bends.
+  ctx.save();
+  if (flight.route !== 'islands') ctx.clip();
   const faces = ['#643947', '#92504b', '#c86d54', '#733948', '#492d40', '#a5554a'];
   for (let i = 0; i < points.length; i++) {
     const face = [loop[i], loop[i + 1], peak];
@@ -95,6 +109,30 @@ function cliff(points, peak) {
   }
   line(loop, '#ffaf79', 2.6);
   line(points.map(([x, y]) => [x * .6 + peak[0] * .4, y * .6 + peak[1] * .4]), '#3b2b3c');
+  ctx.restore();
+}
+
+function weather(front, t) {
+  const { side } = front;
+  const left = frontY(front, 0, t), right = frontY(front, W, t);
+  const top = [[0, left - BAND], [W, right - BAND]];
+  const bottom = [[W, right + BAND], [0, left + BAND]];
+  line([...top, ...bottom], '#9892f05c');
+  line(top, '#ccd9fc90', 2);
+  line(bottom, '#ccd9fc90', 2);
+  const shift = quiet.matches ? 0 : t * 58 * side;
+  for (let i = 0; i < 6; i++) {
+    const x = ((i * 88 + shift) % 528 + 528) % 528 - 48;
+    const y = frontY(front, x, t) + (i % 2 ? 13 : -13);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(side, 1);
+    line([[-32, 0], [17, 0]], '#bedafaad', 2.5);
+    line([[6, -9], [17, 0], [6, 9]], '#e5f4ff', 3.5);
+    line([[-20, 7], [-7, 7]], '#d6e6ffaf', 2);
+    line([[-13, -7], [-1, -7]], '#d6e6ffaf', 2);
+    ctx.restore();
+  }
 }
 
 function channel(t) {
@@ -116,6 +154,9 @@ function channel(t) {
     const y = ((i * 89.8 - t * (8 + i % 11)) % H + H) % H;
     line([[x, y], [x + 2, y - 6 - i % 15]], '#b0f3eb25', 1.5);
   }
+  if (flight.route === 'crosswind') {
+    for (const front of fronts) weather(front, flight.ticks * DT);
+  }
   for (const side of [-1, 1]) {
     const x = mid + GATE * side;
     line([[mid + side * 210, 0], [x - side * 20, 0], [x + side * 4, 35],
@@ -124,6 +165,13 @@ function channel(t) {
     dot(x, HOME, 11, '#ffcc603d');
     dot(x, HOME, 6, '#ffcf63');
     dot(x, HOME, 3, '#fffce4');
+    const coast = shores[flight.route];
+    if (coast) {
+      const profile = coast[side < 0 ? 0 : 1];
+      const peak = profile.reduce((a, b) => a[1] > b[1] ? a : b);
+      cliff(profile.map(([y, w]) => [mid + (mid - w) * side, y]), [mid + side * 204, peak[0]]);
+      continue;
+    }
     cliff(bank.map(([y, w]) => [mid + (mid - w) * side, y]), [mid + side * 204, 343]);
     const lane = mid + side * 112;
     for (let i = 0; i < 2; i++) {
@@ -143,6 +191,17 @@ function channel(t) {
   ctx.fillText('HOME', 0, 5);
   ctx.restore();
 
+  if (flight.route === 'crosswind') return;
+  if (flight.route === 'narrows') {
+    for (const [x, y, angle] of [[257, 445, .45], [215, 312, -.65], [158, 191, .3]]) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      for (const v of [0, 12]) line([[-9, v], [0, v - 7], [9, v]], '#b9f5df85', 2.5);
+      ctx.restore();
+    }
+    return;
+  }
   const west = rock.map(([y, w]) => [mid - w, y]);
   const east = rock.slice(1, -1).reverse().map(([y, w]) => [mid + w, y]);
   cliff([...west, ...east], [mid + 12, 340]);
@@ -214,37 +273,74 @@ function draw() {
 }
 
 function frame(now) {
-  carry += (now - (last ?? now)) / 1000;
+  carry += Math.min(.25, (now - (last ?? now)) / 1000);
   last = now;
-  while (carry >= DT && flight.ticks < SECONDS / DT) {
+  while (carry >= DT && flight.ticks < flight.seconds / DT) {
     step(flight);
     carry -= DT;
   }
   draw();
-  const left = SECONDS - Math.floor(flight.ticks * DT);
+  const left = flight.seconds - Math.floor(flight.ticks * DT);
   const label = left < 5 || flight.home ? flight.home + ' home' : flight.birds.length + ' aloft';
   if (count.textContent !== label) count.textContent = label;
   const clock = '0:' + String(left).padStart(2, '0');
   if (time.textContent !== clock) time.textContent = clock;
-  if (left) requestAnimationFrame(frame);
-  else {
-    count.textContent = flight.home + ' home';
-    document.querySelector('#result').textContent = flight.home + ' of ' + COUNT + ' home';
-    finish.hidden = false;
-    retry.focus({ preventScroll: true });
-  }
+  const settled = !flight.birds.length && flight.ticks * DT >= Math.max(SECONDS, flight.bursts.at(-1).time + .42);
+  if (left && !settled) frameId = requestAnimationFrame(frame);
+  else land();
 }
 
-function start() {
-  flight = launch();
+function land() {
+  const { route, home } = flight;
+  best[route] = Math.max(home, best[route] || 0);
+  try {
+    const key = 'thirty-terns:' + route;
+    const saved = Number(localStorage.getItem(key));
+    if (Number.isInteger(saved) && saved <= COUNT) best[route] = Math.max(saved, best[route]);
+    localStorage.setItem(key, best[route]);
+  } catch { /* Scores still work without local storage. */ }
+  drag = null;
+  count.textContent = home + ' home';
+  time.textContent = '0:00';
+  restart.hidden = picker.hidden = true;
+  document.querySelector('#record').textContent = picker.textContent + ' · Best ' + best[route] + ' / ' + COUNT;
+  document.querySelector('#result').textContent = home + ' of ' + COUNT + ' home';
+  panel.classList.add('done');
+  panel.hidden = finish.hidden = false;
+  retry.focus({ preventScroll: true });
+}
+
+function start(route) {
+  cancelAnimationFrame(frameId);
+  const flying = !!route;
+  flight = launch(route);
   ribbons = [];
   drag = last = null;
   carry = 0;
+  count.textContent = COUNT + ' aloft';
+  time.textContent = '0:' + flight.seconds;
+  panel.classList.remove('done');
+  panel.hidden = flying;
   finish.hidden = true;
+  restart.hidden = picker.hidden = time.hidden = !flying;
+  hint.textContent = guides[route] || 'Drag near birds to guide all 30 home.';
+  if (flying) {
+    picker.textContent = document.querySelector('[data-route="' + route + '"]').textContent.trim();
+    frameId = requestAnimationFrame(frame);
+  }
   fit();
-  requestAnimationFrame(frame);
 }
-retry.onclick = start;
+
+for (const button of document.querySelectorAll('[data-route]')) {
+  button.onclick = () => start(button.dataset.route);
+}
+retry.onclick = restart.onclick = () => start(flight.route);
+picker.onclick = () => start();
+document.addEventListener('keydown', e => {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || !panel.hidden) return;
+  if (e.key.toLowerCase() === 'r') start(flight.route);
+  if (e.key === 'Escape') start();
+});
 document.addEventListener('visibilitychange', () => { drag = last = null; });
 new ResizeObserver(fit).observe(main);
 start();

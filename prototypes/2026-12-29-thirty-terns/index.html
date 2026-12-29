@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Thirty Terns | Downbeat Interactive</title>
-  <meta name="description" content="Drag gusts through a migrating flock. How many of the thirty terns can you bring home in eighteen seconds?">
+  <meta name="description" content="Drag gusts through a migrating flock. Bring all thirty terns home through islands, narrow passages and crosswinds.">
   <style>
     * { box-sizing: border-box; }
     body {
@@ -41,34 +41,93 @@
     }
     footer { font-size: .95em; color: #d2ebdd; justify-content: center; gap: .7em; }
     footer svg { flex: none; width: 1.8em; color: #9be8d5; }
-    #finish {
+    [hidden] { display: none !important; }
+    button {
+      font: inherit;
+      color: inherit;
+      border: 0;
+      cursor: pointer;
+      touch-action: manipulation;
+      background: transparent;
+      padding: 0;
+    }
+    button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+    #restart {
+      color: #ffcf78;
+      font: bold 24px/1 system-ui;
+      width: 42px;
+      margin: -8px -8px -8px -.55em;
+      height: 42px;
+    }
+    #route {
+      font-weight: 750;
+      color: #ffcf78;
+      height: 42px;
+      margin-block: -8px;
+      flex: none;
+    }
+    #route::after { content: " ▾"; }
+    #panel {
       position: absolute;
       inset: 0;
-      background: #041d28a8;
+      background: #041d2859;
       border-radius: 15px;
       display: grid;
       justify-items: center;
       align-content: center;
-      gap: 1.2em;
+      gap: 1em;
     }
-    #finish[hidden] { display: none; }
+    #panel.done { background: #041d28be; }
+    #finish, #routes { display: grid; justify-items: center; gap: .65em; }
+    #record { font-size: .92em; color: #bff6e4; }
+    #routes {
+      width: min(95%, 24em);
+      background: #092834f5;
+      border: 1px solid #bbe2cf55;
+      padding: 1em .7em .7em;
+      border-radius: 18px;
+    }
+    #routes span { font-size: .88em; font-weight: 650; letter-spacing: .03em; }
+    #routes div { display: grid; gap: .42em; grid-template-columns: repeat(3, 1fr); width: 100%; }
+    #routes button {
+      display: grid;
+      justify-items: center;
+      gap: .45em;
+      padding: .8em 0;
+      font-weight: 700;
+      background: #194755;
+      border-radius: 11px;
+    }
+    #routes svg { width: 2em; height: 1.6em; stroke: #a8f5da; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+    #routes button:hover, #routes button:focus-visible { background: #286576; }
+    #routes button:active, #retry:active { transform: translateY(1px); }
+    .done #routes { padding-block: .55em; background: #092834b8; }
+    .done #routes svg, .done #routes span { display: none; }
+    .done #routes button { min-height: 42px; padding-block: .45em; }
+    @media (max-width: 440px) {
+      #routes { font-size: clamp(13px, 3.55vw, 16px); }
+      footer { font-size: .86em; }
+      header div { gap: .55em; }
+      time { padding-left: .55em; }
+    }
     strong { font: bold clamp(28px, min(9vw, 7vh), 54px)/1.12 Georgia, serif; letter-spacing: -.025em; }
-    button {
+    #retry {
       font: bold 1.12em system-ui, sans-serif;
       color: #172d33;
       background: #ffcf78;
-      border: 0;
       border-radius: 3em;
-      cursor: pointer;
       padding: .75em 1.6em;
-      touch-action: manipulation;
     }
-    button:focus-visible { outline: 3px solid white; outline-offset: 4px; }
     @media (max-height: 460px) {
       body { padding-block: 6px; }
       main { gap: 6px; }
       h1 { font-size: 19px; }
       footer { font-size: 12px; }
+      #routes { font-size: 13px; }
+      #panel, #finish { gap: .55em; }
+      #restart { font-size: 21px; height: 32px; margin-block: -6px; }
+      #route { height: 36px; margin-block: -6px; }
+      #retry { padding: .55em 1.35em; }
     }
   </style>
 </head>
@@ -76,18 +135,40 @@
   <main>
     <header>
       <h1>Thirty <em>Terns</em></h1>
-      <div><span id="count">30 aloft</span><time>0:18</time></div>
+      <div><span id="count">30 aloft</span><time>0:18</time>
+        <button id="restart" type="button" aria-label="Restart flight" title="Restart flight (R)" hidden>↻</button></div>
     </header>
     <section>
       <canvas aria-label="Tern migration" aria-describedby="guide"></canvas>
-      <div id="finish" hidden>
-        <strong id="result" role="status"></strong>
-        <button type="button" aria-describedby="result">Fly again</button>
+      <div id="panel">
+        <div id="finish" hidden>
+          <div id="record"></div>
+          <strong id="result" role="status"></strong>
+          <button id="retry" type="button" aria-describedby="result">Fly again</button>
+        </div>
+        <div id="routes" role="group" aria-label="Fly a route">
+          <span>Choose a route</span>
+          <div>
+            <button type="button" data-route="islands">
+              <svg viewBox="0 0 36 28" aria-hidden="true"><path d="M3 14Q9 14 13 8T27 6L33 14M3 14Q9 14 13 20T27 22L33 14"/><path d="m16 14 4-4 4 4-4 4Z" fill="#ffcf78" stroke="none"/></svg>
+              Islands
+            </button>
+            <button type="button" data-route="narrows">
+              <svg viewBox="0 0 36 28" aria-hidden="true"><path d="M2 14C12 38 22-10 34 14M3 4H11L7 9M33 24H25L29 19"/></svg>
+              Narrows
+            </button>
+            <button type="button" data-route="crosswind">
+              <svg viewBox="0 0 36 28" aria-hidden="true"><path d="M2 9H22a4 4 0 1 0-4-4M10 14H30l-4-4m4 4-4 4M2 19h11a3 3 0 1 1-3 3"/></svg>
+              Crosswind
+            </button>
+          </div>
+        </div>
       </div>
     </section>
     <footer id="guide">
+      <button id="route" type="button" aria-label="Choose a different route" hidden></button>
       <svg viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M1 9h15a4 4 0 1 0-4-4M6 13h21a4.5 4.5 0 1 0-4.5-4.5M2 17h16a3 3 0 1 1-3 3"/></svg>
-      Drag near birds to split the flock, then sweep it home.
+      <span id="hint">Drag near birds to guide all 30 home.</span>
     </footer>
   </main>
   <script type="module" src="game.js"></script>
