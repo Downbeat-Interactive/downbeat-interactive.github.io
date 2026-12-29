@@ -1212,7 +1212,8 @@ function paintHazard(h) {
   const pulse = .5 + .5 * Math.sin(phase * 3);
   glow(x, y, 41 + 4 * pulse, struck ? '#ff6732' : '#ff183d');
   disk(x, y, DANGER, struck ? '#ff6276' : '#d91240');
-  ring(x, y, DANGER - 1, struck ? '#fff2aa' : '#ff8a9f', 2);
+  const rim = 1.5 + pulse;
+  ring(x, y, DANGER - rim / 2, struck ? '#fff2aa' : '#ff97a8', rim);
   ctx.save();
   ctx.translate(x, y);
   if (struck) {
@@ -1224,15 +1225,17 @@ function paintHazard(h) {
     ctx.scale(1 - .42 * recoil, 1);
     ctx.rotate(-angle);
   }
-  disk(0, 0, 13, '#530829');
+  disk(0, 0, 17.7, '#550622');
+  ctx.lineCap = 'butt';
   for (let i = 0; i < 6; i++) {
     const a = phase + i * tau / 6;
-    ring(0, 0, 15.2, struck ? '#fff28c' : '#ff864d', 4.7, a, a + .48);
+    ring(0, 0, 15.2, struck ? '#fff28c' : '#ff5265', 4.5, a, a + .76);
+    ring(0, 0, 15.2, struck ? '#fffbd8' : '#ffaf98', 4.5, a + .56, a + .76);
   }
-  disk(0, 0, 9 + pulse * 2, struck ? '#ff4b21' : '#aa0832');
-  for (const side of [-1, 1]) {
-    segment(side * 7.3, -3, side * 3, 1.2 + pulse, '#ffe895', 3.6);
-  }
+  const core = ctx.createRadialGradient(0, 0, 0, 0, 0, 10 + pulse);
+  core.addColorStop(0, struck ? '#ffb745' : '#f8114b');
+  core.addColorStop(1, struck ? '#ff4423' : '#950029');
+  disk(0, 0, 10 + pulse, core);
   ctx.restore();
 }
 
