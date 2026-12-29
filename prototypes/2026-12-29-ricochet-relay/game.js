@@ -6,7 +6,9 @@ const ctx = canvas.getContext('2d');
 const score = document.querySelector('#score');
 const time = document.querySelector('#time');
 const finish = document.querySelector('#finish');
-const retry = document.querySelector('button');
+const retry = document.querySelector('#retry');
+const copy = document.querySelector('#copy');
+const summary = document.querySelector('#summary');
 const cue = document.querySelector('#cue span');
 const params = new URLSearchParams(location.search);
 const survival = params.get('survival') === '1' ||
@@ -33,6 +35,9 @@ const digits = n => String(n).padStart(2, '0');
 let width = 360, height = 552;
 let ball, target, points, remaining, running, bar, drag, aim;
 let boostUntil, power;
+const mode = survival ? 'Survival' : single ? 'Hazard' : 'Classic';
+let bestScores = [], runs = 0;
+let activeSeconds, hazardHits, input;
 let trail = [], effects = [], lastFrame, clock = 0;
 
 // Rotate the same court for wide screens. Resizing never starts a fresh round.
@@ -70,7 +75,8 @@ function reset() {
   hazards.length = 0;
   boostUntil = -1;
   power = 0;
-  points = 0;
+  points = activeSeconds = hazardHits = 0;
+  input = 'keyboard';
   remaining = DURATION;
   running = false;
   drag = bar = aim = null;
@@ -156,6 +162,7 @@ function moveHazard(h, step) {
   const touching = Math.hypot(along(ball) - h.pos, across(ball) - laneAt(h, h.pos)) <= R + DANGER;
   if (touching && !h.inside && clock >= h.ready) {
     const contact = onLane(h);
+    hazardHits++;
     changeTime(-COST, contact);
     play('hazard', contact.x / width);
     effects.push({ ...contact, color: '#ff8495', age: 0, size: 42, kind: 'hazard' });
@@ -313,6 +320,55 @@ function onStep(p, contact, moved, step) {
   }
 }
 
+// Keep distinct scores only. Blocked storage still allows a best for this page.
+function showResults() {
+  if (!finish.hidden) return;
+  const key = 'ricochet-relay.scores.' + mode;
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (Array.isArray(saved)) bestScores.push(...saved.slice(0, 5));
+  } catch {}
+  bestScores = [...new Set([...bestScores, points])]
+    .filter(n => Number.isSafeInteger(n) && n >= 0).sort((a, b) => b - a).slice(0, 5);
+  let bestLabel = 'Personal best';
+  try {
+    localStorage.setItem(key, JSON.stringify(bestScores));
+  } catch {
+    bestLabel = 'Session best';
+  }
+
+  const result = points + (points === 1 ? ' star' : ' stars');
+  document.querySelector('#result').textContent = result;
+  document.querySelector('#best').textContent = bestLabel + ' ' + bestScores[0];
+  document.querySelector('#scores').textContent = bestScores.length > 1 ?
+    'Top scores   ' + bestScores.join(' · ') : '';
+
+  // The rest of the run stays in memory. Only a deliberate click copies it.
+  const duration = points ? activeSeconds.toFixed(1) + 's from first star' : 'No star collected';
+  summary.value = ['Ricochet Relay v0.1', mode, result, duration,
+    hazardHits + (hazardHits === 1 ? ' hazard hit' : ' hazard hits'),
+    'Run ' + (++runs) + ' this session', input, width < height ? 'portrait' : 'landscape'].join(' · ');
+  summary.hidden = true;
+  copy.hidden = false;
+  copy.textContent = 'Copy run summary';
+  finish.hidden = false;
+  retry.focus({ preventScroll: true });
+}
+
+copy.onclick = async () => {
+  const run = runs;
+  try {
+    await navigator.clipboard.writeText(summary.value);
+    if (runs === run) copy.textContent = 'Copied';
+  } catch {
+    if (finish.hidden || runs !== run) return;
+    copy.hidden = true;
+    summary.hidden = false;
+    summary.focus({ preventScroll: true });
+    summary.select();
+  }
+};
+
 function frame(now) {
   const dt = Math.max(0, (now - (lastFrame ?? now)) / 1000);
   lastFrame = now;
@@ -321,6 +377,7 @@ function frame(now) {
     // Count only frames after star one. Classic still starts on the first stroke.
     const counting = variant ? points > 0 : running;
     const elapsed = Math.min(dt, remaining);
+    if (points > 0) activeSeconds += elapsed;
     // Give a moving hand a brief aiming window. The round clock stays in real time.
     const slow = drag && !drag.used && (!variant || drag.drawn) ? clamp((drag.until - now) / 240, 0, 1) : 0;
     power = 1.25 * clamp((boostUntil - clock) / .26, 0, 1);
@@ -340,8 +397,7 @@ function frame(now) {
       if (remaining <= 0) {
         drag = bar = aim = null;
         if (variant) play('finish');
-        finish.hidden = false;
-        retry.focus({ preventScroll: true });
+        showResults();
       }
     }
   }
@@ -382,6 +438,7 @@ canvas.onpointerdown = e => {
   if (e.button !== 0 || drag || remaining <= 0) return;
   e.preventDefault();
   if (variant) unlock();
+  input = e.pointerType || 'pointer';
   canvas.blur();
   canvas.setPointerCapture(e.pointerId);
   aim = null;
@@ -438,6 +495,7 @@ window.addEventListener('keydown', e => {
   if (e.key === 'ArrowDown') aim.distance = Math.max(38, aim.distance - 8);
   if (e.key === ' ') {
     if (variant) play('draw');
+    input = 'keyboard';
     bar = keyboardLine();
     aim = null;
     running = true;
