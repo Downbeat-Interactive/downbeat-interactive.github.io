@@ -29,3 +29,14 @@ Serve the repo root with `python3 -m http.server 8000`. Open
 http://localhost:8000/prototypes/ and test the new link and controls.
 Commit the archive and finished web files together. Only host trusted code
 on the studio domain. No package installation or site build is needed.
+
+## Before publishing
+
+- Name the one thing that might be fun. Take a risk on that idea and build the
+  shortest playable loop that tests it. Cut extras until the payoff is clear.
+- Open the archive link cold on desktop and phone. Without instructions or
+  scrolling, can a new player tell what matters and why? Use scale, contrast
+  and space to make one meaningful first action stand out.
+- Play the first minute. Show the consequence of that first move, then reveal
+  only what helps with the next choice. Compare a quiet screen with a busy one.
+  If the next move gets lost in either, simplify and play again.

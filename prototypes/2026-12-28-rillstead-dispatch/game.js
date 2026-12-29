@@ -182,18 +182,19 @@ const icon = name => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><u
 const sheet = byId('sheet');
 const saveKey = 'downbeat.rillstead.2';
 let game = start(0), selected = 0, logbook = [], receipt = null;
+let town = false, doubleRepair = false, lineChoice = null;
 
 function save(committed = false) {
   try {
     const entry = [game.radio, game.orders];
-    sessionStorage.setItem(saveKey, JSON.stringify([game.week, selected, [...logbook, entry], committed]));
+    sessionStorage.setItem(saveKey, JSON.stringify([game.week, selected, [...logbook, entry], committed, town, doubleRepair, lineChoice]));
   } catch { /* File previews or privacy settings may disable storage. */ }
 }
 
 // Persist just the player's inputs. Replay only legal orders, never stored markup.
 function resume() {
   try {
-    const [week, site, log, committed] = JSON.parse(sessionStorage.getItem(saveKey));
+    const [week, site, log, committed, wide, both, job] = JSON.parse(sessionStorage.getItem(saveKey));
     if (![0, 1].includes(week) || !Number.isInteger(site) || !places[site] ||
         !Array.isArray(log) || !log.length || log.length > shifts.length) return;
     const run = start(week);
@@ -214,323 +215,364 @@ function resume() {
     game = run;
     logbook = log.slice(0, -1);
     selected = site;
+    // Legacy runs had no camera or grouped orders. Never group unrelated work.
+    town = wide === true || !!site || (run.radio !== null && run.radio !== 0);
+    doubleRepair = both === true && !run.turn && run.radio === 0 && run.orders.length >= 2 &&
+      run.orders.slice(0, 2).every(([kind, id]) => kind === 'repair' && id === 0);
+    lineChoice = Number.isInteger(job) ? job : null;
     return committed === true;
   } catch { /* Start clean if the session is missing or unreadable. */ }
 }
 
-function meter(symbol, name, value, max, color) {
-  return `<div class="meter ${color}">
-    ${icon(symbol)}<div><span>${name}</span>
-      <strong>${value} <small>/ ${max}</small></strong>
-    </div>
-    <div class="pips" aria-hidden="true">${Array.from({length: max}, (_, i) =>
-      `<i class="${i < value ? 'lit' : ''}"></i>`).join('')}</div>
-  </div>`;
+// A single scene changes scale. The opening is a view onto turn one, never a
+// scripted run. Anyone can zoom out and spend the radio on a different call.
+function view() {
+  if (game.turn || town || selected || game.orders.length) return 'town';
+  return game.radio === null ? 'call' : game.radio === 0 ? 'bridge' : 'town';
+}
+const atlas = byId('atlas');
+const desk = byId('desk');
+const inactive = (plan, i) => !plan.left[i] || plan.patch.has(i);
+const dryName = (p, site) => p.dry.includes(site) ? 'dry' :
+  p.delivery.has(site) ? 'water delivered' : connected(site).some(i => p.patch.has(i)) ? 'patched' : 'has water';
+const point = (id, close) => close ? [id ? 552 : 168, 288] :
+  [id % 2 ? 630 : 210, 140 + Math.floor(id / 2) * 203];
+
+function pipe(p, i, close, fresh = false) {
+  if (!game.known[i] || !game.needs[i]) return '';
+  const [from, to] = lines[i].ends;
+  const [x, y] = point(from, close), [a, b] = point(to, close);
+  const bend = x < 420 ? 65 : 775;
+  const d = x === a ?
+    `M${x} ${y} Q${bend} ${y} ${bend} ${y + 44} V${b - 44} Q${bend} ${b} ${a} ${b}` :
+    `M${x} ${y} H${a}`;
+  const state = !p.left[i] ? 'fixed' : p.patch.has(i) ? 'patched' : 'broken';
+  const badge = state === 'broken' ? p.left[i] : state === 'patched' ? '+' : '✓';
+  const cx = x === a ? bend : (x + a) / 2;
+  const cy = y + (b - y) * .66;
+  return `<g class="pipe ${state}${i === lineChoice ? ' current' : ''}${fresh ? ' fresh' : ''}">
+    <path class="rim" d="${d}"/><path class="flow" pathLength="100" d="${d}"/>
+    <g transform="translate(${cx} ${cy})">
+      <circle r="${close ? 29 : 22}"/>
+      ${close ? '<path d="M3-19 -13 3H-3L-6 19 13-4H3Z" fill="white"/>' :
+        `<text y="9">${badge}</text>`}
+    </g></g>`;
 }
 
-function drawMeters(p) {
-  const n = game.turn;
-  document.body.dataset.time = times[n % 3];
-  document.body.classList.toggle('frost', game.week === 1);
-  byId('meters').innerHTML = `
-    <div class="when">
-      <span>Day ${day(n)} of 5<span class="week"> · ${weeks[game.week].name}</span></span>
-      <strong>${times[n % 3]}</strong>
-      <div class="ticks" aria-hidden="true">${shifts.map((_, i) =>
-        `<i class="${i <= n ? 'lit' : ''}"></i>`).join('')}</div>
-    </div>
-    ${meter('crew', 'Crews free', p.crews, crewCount(game), 'yellow')}
-    ${meter('drop', 'Reserves', p.water, capacity, 'blue')}
-    ${meter('heart', 'Trust', game.trust, maxTrust, 'coral')}`;
-}
-
-const point = site => [site % 2 ? 580 : 180, 90 + Math.floor(site / 2) * 190];
-function status(p, site) {
-  if (p.dry.includes(site)) return ['dry', '! Dry'];
-  if (p.delivery.has(site)) return ['sent', 'Water'];
-  if (connected(site).some(i => p.patch.has(i))) return ['sent', 'Patch'];
-  return ['ok', '✓ On'];
-}
-
-function drawMap(p) {
-  byId('links').innerHTML = lines.map(({ends}, i) => {
-    const [x, y] = point(ends[0]), [a, b] = point(ends[1]);
-    const live = game.known[i] && game.needs[i];
-    const state = !live ? '' : !p.left[i] ? 'fixed' : p.patch.has(i) ? 'covered' : 'fault';
-    const badge = {fixed: '✓', covered: '+', fault: String(p.left[i])}[state];
-    const bend = x < 380 ? 58 : 696;
-    // Keep vertical badges below the neighborhood signs on small maps.
-    const badgeY = x === a ? b - 55 : y;
-    const path = x === a ? `M${x} ${y} Q${bend} ${y} ${bend} ${y + 44} V${b - 44} Q${bend} ${b} ${a} ${b}` :
-      `M${x} ${y} H${a}`;
-    return `<g class="route ${state}">
-      <path d="${path}"/><path d="${path}"/>
-      ${live ? `<g transform="translate(${x === a ? bend : (x+a)/2} ${badgeY})">
-        <circle r="17"/><text y="7">${badge}</text></g>` : ''}
-    </g>`;
-  }).join('');
-  for (const [i, place] of places.entries()) {
-    const [x, y] = point(i);
-    const [style, label] = status(p, i);
-    const star = i === p.priority;
+function drawMap(p, mode) {
+  const wasTown = document.body.dataset.view === 'town';
+  const close = mode === 'bridge';
+  const body = document.body;
+  body.dataset.view = mode;
+  body.dataset.time = times[game.turn % 3];
+  body.classList.toggle('frost', !!game.week);
+  byId('clock').innerHTML = `${game.week ? icon('flake') + (mode === 'town' ? ' Hard frost · ' : ' Hard frost') : ''}${mode === 'town' ? clock(game.turn) : ''}`;
+  const scenes = atlas.querySelectorAll('.scene');
+  ['call', 'bridge', 'town'].forEach((v, i) => scenes[i].toggleAttribute('hidden', mode !== v));
+  byId('shared').innerHTML = close ? pipe(p, 0, true) : '';
+  const links = byId('links');
+  const fixed = links.dataset.fixed?.split(',') || [];
+  links.innerHTML = mode === 'town' ? lines.map((_, i) => pipe(p, i, false,
+    p.fixed.includes(i) && !fixed.includes(String(i)))).join('') : '';
+  links.dataset.fixed = p.fixed.join(',');
+  for (const [i, person] of places.entries()) {
     const btn = byId('place' + i);
-    btn.className = 'place ' + style;
-    btn.style.left = x / 7.6 + '%';
-    btn.style.top = y / 5.7 + '%';
-    btn.setAttribute('aria-pressed', i === selected);
-    btn.setAttribute('aria-label', `${place.name}, ${label}${star ? ', priority' : ''}${game.missed[i] ? ', previously dry ' + count(game.missed[i], 'shift') : ''}`);
-    btn.innerHTML = `<svg class="landmark" viewBox="-64 -56 128 108" aria-hidden="true">
-      <ellipse rx="56" ry="12" cy="33" fill="#365d46" opacity=".35"/><use href="#site${i}"/>
-      </svg><span class="sign">${star ? icon('star') : ''}${place.name}<b>${label}</b></span>`;
+    btn.hidden = mode === 'call' || (close && i > 1);
+    if (btn.hidden) continue;
+    const [x, y] = point(i, close);
+    const star = !close && p.priority === i;
+    const dry = p.dry.includes(i);
+    const changed = !dry && (p.delivery.has(i) || connected(i).some(j => game.needs[j]));
+    const kind = p.delivery.has(i) ? 'drop' : 'check';
+    btn.style.left = x / (close ? 7.2 : 8.4) + '%';
+    btn.style.top = y / (close ? 5.4 : 7.2) + '%';
+    const fresh = changed && (!wasTown || !btn.classList.contains('wet'));
+    btn.className = 'place' + (fresh ? ' fresh' : '') + (dry ? ' dry' : changed ? ' wet' : '') + (star ? ' priority' : '');
+    btn.setAttribute('aria-pressed', !close && i === selected);
+    btn.setAttribute('aria-label', `${person.name}, ${dryName(p, i)}${star ? ', priority' : ''}${close ? ', open town map' : ''}`);
+    const scale = i > 1 ? 1.33 : 1;
+    btn.innerHTML = `<svg class="landmark" viewBox="-85 -87 170 174" aria-hidden="true">
+      <ellipse rx="81" ry="10" cy="44" fill="#547752" opacity=".26" stroke="none"/>
+      <use href="#site${i}" transform="scale(${scale})"/>
+      </svg>
+      <span class="sign">${star ? icon('star') : ''}${person.name}${!close && dry ?
+        '<i>!</i>' : changed ? icon(kind) : ''}</span>`;
   }
-  const next = game.turn + 1;
-  byId('mapNote').innerHTML = `<span>${icon('star')} ${game.kept >= goal ? game.kept + ' kept · Goal met' : game.kept + '/' + goal + ' priorities met'}</span>
-    <span>${next < shifts.length ? `Next · ${places[shifts[next][0]].name} · ${count(weeks[game.week].crews[next], 'crew')}` : 'Last shift of the week'}</span>`;
 }
 
-function job(p, id) {
-  const cost = p.left[id];
-  const done = !cost || p.patch.has(id);
-  const note = !cost ? 'Repaired' : p.patch.has(id) ? 'Patched for this shift' : count(cost, 'step') + ' left';
-  const reason = p.crews ? '' : ' disabled';
-  return `<div class="job ${done ? 'done' : ''}">
-    <div class="spread"><strong>${lines[id].name}</strong><b>${note}</b></div>
-    <div class="pair">${pair(id)}</div>
-    ${done ? '' : `<div class="row">
-      <button class="work" data-do="repair" data-id="${id}"${reason}
-        aria-label="Repair ${lines[id].name}, one crew, ${note}">${icon('spanner')} Repair <small>1 crew</small></button>
-      ${cost > 1 ? `<button data-do="patch" data-id="${id}"${reason}
-        aria-label="Patch ${lines[id].name} for this shift, one crew">${icon('patch')} Patch <small>1 crew</small></button>` : ''}
-    </div>`}
-  </div>`;
+const button = (action, label, kind = '', id, extra = '') =>
+  `<button class="${kind}" data-do="${action}"${id == null ? '' : ` data-id="${id}"`} ${extra}>${label}</button>`;
+const next = (label = 'Next call') => button('next', label + icon('arrow'), 'primary');
+const townLink = () => button('town', icon('map') + 'See all calls', 'link');
+const speaker = (name, glyph = 'signal') => `<p class="eyebrow">${icon(glyph)}${name}</p>`;
+const quote = text => `<h2 class="quote">“${text}”</h2>`;
+const trace = (id, label) => button('trace', label + icon('arrow'), 'primary', id, 'aria-describedby="once"') +
+  '<p id="once" class="fine">One trace per shift. Can’t undo.</p>';
+
+function firstCall() {
+  return `${speaker('Mara at the bakery')}
+    ${quote('The taps are dry! I’ve got sixty rolls to bake.')}
+    <div class="actions">${trace(0, 'Trace the water line')}</div>
+    ${townLink()}`;
 }
 
-function drawCall(p) {
-  const person = places[selected], [, title, story] = shifts[game.turn];
-  const isPriority = selected === p.priority;
-  const [style, label] = status(p, selected);
-  const links = connected(selected).filter(i => game.needs[i]);
-  const unknown = links.some(i => !game.known[i]);
-  const known = links.filter(i => game.known[i]).sort((a, b) => game.needs[b] - game.needs[a]);
-  const work = known.some(i => p.left[i] && !p.patch.has(i));
-  const heavy = known.some(i => p.left[i] > 1 && !p.patch.has(i));
-  const need = p.dry.includes(selected);
-  const hasNext = p.dry.some(i => i !== selected);
-  const waterHint = !need ? (p.delivery.has(selected) ? 'Delivery queued' : 'Has water') :
-    !p.water ? 'No reserves' : '1 reserve';
-  const response = p.delivery.has(selected) ? 'Water is on the way.' : !need ? 'The taps are running here.' : '';
-  byId('desk').innerHTML = `
-    <button class="priority" data-do="site" data-id="${p.priority}">
-      ${icon('star')}<span><small>Priority · ${places[p.priority].name}</small>${title}</span>
-      <b>${p.kept ? 'Covered' : 'At risk'}</b>
-    </button>
-    <div class="projection ${p.trust < game.trust ? 'loss' : ''}">
-      <strong>Trust ${game.trust} → ${p.trust} (${trustChange(p)})</strong>
-      <span>${count(p.crews, 'crew')} · ${count(p.water, 'reserve')}</span>
+function bridge(p) {
+  return `${speaker('Bell Bridge', 'map')}
+    <h2>One break. Two dry taps.</h2>
+    <p>The clinic shares the bakery’s pipe.</p>
+    <div class="actions">
+      ${button('both', icon('spanner') + 'Fix both taps<small>2 of 2 crews</small>', 'primary', 0)}
+      ${button('water', icon('drop') + 'Supply bakery' + cost(p.water, 'reserve'), 'secondary', 0)}
     </div>
-    <div class="ticket">
-      <div class="spread">
-        <h2>${person.name} <span class="status ${style}">${label}</span></h2>
-        <button data-do="next" class="link" ${hasNext ? 'aria-label="Next call, dry neighborhood"' : 'disabled'}>${hasNext ? 'Next call ' + icon('arrow') : need ? 'Last dry call' : 'All supplied'}</button>
-      </div>
-      <p class="caller">${person.who} · ${person.role}${game.missed[selected] ? ' · Dry for ' + count(game.missed[selected], 'shift') + ' so far' : ''}</p>
-      <p class="quote">“${isPriority ? story : response || person.report}”</p>
-      ${unknown ? (game.radio === null ? `<div class="trace">
-          <button class="work" data-do="trace" data-id="${selected}">${icon('radio')} Trace call <small>Once per shift · final</small></button>
-          <p>Reveal shared faults. No undo. Other calls are diagnosed next shift.</p>
-          ${game.turn === 0 ? '<p class="rule">Each dry place costs 1 trust. The starred priority costs 2 more. Supply all six for +1.</p>' : ''}
-        </div>` :
-        `<p class="waiting">Radio used at ${places[game.radio].name}. Untraced faults will be identified next shift.</p>`) : ''}
-      ${known.map(i => job(p, i)).join('')}
-      ${work ? `<p class="hint">${!p.crews ? 'All crews assigned. Undo an order to free one.' :
-        'Each repair clears one step.' + (heavy ? ' A patch lasts this shift only.' : '')}</p>` : ''}
-      ${links.length > 1 && need ? '<p class="waiting">This place needs every fault cleared or a water delivery.</p>' : ''}
-      ${!links.length ? `<p class="waiting">Shared lines to ${connected(selected).map(i =>
-        places[lines[i].ends.find(j => j !== selected)].name).join(', ')} are clear. Choose another call on the map.</p>` : ''}
-      ${links.length ? `<div class="water">
-        <button data-do="water" data-id="${selected}" ${need && p.water ? '' : 'disabled'}>
-          ${icon('drop')} Send water <small>${waterHint}</small>
-        </button>
-        <p>${need && !p.water ? 'Idle crews refill reserves after the shift.' :
-          `Covers ${person.name} alone for this shift. No crew needed.`}</p>
-      </div>` : ''}
+    <p class="fine">A delivery lasts one shift.</p>
+    ${townLink()}`;
+}
+
+const forecastLabel = p => `${p.dry.length ? p.dry.length + ' dry' : 'All supplied'} · Trust ${game.trust} → ${p.trust}`;
+function finishButton(p, style = 'link') {
+  const label = p.last ? 'End week' : 'End shift';
+  return button('end', label + icon('lock'), style, null,
+    `aria-label="${label}, final${!p.trust ? ', trust reaches zero' : ''}"`);
+}
+const cost = (n, unit) => `<small>${n === 1 ? 'Last ' + unit : '1 of ' + count(n, unit)}</small>`;
+const canHelp = (p, i) => canOrder(game, p, 'water', i) || canOrder(game, p, 'trace', i) ||
+  connected(i).some(j => canOrder(game, p, 'repair', j));
+
+function nextSite(p) {
+  const options = p.dry.filter(i => i !== selected && canHelp(p, i));
+  return options.find(i => i > selected) ?? options[0];
+}
+
+function waterOrder(p, secondary) {
+  return button('water', icon('drop') + 'Send water' + cost(p.water, 'reserve'),
+    secondary ? 'secondary' : 'primary', selected);
+}
+
+function workOptions(p, i, water) {
+  const left = p.left[i];
+  const other = lines[i].ends.find(j => j !== selected);
+  const patch = left > 1 ? button('patch', 'Patch this shift' + cost(p.crews, 'crew'), 'secondary', i) : '';
+  return `<p class="detail">Shared with ${places[other].name} · ${count(left, 'step')} left</p>
+    <div class="actions">
+      ${button('repair', icon('spanner') + (left > 1 ? 'Repair a step' : 'Fix the pipe') + cost(p.crews, 'crew'), 'primary', i)}
+      ${patch && water ? `<div class="alternatives">${patch}${water}</div>` : patch || water}
     </div>`;
 }
 
-function trustChange(p) {
-  const delta = p.trust - game.trust;
-  return delta < 0 ? '−' + -delta : '+' + delta;
-}
-
-function forecast(p) {
-  const change = trustChange(p);
-  const countDry = p.dry.length;
-  const reason = countDry ? `${countDry} dry${p.kept ? '' : ' · priority at risk'}` : 'All six supplied';
-  const totals = new Map();
-  for (const [kind, id] of game.orders) {
-    const label = kind === 'water' ? (p.delivery.has(id) ? 'Water to ' + places[id].name : 'Reserve returned') :
-      (kind === 'repair' ? 'Repair ' : 'Patch ') + lines[id].name;
-    totals.set(label, (totals.get(label) || 0) + 1);
+function call(p) {
+  const {name, who, report} = places[selected];
+  const priority = selected === p.priority;
+  const links = connected(selected).filter(i => game.needs[i] && !inactive(p, i));
+  const dry = p.dry.includes(selected);
+  const delivery = p.delivery.has(selected);
+  const heading = speaker(`${who} · ${name}${priority ? ' · Priority' : ''}`, priority ? 'star' : 'signal');
+  const intro = !town && !game.turn && !selected;
+  const jobs = links.filter(i => game.known[i] && p.crews);
+  // When old and new damage overlap, the radio is one choice alongside
+  // the known lines. Only the selected line needs to show its orders.
+  if (canOrder(game, p, 'trace', selected)) jobs.unshift(-1);
+  if (!jobs.includes(lineChoice)) lineChoice = jobs[0] ?? null;
+  const nextId = nextSite(p);
+  let content;
+  let ending = false;
+  if ((!dry && !jobs.length) || !canHelp(p, selected) || (intro && delivery)) {
+    const patched = connected(selected).some(i => p.patch.has(i));
+    const fixed = p.fixed.find(i => lines[i].ends.includes(selected));
+    let title, line;
+    if (dry) {
+      title = 'Out of reserves';
+      line = !p.crews ? 'All crews are out.' : 'Untraced breaks show up next shift.';
+    } else if (delivery) {
+      title = `Water for ${name}`;
+      line = intro ? 'Mara can bake this shift. The clinic is still dry.' : 'This delivery lasts one shift.';
+    } else if (patched) {
+      title = 'Patched for now';
+      line = 'The pipe needs a repair next shift.';
+    } else if (!game.turn && fixed === 0) {
+      title = 'Water’s back!';
+      line = 'Mara can bake again. The clinic has water, too.';
+    } else {
+      title = p.dry.length ? `${name} has water` : 'All six supplied';
+      line = fixed != null ? lines[fixed].name + ' repaired.' : '';
+    }
+    ending = nextId == null;
+    content = `<h2>${title}</h2>${line ? `<p>${line}</p>` : ''}
+      <div class="actions">${ending ? finishButton(p, 'primary') : next('Next call · ' + places[nextId].name)}</div>`;
+  } else {
+    const multiple = links.length > 1;
+    const tabs = jobs.length > 1 ? `<div class="choices" aria-label="Broken pipes">${jobs.map(i =>
+      button('line', i === -1 ? 'Untraced' : lines[i].name, 'link', i, `aria-pressed="${i === lineChoice}"`)).join('')}</div>` : '';
+    const text = priority ? shifts[game.turn][2] : report;
+    const title = multiple ? (links.length === 2 ? 'Two breaks' : 'Three breaks') :
+      delivery ? 'Water delivered' : lineChoice != null && lineChoice >= 0 ? lines[lineChoice].name : '';
+    const note = delivery ? 'Clear every break to recover this reserve.' :
+      multiple ? (p.water ? 'Fix every break or send water.' : 'No reserves. Fix every break.') :
+      !jobs.length ? (!p.crews ? 'All crews are out.' : 'Radio used. Repairs can start next shift.') : '';
+    const water = dry && p.water ? waterOrder(p, jobs.length) : '';
+    const action = lineChoice === -1 ? `<div class="actions">${trace(selected, 'Trace ' + name)}</div>` :
+      lineChoice != null ? workOptions(p, lineChoice, water) : '';
+    content = `${title ? `<h2>${title}</h2>` : quote(text)}
+      ${note ? `<p class="fine">${note}</p>` : ''}${tabs}${action}
+      ${lineChoice == null || lineChoice === -1 ? water : ''}`;
   }
-  const work = [...totals].map(([label, n]) => n > 1 ? label + ' ×' + n : label);
-  byId('dispatch').innerHTML = `
-    <div class="orders">
-      <button data-do="undo"${game.orders.length ? '' : ' disabled'}>${icon('back')} Undo</button>
-      <div>
-        <strong class="${p.trust < game.trust ? 'warning' : ''}">${reason} → ${p.trust ? change + ' trust' : 'Trust hits zero'}</strong>
-        <p>${work.length ? work.join(' · ') : game.radio === null ? 'No orders to undo' : 'No orders to undo · Trace is final'}${p.restock ? ' · +' + p.restock + ' reserve' + (p.restock === 1 ? '' : 's') + ' next shift' : ''}</p>
-      </div>
-    </div>
-    <button class="primary" data-do="end">End shift <small>Final</small></button>`;
+  return `<div class="decision">${heading}${content}</div>
+    <div class="forecast">
+      ${game.orders.length ? button('undo', icon('back') + '<span>Undo</span>', 'link', null, 'aria-label="Undo last order"') : ''}
+      ${button('forecast', forecastLabel(p) + icon('chevron'), 'link total' + (p.trust < game.trust ? ' loss' : ''), null, 'aria-haspopup="dialog"')}
+      ${ending ? '' : finishButton(p)}
+    </div>`;
 }
 
-function draw(message = '') {
-  const active = document.activeElement?.dataset;
+function draw(message = '', focus = false) {
   const p = project(game);
-  drawMeters(p);
-  drawMap(p);
-  drawCall(p);
-  forecast(p);
-  byId('announce').textContent = message && `${message} Projected trust ${p.trust}, change ${trustChange(p)}.`;
-  if (active?.do) {
-    const match = document.querySelector(`[data-do="${active.do}"]${active.id == null ? '' : `[data-id="${active.id}"]`}:not(:disabled)`);
-    if (match) match.focus({preventScroll: true});
-    else (byId('desk').querySelector('.ticket button[data-id]:enabled') ||
-      byId('desk').querySelector('button[data-do="next"]:enabled') ||
-      byId('dispatch').querySelector('button[data-do="end"]')).focus({preventScroll: true});
-    if (document.activeElement.matches(':focus-visible')) document.activeElement.scrollIntoView({block: 'nearest'});
-  }
+  const mode = view();
+  desk.innerHTML = mode === 'call' ? firstCall() : mode === 'bridge' ? bridge(p) : call(p);
+  drawMap(p, mode);
+  byId('announce').textContent = message && message + (mode === 'town' ? ' ' + forecastLabel(p) : '');
   save();
+  if (!focus) return;
+  const target = desk.querySelector('.primary:not([data-do="end"])') || desk.querySelector('h2');
+  if (target?.tagName === 'H2') target.tabIndex = -1;
+  target?.focus({preventScroll: true});
+  if (target?.matches(':focus-visible')) target.scrollIntoView({block: 'nearest'});
 }
 
 function modal(kicker, title, body, actions) {
   sheet.innerHTML = `<div class="paper">
-    <div class="eyebrow">${kicker}</div>
-    <h2 id="sheetTitle">${title}</h2>
-    ${body}
+    <div>
+      <div class="eyebrow">${kicker}</div>
+      <h2 id="sheetTitle">${title}</h2>
+      ${body}
+    </div>
     <div class="buttons">${actions}</div>
   </div>`;
   sheet.setAttribute('closedby', receipt?.night || receipt?.last ? 'none' : 'closerequest');
   if (!sheet.open) sheet.showModal();
-  if (sheet.scrollHeight > sheet.clientHeight) {
+  const forward = sheet.querySelector('[data-do="close"]');
+  if (forward) forward.focus({preventScroll: true});
+  if (!forward || sheet.scrollHeight > sheet.clientHeight) {
     byId('sheetTitle').tabIndex = -1;
     byId('sheetTitle').focus();
   }
   sheet.scrollTop = 0;
 }
 
-function guide() {
-  modal('Field manual · 5 days / 15 shifts', 'Keep Rillstead running', `
-    <p>Meet <b>${goal} priorities</b> in five days and keep town trust above zero. The star marks this shift’s promise. Select a neighborhood to read its call. ${topTier}</p>
-    <ol>
-      <li><b>Trace one call</b> by radio each shift. This reveals every fault there and who shares it. Other reports are traced automatically at handoff.</li>
-      <li><b>Repair</b> both ends with one crew per step. The number on a line is the work left. Partial work stays. Even repaired lines can develop new faults later.</li>
-      <li><b>Patch</b> a long job with one crew to cover that line for one shift. A place needs all its lines working. <b>Send water</b> to bypass every break at one place for a shift. Unneeded deliveries return to the reserves.</li>
-      <li><b>End shift</b> locks orders. Each idle crew brings one reserve, plus one each new morning, up to four. At night choose extra help for the morning. Undo revises orders. A radio call can’t be taken back.</li>
-    </ol>
-    <p><b>Trust</b> drops by 1 per dry place and 2 more for a missed priority. Supply everyone to gain 1. Zero ends the run.</p>
-    <p class="quiet">Tap or use Tab and Enter. Keys 1–6 select places in reading order. Z undoes an order. With tab storage, reload restores orders, pending choices or results. Restart clears the run after confirmation.</p>`,
-    '<button class="primary" data-do="close">Back to work</button>');
-}
+const backButton = () => button('close', 'Back to town', 'primary');
+const weekButtons = () => button('start', 'Restart week', 'secondary', game.week) +
+  button('start', 'Try ' + weeks[1-game.week].name, 'secondary', 1-game.week);
 
-const weekButtons = () => `<button class="primary" data-do="start" data-id="${game.week}">${icon('reset')} Restart week</button>
-  <button data-do="start" data-id="${1-game.week}">Try ${weeks[1-game.week].name}${game.week ? '' : ' · harder'}</button>`;
+function menu() {
+  modal(weeks[game.week].name, clock(game.turn),
+    `<p>${game.kept} of ${goal} priorities met · ${game.trust} trust</p>
+    <p>Supply the starred call 12 times in five days. Keep trust above zero.</p>
+    <details><summary>Controls &amp; rules</summary>
+      <p>Select a place or press 1–6. Trace one call per shift. Other faults appear next shift.</p>
+      <p>Each crew repairs one step. A patch covers a line for one shift. One reserve supplies a single place for one shift.</p>
+      <p>Each dry place costs 1 trust, plus 2 for a missed star. Supply everyone for +1. Unused crews each refill a reserve. Mornings add one, up to four.</p>
+      <p>Z undoes orders. Tracing and ending a shift are final. This tab saves progress when storage is available.</p>
+    </details>`,
+    button('close', 'Keep playing', 'primary') + button('restart', 'Restart or change week', 'secondary') +
+    '<a href="../">Daily prototypes</a>');
+}
 
 function restart() {
   modal(weeks[game.week].name, 'Start over?',
-    '<p>This will clear your current dispatches. Replay the same calls or try another incident schedule.</p>',
-    `<button data-do="close">Keep playing</button>${weekButtons()}`);
+    '<p>Starting a week clears this run. Hard frost brings a tougher set of breaks.</p>',
+    button('close', 'Keep playing', 'primary') + weekButtons());
 }
 
-const topTier = 'Best ending requires positive trust, all 15 promises and no unfinished lines.';
-function resultTip(p, complete) {
-  if (complete) return 'All fifteen priorities met. Every shared line is working again.';
-  const open = lines.flatMap((line, i) => game.needs[i] ? [line.name] : []);
-  const steps = game.needs.reduce((a, b) => a + b, 0);
-  const backlog = steps ? ` ${count(steps, 'step')} left on ${open.join(', ')}.` : '';
-  const orders = logbook.flatMap(entry => entry[1]);
-  const patches = orders.filter(([kind]) => kind === 'patch').length;
-  let tip;
-  if (!game.trust) {
-    if (!orders.length) tip = 'No orders sent. Trace Bakery and repair Bell Bridge twice to supply two places.';
-    else if (patches && steps) tip = `${count(patches, 'patch order')} expired. Finish a shared line with permanent repairs before the work piles up.`;
-    else if (!p.kept) tip = 'The missed star cost 2 extra trust. Save a reserve for the priority or patch its line before ending the shift.';
-    else tip = 'One trust lost per dry place. Target a shared line that brings both ends back on.';
-    tip = 'Trust ran out. ' + tip;
-  } else if (game.kept < goal) tip = 'Below 12 priorities. Hold a reserve for a star with several faults.';
-  else tip = 'Weekly goal met. ' + (game.kept < shifts.length ? 'Try saving water for each missed star.' : 'Finish the remaining work for the best ending.');
-  return tip + backlog + ' ' + topTier;
+function breakdown(p) {
+  const steps = lines.flatMap(({name}, i) => {
+    const work = game.needs[i] - p.left[i];
+    if (p.patch.has(i)) return [name + ' patched · ' + count(p.left[i], 'step') + ' left'];
+    if (!work) return [];
+    return [name + (p.left[i] ? ' · ' + count(p.left[i], 'step') + ' left' : ' repaired')];
+  });
+  if (p.delivery.size) steps.push('Water to ' + names([...p.delivery]));
+  if (p.dry.length) steps.push('Still dry · ' + names(p.dry));
+  return steps.map(x => `<p>${x}</p>`).join('');
 }
 
-function finish() {
-  // Replay this committed ticket from its opening balances until the receipt
-  // is dismissed. Only then save the next shift with its chosen helper.
-  save(true);
+function forecast() {
   const p = project(game);
-  const n = game.turn;
+  const cost = p.dry.length ? `−1 per dry place${p.kept ? '' : ', −2 for the missed priority'}` :
+    game.trust === maxTrust ? 'Everyone supplied · trust is full' : 'Everyone supplied · +1 trust';
+  const n = game.turn + 1;
+  const preview = p.last ? (p.trust ? 'Last shift' : 'Zero trust ends your week.') :
+    `Next · ${places[shifts[n][0]].name} · ${count(weeks[game.week].crews[n], 'crew')} · ${count(p.water + p.restock, 'reserve')}`;
+  modal('If you end now', 'Trust ' + game.trust + ' → ' + p.trust,
+    `<p>${cost}</p>
+    <div class="breakdown">
+      <p>${places[p.priority].name} · Priority ${p.kept ? 'met' : 'missed'}</p>
+      ${breakdown(p)}
+      <p>${count(p.crews, 'crew')} free · ${count(p.water, 'reserve')}${p.restock ? ' · +' + p.restock + ' at handoff' : ''}</p>
+    </div>
+    <p>${preview}</p>`, backButton());
+}
+
+// A pending handoff is saved as the just-finished turn. Replaying it applies
+// exactly one settlement and still requires the original overnight choice.
+function finish() {
+  save(true);
+  const p = project(game), n = game.turn;
   const [site, title, , win, loss] = shifts[n];
   const person = places[site];
-  // Give the most frequently affected neighbor the floor on the receipt.
-  const neighbor = p.dry.filter(i => i !== site).sort((a, b) => game.missed[b] - game.missed[a])[0];
-  const details = [
-    ...p.fixed.map(i => `Repaired ${lines[i].name} · ${pair(i)}`),
-    p.patch.size && 'Patch expires on ' + [...p.patch].map(i => lines[i].name).join(', '),
-    p.delivery.size && 'Water delivered to ' + names([...p.delivery]),
-    p.dry.length && 'Dry this shift · ' + names(p.dry)
-  ].filter(Boolean);
-  const before = game.trust;
-  const outcome = `<p class="quote">“${p.kept ? win : loss}”</p>
-    <p class="caller">${person.who} · ${person.name}</p>
-    ${neighbor != null ? `<p class="elsewhere"><b>${places[neighbor].name}</b> · ${count(game.missed[neighbor] + 1, 'dry shift')} · ${places[neighbor].miss}</p>` : ''}
-    <div class="receipt">
-      ${details.map(item => `<p>${item}</p>`).join('')}
-      <p>Trust ${before} → ${p.trust} · ${p.dry.length ?
-        `${p.dry.length} dry${p.kept ? '' : ', plus 2 lost for the priority'}` : 'Everyone supplied'}</p>
-    </div>`;
+  const summary = forecastLabel(p);
+  const report = breakdown(p);
+  const note = `<p class="result">${summary}</p>
+    ${report ? `<details><summary>Shift details</summary>${report}</details>` : ''}`;
   logbook.push([game.radio, game.orders]);
   closeShift(game, p);
-  receipt = { last: p.last, night: !p.last && game.turn % 3 === 0 };
+  receipt = {last: p.last, night: !p.last && game.turn % 3 === 0};
   if (p.last) {
-    const complete = game.trust && game.kept === shifts.length && !game.needs.some(Boolean);
-    const result = !game.trust ? 'Council takeover' : complete ? 'Every promise kept' :
+    const open = game.needs.reduce((sum, steps) => sum + steps, 0);
+    const result = !game.trust ? 'Council takeover' :
+      game.kept === shifts.length && !open ? 'Every promise kept' :
       game.kept >= goal ? 'Rillstead holds together' : 'A town still waiting';
-    const tip = resultTip(p, complete);
-    modal(`${weeks[game.week].name} · ${clock(n)}`, result,
-      `<p>${tip}</p><b>${game.kept} promises kept · ${game.repairs} repairs · ${game.trust} trust</b>
-      ${outcome}<p class="quiet">Reload keeps this result with tab storage. Choose a week below to start fresh.</p><h3>Around town</h3>
-      <ul class="neighbors">${places.map((place, i) =>
-        `<li><strong>${place.name} · ${game.missed[i]} dry</strong> ${game.missed[i] ? place.miss : place.win}</li>`).join('')}</ul>`,
-      weekButtons());
-  } else {
-    selected = shifts[game.turn][0];
-    const week = weeks[game.week];
-    const morning = week.crews[game.turn];
-    const supply = Math.min(2, capacity - game.water);
-    const pressure = game.week === 1 && game.turn === 6 ?
-      '<p>Frost warning · Two more faults at noon, then one evening crew. Save water for overlapping calls.</p>' : '';
-    const preview = `<div class="preview"><b>${clock(game.turn)} · ${places[selected].name}</b>
-      <p>${shifts[game.turn][1]} · ${count(morning, 'crew')} · ${count(game.water, 'reserve')}${p.restock ? ' (+' + p.restock + ')' : ''}</p>
-      ${pressure || (!receipt.night && week.calls[game.turn].length > 1 ? '<p>Two new faults expected.</p>' : '')}
-      ${receipt.night ? `<p>${count(week.calls[game.turn].length, 'new fault')} expected at dawn. ${p.kept ? person.who + ' offers' : 'Volunteers offer'} help. Pick one. Reload keeps this choice pending if storage is available.</p>` : ''}</div>`;
-    modal(`${clock(n)} · ${title}`, p.kept ? 'Promise kept' : 'Promise missed',
-      outcome + preview, receipt.night ? `<button class="primary" data-do="crew">${icon('crew')} +1 morning crew</button>
-        <button data-do="supply"${supply ? '' : ' disabled'}>${icon('drop')} ${supply ? '+' + count(supply, 'reserve') : 'Reserves full'}</button>` :
-        `<button class="primary" data-do="close">Next shift ${icon('arrow')}</button>`);
+    const why = !game.trust ? 'Trust ran out. A missed priority costs 2 extra trust.' :
+      game.kept < goal ? 'The town needed 12 priorities met.' :
+      game.kept === shifts.length && !open ? 'All six neighborhoods have running water.' :
+      'For a perfect week, meet all 15 priorities and finish every repair.';
+    modal(weeks[game.week].name + ' · ' + clock(n), result,
+      `<p>${why}</p>
+      <p class="result">${game.kept} promises kept · ${count(game.repairs, 'repair')} · ${game.trust} trust</p>
+      <details><summary>Around town</summary>
+        ${places.map((place, i) => `<p><b>${place.name}</b> · ${game.missed[i] ? place.miss : place.win}</p>`).join('')}
+        <p>${count(open, 'step')} unfinished</p>
+      </details>`, weekButtons());
+    return;
   }
+  selected = shifts[game.turn][0];
+  const week = weeks[game.week];
+  const supply = Math.min(2, capacity - game.water);
+  const nextPlace = places[selected].name;
+  const help = receipt.night ? `<p>Morning at ${nextPlace} · ${count(week.crews[game.turn], 'crew')} · ${count(game.water, 'reserve')}</p>
+    ${game.week && game.turn === 6 ? '<p>Two more breaks at noon, then one evening crew.</p>' : ''}
+    <p><b>Choose morning help</b></p>` : '';
+  modal(`${person.who} · ${title}`, p.kept ? 'Promise kept' : 'Promise missed',
+    `<p class="voice">“${p.kept ? win : loss}”</p>${note}
+    <p class="fine">${game.kept >= goal ? 'Goal met' : game.kept + ' of ' + goal + ' priorities met'}${p.restock ? ' · +' + count(p.restock, 'reserve') : ''}</p>`, receipt.night ?
+      help + button('crew', icon('crew') + '+1 morning crew', 'primary') +
+      button('supply', icon('drop') + (supply ? '+' + count(supply, 'reserve') : 'Reserves full'), 'secondary', null, supply ? '' : 'disabled') :
+      button('close', `${times[game.turn % 3]} · ${nextPlace}` + icon('arrow'), 'primary'));
 }
 
 function choose(id) {
   selected = id;
+  town = true;
+  lineChoice = null;
   const p = project(game);
-  draw(places[id].name + ' · ' + status(p, id)[1]);
+  draw(places[id].name + ' · ' + dryName(p, id), true);
 }
 
 function act(action, id) {
   if (sheet.open) {
+    if (action === 'restart' && !receipt) return restart();
     if (action === 'start') {
       game = start(id);
       logbook = [];
       selected = shifts[0][0];
+      town = false;
     } else if (receipt?.night) {
       if (!['crew', 'supply'].includes(action)) return;
       const help = action === 'crew' ? 'crew' : 'water';
@@ -540,39 +582,52 @@ function act(action, id) {
     sheet.close();
     if (receipt || action === 'start') {
       receipt = null;
-      draw(clock(game.turn));
-      window.scrollTo(0, 0);
-      byId('place' + selected).focus({preventScroll: true});
+      doubleRepair = false;
+      lineChoice = null;
+      draw(clock(game.turn), true);
     }
     return;
   }
-  if (action === 'guide') return guide();
-  if (action === 'restart') return restart();
-  if (action === 'site') {
-    choose(id);
-    if (matchMedia('(max-width: 770px)').matches && !document.activeElement.matches(':focus-visible')) {
-      byId('desk').querySelector('.ticket button[data-id]')?.scrollIntoView({block: 'nearest'});
-    }
-    return;
+  if (action === 'menu') return menu();
+  if (action === 'forecast') return forecast();
+  if (action === 'town') return choose(selected);
+  if (action === 'site') return choose(id);
+  if (action === 'line') {
+    lineChoice = id;
+    return draw(id === -1 ? 'Untraced break' : lines[id].name, true);
   }
   if (action === 'next') {
-    const dry = project(game).dry;
-    if (dry.length) choose(dry.find(i => i > selected) ?? dry[0]);
+    const target = nextSite(project(game));
+    if (target != null) choose(target);
     return;
   }
   if (action === 'end') return finish();
   if (action === 'undo') {
     if (!game.orders.length) return;
     const [kind, target] = game.orders.pop();
+    if (doubleRepair && game.orders.length === 1) {
+      game.orders.pop();
+      doubleRepair = false;
+    }
     selected = kind === 'water' ? target : lines[target].ends.includes(selected) ? selected : lines[target].ends[0];
-    return draw('Last order cancelled.');
+    lineChoice = kind === 'water' ? null : target;
+    return draw('Last order cancelled.', true);
   }
-  if (!order(game, action, id)) return;
+  if (action === 'both') {
+    // Only the opening shortcut groups two ordinary repair steps for Undo.
+    const before = project(game);
+    if (view() !== 'bridge' || before.crews < 2 || before.left[0] !== 2) return;
+    order(game, 'repair', 0);
+    order(game, 'repair', 0);
+    doubleRepair = true;
+  } else if (!order(game, action, id)) return;
+  if (action === 'trace') lineChoice = null;
   const p = project(game);
   const change = action === 'trace' ?
     connected(id).filter(i => p.left[i]).map(i => `${lines[i].name} connects ${pair(i)}, ${count(p.left[i], 'step')} left`).join('. ') :
-    `${action} ordered. ${p.dry.length ? 'Still dry · ' + names(p.dry) : 'All neighborhoods supplied'}. ${count(p.crews, 'crew')} left.`;
-  draw(change);
+    action === 'water' ? 'Water sent to ' + places[id].name + ' for this shift.' :
+    lines[id].name + (p.patch.has(id) ? ' patched.' : p.left[id] ? ' · ' + count(p.left[id], 'step') + ' left.' : ' repaired.');
+  draw(change, true);
 }
 
 for (let i = 0; i < places.length; i++) {
@@ -602,7 +657,6 @@ document.addEventListener('keydown', event => {
   if (/^[1-6]$/.test(event.key)) {
     const id = Number(event.key) - 1;
     choose(id);
-    byId('place' + id).focus();
   }
   if (event.key.toLowerCase() === 'z') act('undo');
 });

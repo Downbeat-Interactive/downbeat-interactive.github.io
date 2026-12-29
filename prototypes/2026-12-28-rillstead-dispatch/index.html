@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#183d42">
+  <meta name="theme-color" content="#faf6ea">
   <title>Rillstead Dispatch | Downbeat Interactive</title>
   <meta name="description" content="Dispatch two water crews across a river town. Trace calls, repair shared lines and keep five days of promises to six neighborhoods.">
   <link rel="icon" href="data:,">
@@ -15,45 +15,87 @@
     <defs>
       <path id="drop" d="M12 2C10 6 4.8 11.2 4.8 15a7.2 7.2 0 0014.4 0C19.2 11.2 14 6 12 2Z M8.5 15a3.5 3.5 0 003.5 3.5"/>
       <path id="crew" d="M3 17v-2a9 9 0 016-8V5q3-1 6 0v2a9 9 0 016 8v2M9 7v5m6-5v5M2 17h20v3H2Z"/>
-      <path id="heart" d="M12 21 3.5 12C-1 6 7.5 0 12 6.5 16.5 0 25 6 20.5 12Z"/>
-      <path id="radio" d="M6 7h12q1 0 1 1v13H5V8q0-1 1-1m1 0V2m5 5V5h4v2M9 11h6m-6 4h6m-6 3h6"/>
-      <path id="reset" d="M4 11a8 8 0 118 9 8 8 0 01-6-3M4 5v6h6"/>
       <path id="back" d="M9 5 3 11l6 6m-6-6h11a6 6 0 016 6v2"/>
       <path id="arrow" d="M3 12h17m-7-7 7 7-7 7"/>
       <path id="spanner" d="M14 4a5.5 5.5 0 00-2 6l-9 9a2 2 0 003 3l9-9a5.5 5.5 0 006-2 6 6 0 001-5l-4 4-4-4 4-4a6 6 0 00-4 2Z"/>
-      <path id="patch" d="M7 16H2V8h5m10 0h5v8h-5M7 5h10v14H7ZM10 12h4m-2-2v4"/>
-      <path id="book" d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>
       <path id="star" d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"/>
       <path id="check" d="m4 12 5 5L20 6"/>
-      <path id="cross" d="m6 6 12 12M18 6 6 18"/>
-      <!-- Six clickable landmarks, drawn in the same coordinate system as the map. -->
-      <g id="window" fill="#8ed0d0">
-        <path d="M-5-7H5V7H-5Z"/><path d="M-5-2H5" stroke-width="1.6"/>
+      <path id="menu" d="M3 6h18M3 12h18M3 18h18"/>
+      <path id="map" d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3ZM9 2v17m6-14v17"/>
+      <path id="signal" d="M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M8 8a6 6 0 0 0 0 8m8-8a6 6 0 0 1 0 8M12 10a2 2 0 1 0 .01 4A2 2 0 0 0 12 10Z"/>
+      <path id="lock" d="M5 10h14v11H5ZM8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/>
+      <path id="chevron" d="m9 5 7 7-7 7"/>
+      <path id="flake" d="M12 2v20M4 7l16 10M4 17 20 7M9 4l3 3 3-3m-6 16 3-3 3 3M4 10l4-1-1-4m10 14-1-4 4-1M7 19l1-4-4-1m16-4-4-1 1-4"/>
+      <!-- Landmarks share the same scale throughout the game. -->
+      <g id="window">
+        <rect x="-7" y="-11" width="14" height="22" rx="2" fill="#72b3b5"/>
+        <path d="M-6-10H6L-6 6Z" fill="#a7dbd3" stroke="none"/>
+        <path d="M-7-2H7M0-11v22M-9 11H9"/>
       </g>
-      <g id="awning" fill="#fff5d3">
-        <path d="M-38 0H38l7 14q-1 11-10 5-6 6-14 0-7 6-14 0-7 6-14 0-7 6-14 0-7 6-14 0-9 6-10-5Z"/>
-        <path d="M-38 1l-6 14q0 8 10 3l5-17Zm19 0-3 17q7 5 15 0l1-17ZM6 1l1 17q7 5 15 0L19 1Zm23 0 5 17q10 5 10-3L38 1Z" stroke="none" fill="currentColor"/>
+      <g id="awning">
+        <path fill="#ffefd0" d="M-54-10H54L63 9q0 12-14 7-8 6-14 0-8 6-14 0-8 6-14 0-8 6-14 0-8 6-14 0-8 6-14 0-8 6-14 0-14 5-14-7Z"/>
+        <path fill="currentColor" stroke="none" d="M-53-9h11l-6 19v5q-13 5-14-6Zm23 0h12l-3 19v4q-7 6-14 1V9Zm24 0H6l1 19v5q-7 6-14 0V9Zm24 0h12l5 18v6q-7 5-14 0V9Zm24 0h11l9 18q-1 10-14 6V9Z"/>
+        <path d="M-62 9H62" stroke-width="1.4"/>
+      </g>
+      <g id="basket">
+        <g fill="#eaaa57" stroke-width="1.8">
+          <rect x="-7" y="-25" width="8" height="26" rx="4" transform="rotate(-19)"/>
+          <rect x="-1" y="-30" width="8" height="31" rx="4" transform="rotate(5)"/>
+          <rect x="5" y="-27" width="8" height="25" rx="4" transform="rotate(22)"/>
+        </g>
+        <path d="m-13-18 3-2m-2 6 4-2M3-24l4-2m-4 7 4-2m9 4 4-1" stroke="#fff2bd" stroke-width="1.5"/>
+        <path fill="#cb7d43" d="M-11-10H15L12 4H-8Z"/>
+        <path fill="#ffd17a" d="M-12-13h28v5h-28z"/>
+        <path d="M-3-7v10m6-10v10m5-10v10" stroke-width="1"/>
       </g>
       <g id="site0">
-        <path d="M20-28v-15h13v18" fill="#cd7954"/>
-        <path d="M-38-17H38V35H-38Z" fill="#ffd183"/>
-        <path d="M-45-12l10-23h68l12 23Z" fill="#d86743"/>
-        <path d="M-28 11H7V29H-28Zm44-1h13v25H16Z" fill="#7fb3b7"/>
-        <use href="#awning" y="-10" color="#ed6648"/>
-        <ellipse cy="-24" rx="21" ry="12" fill="#fff3c7"/>
-        <path d="M-13-23q1-8 13-8t13 8q0 5-13 5t-13-5Z" fill="#e9aa4e"/>
-        <path d="M-6-29l3 5m4-5 3 5" stroke="#fff3c7"/>
+        <path fill="#b9684b" d="M33-29v-48h16v48"/>
+        <path fill="#f3ac75" d="M30-81h22v7H30z"/>
+        <path stroke-width="1" d="M33-68h15m-15 6h15m-9-12v6m4 0v6"/>
+        <path fill="#facd83" d="M-52-21H62v62H-52z"/>
+        <path fill="#de9260" d="M51-22H62v63H51z"/>
+        <path fill="#ffe3a3" d="M-62-21H51v63H-62z"/>
+        <path fill="#754640" d="M-69-24H70v6H-69z"/>
+        <path fill="#bd5034" d="M-69-24l14-36H51l19 36Z"/>
+        <path fill="#e36b41" d="M-69-24l14-36h94l17 36Z"/>
+        <path stroke="#fb9463" stroke-width="2" d="M-56-54h95m-98 8h102m-108 9H47m-112 8H51"/>
+        <path fill="#ed8759" d="M-57-64H50l3 5H-58Z"/>
+        <rect fill="#583c37" x="-54" y="1" width="53" height="34" rx="2"/>
+        <path fill="#8bc6c2" d="M-50 4h45v27h-45z"/>
+        <path fill="#fff2c8" stroke="none" opacity=".55" d="M-34 7h9l-12 22h-9zm12 0h3l-11 22h-3z"/>
+        <path d="M-28 8v23"/>
+        <g fill="#ecaa53" stroke-width="1.5">
+          <path d="M-49 30q6-15 18 0Zm21 0q6-16 17 0Z"/>
+          <path stroke="#fff3bd" d="m-42 25 2 2m3-1 1 1m-16 6h51"/>
+        </g>
+        <path fill="#327979" d="M10 42V5h31v37Z"/>
+        <path fill="#a1d2c5" d="M15 10h21v17H15Z"/>
+        <circle fill="#ffe098" cx="35" cy="32" r="2"/>
+        <path fill="#d38b5d" d="M-57 34h59v4h-59zM6 40h39v5H6Z"/>
+        <use href="#awning" y="-6" x="-6" color="#e2603b"/>
+        <ellipse cx="-7" cy="-46" rx="31" ry="17" fill="#ffe9b3"/>
+        <ellipse cx="-7" cy="-46" rx="27" ry="13.5" stroke="#b96e40" stroke-width="1.3" fill="#fff3cf"/>
+        <path fill="#edae53" d="M-25-45q6-11 17-11 14 0 18 11 1 7-17 7t-18-7Z"/>
+        <path stroke="#fff3c8" stroke-width="3" d="m-17-51 3 5m5-7 4 6m5-5 4 5"/>
+        <use href="#basket" x="-65" y="40"/>
       </g>
       <g id="site1">
-        <path d="M-47 35v-45h94v45Z" fill="#fffae0"/>
-        <path d="M-49-10v-8h98v8Z" fill="#e06d54"/>
-        <path d="M-17 35v-69h34v69Z" fill="#ffe5b2"/>
-        <path d="M-20-35v-7h40v7Z" fill="#eb7258"/>
-        <path d="M-5-28H5v7h7v10H5v7H-5v-7h-7v-10h7Z" fill="#cb4737" stroke="none"/>
-        <path d="M-9 35V11H9v24M0 11v24" fill="#87cccd"/>
-        <use href="#window" x="-32" y="3"/><use href="#window" x="32" y="3"/>
-        <use href="#window" x="-32" y="23"/><use href="#window" x="32" y="23"/>
-        <path d="M-15 9V3h30v6Z" fill="#e06d54"/>
+        <path fill="#ffefcb" d="M-71-22H71V44H-71Z"/>
+        <path fill="#dc9164" d="M-71-22H71v9H-71z"/>
+        <path fill="#40847f" d="M-77-22l10-15H66l11 15Z"/>
+        <path stroke="#67aaa1" d="M-66-32H65M-72-27H69"/>
+        <path fill="#f9b981" d="M-72 37H72v7H-72Z"/>
+        <g stroke-width="2">
+          <use href="#window" x="-52" y="6"/><use href="#window" x="-34" y="6"/>
+          <use href="#window" x="52" y="6"/><use href="#window" x="34" y="6"/>
+          <path d="M-63 22h40m46 0h40"/>
+        </g>
+        <path fill="#fff6e1" d="M-24 44V-57H24V44Z"/>
+        <path fill="#50918b" d="M-29-54v-8h58v8Z"/>
+        <path fill="#ed7150" d="M-6-44H6v10h10v12H6v10H-6v-10h-10v-12h10Z"/>
+        <path fill="#8bc6c2" d="M-14 44V4h28v40M0 4v40M-14 17h28m-19 7v7m10-7v7"/>
+        <path fill="#f27b57" d="M-17 4V-4h34v8Z"/>
+        <path fill="#eee1b9" d="M-20 41h40v5h-40Z"/>
       </g>
       <g id="site2">
         <path d="M-48 35v-54h32v54Z" fill="#83b1bb"/>
@@ -72,14 +114,14 @@
         <path d="M0-38v-13l18 4-18 6" fill="#e56645"/>
         <path d="M-22-19 0-38l22 19" stroke-width="5" fill="none"/>
         <circle cy="-11" r="9" fill="#fffae0"/><path d="M0-17v6l5 2" fill="none"/>
-        <use href="#window" x="-30" y="7"/><use href="#window" x="30" y="7"/>
+        <use href="#window" transform="scale(.92)" x="-30" y="7"/><use href="#window" transform="scale(.92)" x="30" y="7"/>
         <path d="M-8 35V12H8v23M0 12v23" fill="#c76b50"/>
         <path d="M-13 35H13v4h-26Z" fill="#fffae0"/>
       </g>
       <g id="site4">
         <path d="M-37 31v-42M37 31v-42M0-33v-13l18 4-18 6" fill="#ef6b42" stroke-width="4"/>
         <path d="M-38-12 0-35l38 23Z" fill="#ffcf5d"/>
-        <use href="#awning" y="-14" color="#257f79"/>
+        <use href="#awning" transform="translate(0 -8) scale(.72)" color="#257f79"/>
         <path d="M-43 17h86v18h-86Z" fill="#de9458"/>
         <path d="M-40 25h80M-15 17v17m30-17v17" fill="none"/>
         <g stroke-width="1.7">
@@ -96,109 +138,200 @@
         <path d="M-11 35V4h22v31Z" fill="#eef3bc"/><path d="M0 4v31M-48-6 0-39 48-6" fill="none"/>
         <path d="M-34 6v-8m66 7V0" stroke="#fff8c9"/>
       </g>
+      <!-- Scenery used in the close-up, the bridge and the town map. -->
+      <g id="tree">
+        <ellipse cx="2" cy="1" rx="23" ry="5" fill="#4c755e" opacity=".23"/>
+        <path fill="#619577" d="M-7-18Q-30-19-25-37q-6-9 6-18-2-15 10-16Q2-89 15-69q11 2 11 16 13 11 5 21 2 14-20 15z"/>
+        <path fill="#92b777" d="M-7-18Q-30-19-25-37q-6-9 6-18-2-15 10-16Q2-89 15-69q10 9 6 16 10 14-3 22-7 13-25 13"/>
+        <path d="M-18-41q-1-7 5-12m2-7 6-6" stroke="#bfd188" stroke-width="5" stroke-linecap="round" fill="none"/>
+        <path d="M2 0v-49M2-29l-13-12M3-23l16-16" fill="none" stroke="#456b55" stroke-width="3.5" stroke-linecap="round"/>
+      </g>
+      <g id="poplar">
+        <path stroke="#597556" stroke-width="4" d="M0 0v-26"/>
+        <path fill="#518774" d="M-16-36q0-80 15-80t16 80q0 24-15 24t-16-24Z"/>
+        <path fill="#6a9e79" d="M-16-36q0-80 15-80 9 0 8 63Q6-19-13-21Z"/>
+        <path d="M0-12v-62m-1 29-8-9m9 18 9-9" fill="none" stroke="#416f60" stroke-width="3"/>
+      </g>
+      <g id="shrub">
+        <path fill="#5f956f" d="M-33 0q-10-20 9-19 3-16 15-11Q3-53 17-22q15-3 13 13Q40 0 23 0Z"/>
+        <path fill="#84ab65" d="M-33 0q-9-14 5-19 10-3 11 5 10-14 20-3Q21-19 19 0Z"/>
+        <path d="M-15-4l-3-5M4-25l3-3" stroke="#b8ce7e" stroke-width="4" stroke-linecap="round"/>
+      </g>
+      <g id="flowers">
+        <g stroke="#528366" stroke-width="2.8" stroke-linecap="round" fill="none">
+          <path d="M0 0v-19m1 14 8-7M-2-2l-9-7m11 8-8-13"/>
+        </g>
+        <g fill="#fff5d7"><circle cy="-20" r="4"/><circle cx="10" cy="-13" r="4"/></g>
+        <circle cx="-8" cy="-14" r="3.5" fill="#f09c50"/>
+      </g>
+      <g id="boat" stroke="#335b5d" stroke-width="2.3" stroke-linejoin="round">
+        <path fill="#e37b49" d="M-24 0h48l-9 9H-16Z"/>
+        <path d="M0 0v-34"/>
+        <path stroke="none" fill="#fffbdf" d="M-3-33v29h-18zm7 9L18-4H4Z"/>
+        <path d="M-17 15H6m6 0h6m-29 6H4" stroke="#e0f0d2" stroke-linecap="round"/>
+      </g>
+      <g id="bridge">
+        <path d="M-96 12Q-79-20 0-20T96 12v14H64Q59-2 0-2t-64 28H-96Z" fill="#c59b69" stroke="#865f47" stroke-width="3"/>
+        <path d="M-99 12Q-78-23 0-23T99 12" fill="none" stroke="#f1cc8f" stroke-width="9"/>
+        <path d="M-96 7v-22m29 5v-20m31 10v-17M0-24v-15m36 19v-17m31 27v-20M96 7v-22M-96-11Q-66-35 0-35T96-11" fill="none" stroke="#895e45" stroke-width="4.5" stroke-linecap="round"/>
+      </g>
+      <g id="baker" stroke="#3c423e" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4">
+        <ellipse cy="1" rx="38" ry="7" stroke="none" fill="#5a714f" opacity=".26"/>
+        <path fill="#62413c" d="M-16-14h12V0h-17q-3-5 5-7ZM6-14h11v7q10 2 6 7H6Z"/>
+        <path fill="#2a7974" d="M-23-10q2-41 14-45H9q14 6 17 45Z"/>
+        <path fill="#fff5d8" d="M-13-50h5v11H7v-11h6v19l6 17h-38l6-17Z"/>
+        <path fill="#edd8ad" d="M-9-30H9q0 9-9 9t-9-9Z"/>
+        <path fill="#75463e" d="M-17-54q-16-1-10-18-4-33 28-33 32 0 26 32 9 16-5 20Z"/>
+        <path fill="#db8e60" d="M-19-67Q-5-69 2-84q4 9 17 12 8-5 8 3t-7 8Q18-49 5-47v5h-9v-5q-13-2-15-11-9 0-8-8t8-1Z"/>
+        <path fill="#fff3d3" d="M-22-86q-15 0-14-13t15-13q8-15 23-7 13-10 22 4 16-1 15 12t-16 14l2 9q-25-9-46 4Z"/>
+        <path d="M-21-86q14-11 44-3m-11-3 2-9m-24 8-3-8" fill="none" stroke="#ac764f" stroke-width="2"/>
+        <path d="M-9-67v2m18-3v2m-22-6 6-2m13-1 6 2M-3-55q3-3 7-1" fill="none" stroke-width="3"/>
+        <g fill="#ba5640" stroke="none" opacity=".7"><ellipse cx="-12" cy="-60" rx="5" ry="3"/><ellipse cx="14" cy="-61" rx="5" ry="3"/></g>
+        <path fill="#2a7974" d="M-17-48q-12 8-12 19l12 3 4-11M14-48l5 17 12-4q-4-14-17-13"/>
+        <path fill="#db8e60" d="M-29-29q1 15 12 9l-1-7ZM21-32q8 14 16 0l-4-5q-2 5-5 3Z"/>
+        <path d="M31-38q-13-6-12 7t18 6" fill="none" stroke="#3d5e5b" stroke-width="3"/>
+        <path fill="#87c4ba" d="M29-45h24l-6 7q15 19-3 21-24 2-13-22Z"/>
+        <path stroke="#fff1c7" d="m34-31-1 5"/>
+        <path fill="#df996d" d="M30-38q2-6 5-2l1 5-5 3Z"/>
+      </g>
+      <g id="cloud" fill="#fffbed">
+        <path d="M-67 0q0-10 21-12 7-15 24-9Q-6-58 22-21q18-3 23 10Q70-10 71 0Z"/>
+      </g>
+      <g id="gulls" fill="none" stroke="#597b71" stroke-linecap="round" stroke-width="3">
+        <path d="M-17-5Q-6-6 0 2q5-8 16-7m2-10q6-1 10 4 5-6 10-5"/>
+      </g>
+      <linearGradient id="sky" x2="0" y2="1">
+        <stop stop-color="var(--sky)"/><stop offset=".9" stop-color="var(--haze)"/>
+      </linearGradient>
+      <pattern id="ripple" width="120" height="70" patternUnits="userSpaceOnUse">
+        <path d="M18 25h30m9 0h8m0 27h28m-9 8h23" fill="none" stroke="#e0f1d7" stroke-linecap="round" stroke-width="4" opacity=".68"/>
+      </pattern>
+      <path id="meadow" d="M24 297Q0 214 68 167 82 79 202 67 259 0 383 42 522 16 587 118 683 150 674 247 725 338 647 392q-31 93-163 86-90 57-194 25-120 15-179-64Q5 427 24 297Z"/>
+      <clipPath id="edge"><use href="#meadow"/></clipPath>
+      <clipPath id="bank">
+        <path d="M431 250q136 26 78 76-84 82-8 178l212 8V241Z"/>
+      </clipPath>
+      <g id="hills">
+        <use href="#meadow" fill="url(#sky)"/>
+        <circle cx="486" cy="138" r="57" fill="var(--sun)"/>
+        <use href="#cloud" x="166" y="125"/><use href="#cloud" x="580" y="158"/>
+        <use href="#gulls" x="394" y="112"/>
+        <path d="M-15 225Q90 96 262 210q80-65 171-12 116-68 260 33l20 107H-8Z" fill="var(--far)"/>
+        <path d="M-15 185Q152 175 271 238q69-55 162 17 124-56 273-62v140H-8Z" fill="var(--near)"/>
+        <path fill="var(--grass)" d="M0 263Q267 214 733 271v260H0Z"/>
+      </g>
+      <g id="street" clip-path="url(#edge)">
+        <use href="#hills"/>
+        <path fill="var(--strand)" d="M399 245q140 43 91 79-90 84-15 193h246V249Z"/>
+        <g clip-path="url(#bank)">
+          <path fill="var(--water)" d="M400 237h340v300H400z"/>
+          <path fill="url(#ripple)" d="M400 237h340v300H400z"/>
+          <path fill="var(--near)" d="M413 249q114 30 269 30l36-52Z"/>
+        </g>
+        <use href="#boat" transform="translate(603 336) rotate(5)"/>
+        <path fill="var(--road)" d="M-20 391q300-44 409-15 77 62-134 162l-115-17q215-75 189-109-85-23-336 18Z"/>
+        <use href="#poplar" transform="translate(448 287) scale(1.35)"/>
+        <use href="#poplar" transform="translate(479 299) scale(.96)"/>
+        <use href="#tree" transform="translate(84 327) scale(2.3)"/>
+        <use href="#tree" transform="translate(126 332) scale(1.6)"/>
+        <path d="M7 342h145m-151 17h170m-120-25v38m40-38v38m40-38v38" stroke="#9b7550" stroke-width="8" stroke-linecap="round" fill="none"/>
+        <use href="#shrub" transform="translate(451 340) scale(1.6)"/>
+        <use href="#shrub" transform="translate(43 383) scale(1.9)"/>
+        <use href="#flowers" transform="translate(86 389) scale(1.6)"/>
+        <ellipse cx="267" cy="370" rx="173" ry="21" fill="#4e724b" opacity=".2"/>
+        <g stroke="#393e37" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.3">
+          <use href="#site0" transform="translate(263 284) scale(2.05)"/>
+        </g>
+        <use href="#baker" transform="translate(398 404) scale(1.14)"/>
+        <use href="#flowers" transform="translate(192 394) scale(.8)"/>
+        <path d="M193 456l-7 3m-50-37h14m10-3h4m245 48h9m19-41h9" stroke="#92b468" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+        <use href="#shrub" transform="translate(106 488) scale(2.3)"/>
+        <use href="#shrub" transform="translate(472 496) scale(1.5)"/>
+        <use href="#flowers" transform="translate(405 496) scale(1.4)"/>
+        <use href="#flowers" transform="translate(178 465) scale(1.5)"/>
+      </g>
+      <g id="crossing" clip-path="url(#edge)">
+        <use href="#hills"/>
+        <path d="M313 248Q450 239 449 279C448 345 323 362 557 502l-185 40Q197 389 345 293q44-30-32-45Z" fill="var(--water)" stroke="var(--strand)" stroke-width="8"/>
+        <path d="M382 267h20m7 7h17m-65 101h29m-43 27h18m32 25h19m-35 34h38m-4 17h25" stroke="#daefd3" stroke-width="4" stroke-linecap="round"/>
+        <path d="M0 346q136-16 286-24m148 0q130 2 287 30" fill="none" stroke="var(--road)" stroke-width="46"/>
+        <use href="#poplar" transform="translate(87 280) scale(.76)"/>
+        <use href="#tree" x="251" y="271"/>
+        <use href="#tree" x="604" y="284"/>
+        <use href="#bridge" x="360" y="317"/>
+        <use href="#shrub" x="34" y="319"/>
+        <use href="#shrub" x="660" y="328"/>
+        <use href="#shrub" transform="translate(222 480) scale(1.4)"/>
+        <use href="#flowers" x="257" y="478"/>
+        <use href="#shrub" x="546" y="477"/>
+        <use href="#flowers" x="483" y="454"/>
+        <use href="#boat" transform="translate(358 422) scale(.9)"/>
+      </g>
+      <path id="village" d="M31 278Q-8 204 49 146C19 35 162 9 243 36Q306 8 382 31 450 12 513 37 582 16 648 43 748 37 793 139q68 54 16 149 47 69-1 148 44 98-17 158-14 116-143 93-101 44-216 1-94 33-201 0-110 17-153-43-75-25-34-150-54-63-9-111-28-49-4-106Z"/>
+      <clipPath id="townEdge"><use href="#village"/></clipPath>
+      <path id="river" fill="none" d="M440-24C461 60 348 158 409 236S509 400 405 475Q326 535 441 744"/>
+      <g id="valley" clip-path="url(#townEdge)">
+        <use href="#village" fill="var(--grass)"/>
+        <path fill="var(--near)" opacity=".45" d="M0 35L332 0Q83 105 0 341ZM840 45V0H496q110 131 344 126ZM0 605q224 39 367 115H0ZM478 720Q601 590 844 530v190Z"/>
+        <path fill="none" stroke="var(--road)" stroke-width="30" d="M-10 150H860M-10 353H850M-10 555H850M256-5Q311 104 256 191T238 366Q312 511 242 725M589-10Q499 105 577 220T585 439Q514 565 600 739"/>
+        <use href="#river" stroke="var(--strand)" stroke-width="121"/>
+        <use href="#river" stroke="var(--water)" stroke-width="100"/>
+        <use href="#river" stroke="url(#ripple)" stroke-width="99"/>
+        <use href="#bridge" x="418" y="150"/>
+        <use href="#bridge" x="420" y="353"/>
+        <use href="#bridge" x="419" y="555"/>
+        <use href="#boat" transform="translate(407 240) scale(.84)"/>
+        <use href="#boat" transform="translate(440 438) scale(-.85 .85)"/>
+        <use href="#tree" transform="translate(99 125) scale(.81)"/>
+        <use href="#tree" transform="translate(735 143) scale(.88)"/>
+        <use href="#tree" transform="translate(317 276) scale(.9)"/>
+        <use href="#poplar" transform="translate(347 284) scale(.5)"/>
+        <use href="#tree" transform="translate(529 302) scale(.9)"/>
+        <use href="#shrub" x="96" y="375"/>
+        <use href="#shrub" x="737" y="362"/>
+        <use href="#tree" transform="translate(109 510) scale(.77)"/>
+        <use href="#tree" transform="translate(723 534) scale(.8)"/>
+        <use href="#tree" transform="translate(290 610) scale(.91)"/>
+        <use href="#poplar" transform="translate(536 631) scale(.62)"/>
+        <use href="#shrub" x="508" y="631"/>
+        <use href="#flowers" x="308" y="182"/><use href="#flowers" x="563" y="88"/>
+        <use href="#flowers" x="102" y="408"/><use href="#flowers" x="567" y="457"/>
+        <use href="#flowers" x="138" y="648"/><use href="#flowers" x="275" y="640"/>
+      </g>
     </defs>
   </svg>
   <header class="mast">
-    <div class="brand">
-      <svg width="50" height="54" viewBox="0 0 50 54" aria-hidden="true">
-        <path d="M25 1C21 10 5 24 5 34a20 20 0 0040 0C45 24 29 10 25 1Z" fill="#137776" stroke="#163b3f" stroke-width="2.6"/>
+    <h1>
+      <svg width="29" height="32" viewBox="0 0 50 54" aria-hidden="true">
+        <path d="M25 1C21 10 5 24 5 34a20 20 0 0040 0C45 24 29 10 25 1Z" fill="currentColor"/>
         <path d="M10 31q7 6 15 0t15 0M11 39q7 6 14 0t14 0" fill="none" stroke="#fff9dd" stroke-width="3.7" stroke-linecap="round"/>
       </svg>
-      <h1>Rillstead Dispatch<span>Waterworks emergency desk</span></h1>
-    </div>
-    <nav aria-label="Game tools">
-      <button data-do="guide"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#book"/></svg> How to play</button>
-      <button data-do="restart"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#reset"/></svg> Restart</button>
-    </nav>
+      Rillstead Dispatch
+    </h1>
+    <span id="clock"></span>
   </header>
   <main>
     <noscript>Enable JavaScript to play Rillstead Dispatch.</noscript>
-    <section id="meters" aria-label="Shift and resources"></section>
-    <div class="desk">
-      <section class="atlas" aria-label="Rillstead service map">
-        <div class="map">
-          <svg class="town" viewBox="0 0 760 570" aria-hidden="true">
-            <defs>
-              <pattern id="grass" width="42" height="35" patternUnits="userSpaceOnUse">
-                <path d="M7 14l2 3 3-4m20 14 2-2" fill="none" stroke="#88ab75" stroke-width="1.6" opacity=".6"/>
-                <circle cx="23" cy="5" r="1.4" fill="#b3c78d"/>
-              </pattern>
-              <pattern id="waves" width="68" height="56" patternUnits="userSpaceOnUse">
-                <path d="M12 15h16m5 5h9m-8 22h21" stroke="#d5f2d7" stroke-width="3" opacity=".6" stroke-linecap="round"/>
-              </pattern>
-              <path id="river" d="M401-40C480 67 279 151 361 248S491 359 401 466Q330 546 393 635"/>
-              <path id="roads" d="M-20 36H781M-20 517H781M58-10V600M696-20V600M-30 170H308L299 244 260 311 285 404H-10M795 161H451L489 228 529 294 498 407H782M270-10V112L311 161M495-10V126L452 162M282 407L228 481V600M500 405L527 513V600"/>
-              <g id="tree">
-                <ellipse rx="13" ry="6" cy="2" cx="4" fill="#567b54" opacity=".28"/>
-                <path d="M0 1v-12" stroke="#654e34" stroke-width="4" stroke-linecap="round"/>
-                <path d="M-10-14q0-15 10-15t11 15Q12-4 0-4-11-4-10-14" fill="#589667" stroke="#416f54" stroke-width="1.8"/>
-                <path d="M-6-15q0-9 6-10" stroke="#afd478" stroke-width="4" fill="none" stroke-linecap="round"/>
-              </g>
-              <g id="grove">
-                <use href="#tree" x="2" y="-18"/><use href="#tree" x="20" y="-10"/><use href="#tree" x="-8"/><use href="#tree" x="9" y="7"/>
-              </g>
-              <g id="cottages" stroke="#627258" stroke-width="1.5" stroke-linejoin="round">
-                <path fill="#758c67" opacity=".35" stroke="none" d="M0 0h58l7 6H6Z"/>
-                <path d="M0 0v-15h25V0Zm32 0v-15h23V0Z" fill="#fff2ce"/>
-                <path d="M-2-13 4-24h17l6 11Zm32 0 5-11h16l6 11Z" fill="#c48862"/>
-                <path d="M6-9h4v4H6zm9 0h5v9h-5zm22 0h6v9h-6zm10 0h4v4h-4z" fill="#769694"/>
-              </g>
-              <g id="bridge">
-                <path d="M-87-19h174v38H-87Z" fill="#ffe9b1" stroke="#967d55" stroke-width="3"/>
-                <path d="M-81-13H81M-81 13H81" stroke="#d7b97d" stroke-width="3"/>
-                <path d="M-84-23v10m0 26v10m168-46v10m0 26v10" stroke="#745f47" stroke-width="8"/>
-              </g>
-              <g id="boat" stroke="#2b5c5c" stroke-width="2" stroke-linejoin="round">
-                <path d="M-9 14q-6-23 9-35 15 12 9 35Q0 19-9 14" fill="#fff6dc"/>
-                <path d="M-5 10V-4H5v14Z" fill="#e97e52"/><path d="M-4 21v5m9-5v11" stroke="#d8fcf6" stroke-linecap="round"/>
-              </g>
-            </defs>
-            <path fill="#cadd9d" d="M0 0h760v570H0z"/>
-            <path fill="#b1cf8a" d="M0 0h113L51 124 0 153ZM600 0h160v270l-56-55-10-132zM0 338l114 64-69 168H0zM495 570l179-136 86 41v95z"/>
-            <path fill="url(#grass)" d="M0 0h760v570H0z"/>
-            <g fill="none" stroke-linejoin="round">
-              <use href="#roads" stroke="#c1b783" stroke-width="21"/>
-              <use href="#roads" stroke="#f9e7b8" stroke-width="17"/>
-              <use href="#river" stroke="#789e73" stroke-width="126"/>
-              <use href="#river" stroke="#f7df99" stroke-width="118"/>
-              <use href="#river" stroke="#419da4" stroke-width="104"/>
-              <use href="#river" stroke="#67c6cb" stroke-width="94"/>
-              <use href="#river" stroke="url(#waves)" stroke-width="86"/>
-            </g>
-            <use href="#bridge" x="395" y="90"/><use href="#bridge" x="394" y="280"/><use href="#bridge" x="397" y="470"/>
-            <use href="#boat" transform="translate(349 182) rotate(18)"/>
-            <use href="#boat" transform="translate(437 389) rotate(198)"/>
-            <use href="#grove" x="14" y="89"/><use href="#tree" x="20" y="129"/>
-            <use href="#cottages" x="82" y="31"/><use href="#grove" x="285" y="72"/>
-            <use href="#grove" x="500" y="63"/><use href="#cottages" x="608" y="31"/>
-            <use href="#grove" x="732" y="104"/><use href="#tree" x="733" y="137"/>
-            <use href="#grove" x="88" y="219"/><use href="#cottages" x="221" y="212"/>
-            <use href="#tree" x="286" y="245"/><use href="#tree" x="468" y="219"/>
-            <use href="#cottages" x="611" y="211"/><use href="#grove" x="718" y="260"/>
-            <use href="#cottages" transform="translate(39 240) rotate(90)"/>
-            <use href="#tree" x="79" y="304"/><use href="#tree" x="684" y="298"/>
-            <use href="#grove" x="303" y="336"/><use href="#tree" x="345" y="359"/>
-            <use href="#cottages" x="67" y="391"/><use href="#grove" x="239" y="392"/>
-            <use href="#grove" x="525" y="396"/><use href="#cottages" x="602" y="393"/>
-            <use href="#grove" x="731" y="376"/><use href="#grove" x="12" y="481"/>
-            <use href="#tree" x="294" y="502"/><use href="#tree" x="473" y="523"/>
-            <use href="#cottages" x="265" y="558"/><use href="#cottages" x="447" y="562"/>
-            <use href="#grove" x="84" y="558"/><use href="#grove" x="690" y="558"/>
-            <g id="links"></g>
-          </svg>
-          <div id="sites"></div>
-        </div>
-        <div class="map-note" id="mapNote"></div>
-      </section>
-      <section id="desk" aria-label="Selected call and crew orders"></section>
-    </div>
-    <section id="dispatch" aria-label="Shift forecast"></section>
+    <section id="desk" aria-label="Water dispatch"></section>
+    <section id="atlas" aria-label="Rillstead service map">
+      <svg class="scene" viewBox="0 0 720 540" aria-hidden="true">
+        <use href="#street"/>
+      </svg>
+      <svg class="scene" viewBox="0 0 720 540" aria-hidden="true" hidden>
+        <use href="#crossing"/>
+        <g id="shared"></g>
+      </svg>
+      <svg class="scene" viewBox="0 0 840 720" aria-hidden="true" hidden>
+        <use href="#valley"/>
+        <g id="links"></g>
+      </svg>
+      <div id="sites"></div>
+    </section>
     <p id="announce" role="status" class="sr"></p>
   </main>
-  <footer>
-    <a href="../">← Daily Prototypes</a>
-    <span>Downbeat Interactive</span>
-  </footer>
+  <button class="menu" data-do="menu" aria-label="Game menu" aria-haspopup="dialog">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#menu"/></svg>
+  </button>
   <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
 </body>
 </html>
