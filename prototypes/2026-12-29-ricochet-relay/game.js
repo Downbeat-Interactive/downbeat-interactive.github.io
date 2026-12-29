@@ -29,6 +29,7 @@ if (variant) {
   else instructions.textContent += ' The first star starts the clock.';
   instructions.textContent += ' Tap to boost straight ahead. Each red X costs two seconds. Tap the title or press M to mute.';
 }
+const PICKUP_TIME = .56, BURST_LIMIT = 8;
 const mint = '#56ffdb', gold = '#fff364';
 const clamp = (n, low, high) => Math.max(low, Math.min(n, high));
 const digits = n => String(n).padStart(2, '0');
@@ -38,7 +39,7 @@ let boostUntil, power, nextEntry;
 const mode = survival ? 'Survival' : single ? 'Hazard' : 'Classic';
 let bestScores = [], runs = 0;
 let activeSeconds, hazardHits, input;
-let trail = [], effects = [], lastFrame, clock = 0;
+let trail = [], effects = [], lastFrame, clock = 0, pressure = 0;
 
 // Rotate the same court for wide screens. Resizing never starts a fresh round.
 function fit() {
@@ -75,7 +76,7 @@ function reset() {
   hazards.length = 0;
   nextEntry = 0;
   boostUntil = -1;
-  power = 0;
+  power = pressure = 0;
   points = activeSeconds = hazardHits = 0;
   input = 'keyboard';
   remaining = DURATION;
@@ -161,8 +162,12 @@ function changeTime(seconds, where) {
   const side = Math.abs(ball.vy) > Math.abs(ball.vx);
   const vx = side ? Math.sign(width / 2 - where.x) || 1 : 0;
   const vy = side ? 0 : Math.sign(height / 2 - where.y) || -1;
-  effects.push({ ...where, vx, vy, age: 0, color, label });
-  time.animate({ color: [color, color, '#f8f9ff'] }, 750);
+  effects.push({ ...where, vx, vy, age: 0, color, label, life: .85 });
+  const flash = { color: [color, color, '#f8f9ff'] };
+  if (!quiet.matches && change > 0) {
+    flash.transform = ['none', 'scale(1.13)', 'scale(.98)', 'none', 'none', 'none'];
+  }
+  time.animate(flash, 690);
 }
 
 // At 15 stars, patrols aim halfway between their entry speed and the limit.
@@ -327,7 +332,7 @@ function nextGoal() {
 }
 
 function hitStar() {
-  effects.push({ ...target, color: gold, age: 0, size: 51, kind: 'star' });
+  effects.push({ ...target, color: gold, age: 0, size: 51, kind: 'star', life: variant ? PICKUP_TIME : .4 });
   if (variant) play('star', target.x / width);
   score.textContent = digits(++points);
   score.parentElement.classList.add('pop');
@@ -391,7 +396,7 @@ function onStep(p, contact, moved, step) {
     if (remaining === 0) return false;
   }
   if (contact === 'line') {
-    effects.push({ x: p.x, y: p.y, color: mint, age: 0, size: 32, kind: 'line', line: bar });
+    effects.push({ ...p, color: mint, age: 0, size: 32, kind: 'line', line: bar });
     if (variant) play('line', p.x / width, Math.abs(p.vx * bar.vy - p.vy * bar.vx));
     bar = null;
     if (drag) drag.used = true;
@@ -472,7 +477,7 @@ function frame(now) {
     const speed = (running ? SPEED : 155) * (1 - .7 * slow) * (1 + power);
     if (survival && points >= 3 && clock >= nextEntry && !slow) stagePatrols();
     travel(ball, speed * elapsed, bar, onStep);
-    effects = effects.filter(e => (e.age += dt) < (e.label ? .85 : .4));
+    effects = effects.filter(e => (e.age += dt) < (e.life ?? .4));
     if (counting) {
       remaining = Math.max(0, remaining - elapsed);
       const display = '0:' + digits(Math.ceil(remaining));
@@ -490,7 +495,12 @@ function frame(now) {
       }
     }
   }
-  if (variant) setMusicTension(remaining);
+  if (variant) {
+    // Match the adaptive mix's range and ease out on a time bonus, even when muted.
+    const level = clamp((12 - remaining) / 7.5, 0, 1);
+    pressure += (level - pressure) * (1 - Math.exp(-dt / (level > pressure ? .14 : .32)));
+    setMusicTension(remaining);
+  }
   draw();
   if (remaining > 0) requestAnimationFrame(frame);
 }
@@ -628,10 +638,47 @@ function glow(x, y, r, color) {
   disk(x, y, r, g);
 }
 
+// Trace a traveling wave inside the rim. Neither the playfield nor the HUD moves.
+function paintPressure() {
+  if (pressure < .015 || quiet.matches || remaining <= 0) return;
+  const beat = clock * tau * 1.2; // Half-time pulse under the 144 BPM score.
+  const amplitude = pressure * (9 + 2 * Math.sin(beat));
+  ctx.save();
+  for (let side = 0; side < 4; side++) {
+    const length = side % 2 ? height : width;
+    ctx.beginPath();
+    ctx.moveTo(0, -4);
+    for (let x = 0; x <= length; x += 8) {
+      const a = x / length * tau + side * 1.7;
+      const wave = .53 + .32 * Math.sin(3 * a - beat) + .15 * Math.sin(5 * a + beat * .6);
+      const taper = clamp(Math.min(x, length - x) / 60, 0, 1);
+      ctx.lineTo(x, 1 + amplitude * wave * taper);
+    }
+    ctx.lineTo(length, -4);
+    ctx.globalAlpha = pressure;
+    ctx.fillStyle = '#ff296e93';
+    ctx.fill();
+    ctx.strokeStyle = '#ff4c9255';
+    ctx.lineWidth = 8;
+    ctx.stroke();
+    ctx.strokeStyle = '#ffbfdc';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.translate(0, 3 * pressure);
+    ctx.strokeStyle = '#83faff99';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.translate(length, -3 * pressure);
+    ctx.rotate(Math.PI / 2);
+  }
+  ctx.restore();
+}
+
 function paintCourt() {
   ctx.clearRect(0, 0, width, height);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  paintPressure();
   // Move the court markings for a fraction of each tick. Keep all play coordinates fixed.
   const tense = variant && !quiet.matches && remaining > 0 && remaining <= 5;
   if (tense) {
@@ -669,7 +716,17 @@ function paintCourt() {
   if (tense) ctx.restore();
 }
 
-function paintTarget() {
+function starPath(x, y, radius, angle = 0) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = angle + i * Math.PI / 5 - Math.PI / 2;
+    const r = i % 2 ? radius * .49 : radius;
+    ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+  }
+  ctx.closePath();
+}
+
+function paintTarget(pickup) {
   const { x, y } = target;
   const t = quiet.matches ? 0 : clock;
   const pulse = Math.sin(t * 4.5);
@@ -679,13 +736,8 @@ function paintTarget() {
     const a = t * .85 + i * Math.PI / 2;
     ring(x, y, 31 + 2 * pulse, gold, 2.6, a, a + .32);
   }
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = i * Math.PI / 5 - Math.PI / 2;
-    const r = (i % 2 ? 8.6 : 17.5) + pulse * .6;
-    ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-  }
-  ctx.closePath();
+  const pop = pickup ? Math.sin(26 * pickup.age) * Math.exp(-8 * pickup.age) : 0;
+  starPath(x, y, 17.5 + pulse * .6 + 6 * pop, -.3 * pop);
   ctx.strokeStyle = '#ff9f3a';
   ctx.lineWidth = 2;
   ctx.stroke();
@@ -727,8 +779,95 @@ function paintGuide(line) {
   });
 }
 
-// Flash small facets where a reflector splits or a pickup bursts.
-function paintBurst({ x, y, age, color, size, line, kind }) {
+// A hollow echo distinguishes the collected star from the next solid target.
+// Each burst is drawn from its age, with a fixed count and no game RNG calls.
+function paintPickup({ x, y, age }) {
+  const t = age / PICKUP_TIME, fade = 1 - t, spread = 1 - fade ** 3;
+  ctx.save();
+  ctx.globalAlpha = fade ** 2;
+  glow(x, y, 65 + 50 * spread, '#ff9d21');
+  const radius = 23 + 64 * spread;
+  ring(x, y, radius, '#ff9c3e88', 13 * fade);
+  ring(x, y, radius, '#fffeb5', 4 * fade);
+  if (t > .14) ring(x, y, 14 + 55 * (1 - (fade / .86) ** 3), gold, 3 * fade);
+  ctx.globalAlpha = Math.max(0, 1 - age / .31);
+  starPath(x, y, 17 + 36 * Math.sin(Math.min(1, age / .23) * Math.PI / 2), .5 * spread);
+  ctx.fillStyle = '#ffd83d72';
+  ctx.fill();
+  ctx.strokeStyle = '#fffbd6';
+  ctx.lineWidth = 5 * fade;
+  ctx.stroke();
+  ctx.globalAlpha = Math.min(1, 2 * fade);
+  for (let i = 0; i < 15; i++) {
+    const a = i * tau / 15 + .22 * spread - Math.PI / 2;
+    const dx = Math.cos(a), dy = Math.sin(a);
+    const r = 17 + (52 + i * 31 % 48) * spread;
+    const px = x + dx * r, py = y + dy * r + 23 * t * t;
+    if (i % 3 === 0) {
+      starPath(px, py, 9 * fade, 4 * t + i);
+      ctx.fillStyle = gold;
+      ctx.fill();
+    } else {
+      const size = (i % 3 === 1 ? 23 : 11) * fade ** 2;
+      segment(px, py, px + dx * size, py + dy * size, i % 3 === 1 ? '#fffdd0' : '#ffb342', 4 * fade);
+      disk(px + dx * 18 * fade, py + dy * 18 * fade, 2.3 * fade, gold);
+    }
+  }
+  ctx.restore();
+}
+
+// Bend the spent reflector away from the outgoing shot, then snap it back.
+// All coordinates are local to the point of contact on the original segment.
+function paintImpact(e) {
+  const { x, y, vx, vy, half } = e.line;
+  const offset = clamp((e.x - x) * vx + (e.y - y) * vy, -half, half);
+  const normal = e.vy * vx - e.vx * vy;
+  const sign = Math.sign(normal) || 1;
+  const force = .72 + .28 * Math.abs(normal);
+  const t = e.age / .4, fade = 1 - t;
+  const bend = -19 * force * Math.sin(39 * e.age) * fade ** 3;
+  ctx.save();
+  ctx.transform(vx, vy, -vy * sign, vx * sign, x + vx * offset, y + vy * offset);
+  ctx.globalAlpha = fade ** 3;
+  glow(0, 0, 76 * force, '#17ffec');
+  for (const side of [-1, 1]) {
+    const end = side * half - offset;
+    ctx.beginPath();
+    ctx.moveTo(0, bend);
+    ctx.quadraticCurveTo(end * .45, bend, end, 0);
+    ctx.strokeStyle = '#46ffe66e';
+    ctx.lineWidth = 18 * fade;
+    ctx.stroke();
+    ctx.strokeStyle = '#e5fffd';
+    ctx.lineWidth = 6 * fade;
+    ctx.stroke();
+    ring(end, 0, 5 + 20 * t, mint, 3 * fade);
+    disk(end, 0, 5 * fade, '#fff');
+  }
+  const flare = Math.max(0, 1 - e.age / .18);
+  ctx.globalAlpha = flare;
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const a = i * tau / 16;
+    const r = i % 2 ? 7 : i % 4 ? 25 : 49;
+    ctx.lineTo(Math.cos(a) * r * force, bend + Math.sin(a) * r * .72);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#eefffd';
+  ctx.fill();
+  ctx.globalAlpha = Math.min(1, 1.6 * fade);
+  for (let i = 0; i < 12; i++) {
+    const a = i * tau / 12 + .24;
+    const dx = Math.cos(a), dy = Math.sin(a) * .84 + .22;
+    const r = (38 + i * 23 % 42) * (1 - fade ** 3) * force;
+    const tip = r + (i % 2 ? 29 : 15) * fade ** 2;
+    segment(dx * r, dy * r, dx * tip, dy * tip, i % 3 ? mint : '#fff', 3.6 * fade);
+  }
+  ctx.restore();
+}
+
+// Smaller facets for boost and hazard feedback.
+function paintBurst({ x, y, age, color, size, kind }) {
   if (!variant || quiet.matches || !kind) return;
   const f = age / .4;
   ctx.save();
@@ -738,11 +877,7 @@ function paintBurst({ x, y, age, color, size, line, kind }) {
   for (let i = 0; i < 8; i++) {
     const a = i * Math.PI / 4 + .4 + .3 * f;
     const r = size * (.4 + Math.sqrt(f) * (i % 2 ? 1.15 : .68));
-    const dx = line ? line.vx * line.half * (i - 3.5) / 4 : Math.cos(a) * r;
-    const dy = line ? line.vy * line.half * (i - 3.5) / 4 : Math.sin(a) * r;
-    const kick = line ? (i % 2 ? 1 : -1) * (8 + 42 * f) : 0;
-    const px = (line?.x ?? x) + dx - (line?.vy ?? 0) * kick;
-    const py = (line?.y ?? y) + dy + (line?.vx ?? 0) * kick;
+    const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
     const s = (1 - f) * (i % 3 ? 3.7 : 6.5);
     segment(px - s * .68, py, px + s * .68, py, color, 1.6);
     segment(px, py - s, px, py + s, color, 1.9);
@@ -750,15 +885,17 @@ function paintBurst({ x, y, age, color, size, line, kind }) {
   ctx.restore();
 }
 
-function paintBall() {
+function paintBall(impact) {
   const boost = power && !quiet.matches;
+  const kick = impact && impact.age < .23;
   const accent = boost ? '#59e6ff' : '#fa5bb0';
+  const core = boost || kick ? '#d8fffa' : '#ffbdcb';
   for (let i = 0; i < trail.length; i++) {
     const a = trail[i], b = trail[i + 1] ?? ball;
     const f = (i + 1) / trail.length;
     ctx.globalAlpha = f;
     segment(a.x, a.y, b.x, b.y, accent, (boost ? 19 : 15) * f);
-    if (f > .42) segment(a.x, a.y, b.x, b.y, boost ? '#d8fffa' : '#ffbdcb', 9 * (f - .42));
+    if (f > .42) segment(a.x, a.y, b.x, b.y, core, (kick ? 14 : 9) * (f - .42));
   }
   ctx.globalAlpha = 1;
   const { x, y } = ball;
@@ -769,9 +906,22 @@ function paintBall() {
       segment(dx - ball.vx * 7, dy - ball.vy * 7, dx - ball.vx * length, dy - ball.vy * length, '#a6faff', 1.7);
     }
   }
-  glow(x, y, boost ? 36 : 27, boost ? accent : '#ffa8ef');
-  disk(x, y, R + 1.6, boost ? '#b6fff5' : '#ffc9f1');
+  if (kick) {
+    // Squeeze on contact, stretch along the exit, settle at the true ball center.
+    const t = impact.age;
+    const stretch = 1 - .34 * Math.cos(37 * t) * (1 - t / .23) ** 1.5;
+    const heading = Math.atan2(ball.vy, ball.vx);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(heading);
+    ctx.scale(stretch, 1 / stretch);
+    ctx.rotate(-heading);
+    ctx.translate(-x, -y);
+  }
+  glow(x, y, boost || kick ? 36 : 27, kick ? mint : boost ? accent : '#ffa8ef');
+  disk(x, y, R + 1.6, boost || kick ? '#b6fff5' : '#ffc9f1');
   disk(x, y, R, '#fff');
+  if (kick) ctx.restore();
 }
 
 function paintHazard(h) {
@@ -809,12 +959,12 @@ function paintHazard(h) {
   segment(x + 7, y - 7, x - 7, y + 7, '#fff2ea', 4.5);
 }
 
-function paintTime({ x, y, vx, vy, age, label, color }) {
+function paintTime({ x, y, vx, vy, age, label, color, life }) {
   const offset = 44 + (quiet.matches ? 0 : 16 * age);
   x += vx * offset;
   y += vy * offset;
   ctx.save();
-  ctx.globalAlpha = Math.min(1, (.85 - age) * 4);
+  ctx.globalAlpha = Math.min(1, (life - age) * 4);
   ctx.font = '900 19px system-ui';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -828,18 +978,28 @@ function paintTime({ x, y, vx, vy, age, label, color }) {
 
 function draw() {
   paintCourt();
-  for (const h of hazards) paintHazard(h);
-  paintTarget();
-  const line = aim ? keyboardLine() : bar;
-  paintGuide(line);
-  if (line) paintBar(line);
-  if (drag && !drag.used && !bar) ring(drag.x, drag.y, 6, mint, 2);
-  for (const effect of effects) {
+  let impact, pickup;
+  // Limit overlapping bursts, and keep the active objects and aim on top.
+  for (let i = Math.max(0, effects.length - BURST_LIMIT); i < effects.length; i++) {
+    const effect = effects[i];
     if (effect.label) continue;
+    if (variant && !quiet.matches) {
+      if (effect.kind === 'star') {
+        pickup = effect;
+        paintPickup(effect);
+        continue;
+      }
+      if (effect.line) {
+        impact = effect;
+        paintImpact(effect);
+        continue;
+      }
+    }
+    if (effect.age >= .4) continue;
     paintBurst(effect);
     const { x, y, color, size, age } = effect;
-    const f = Math.sqrt(age / .4);
-    ctx.globalAlpha = 1 - f * f;
+    const f = quiet.matches ? .42 : Math.sqrt(age / .4);
+    ctx.globalAlpha = 1 - age / .4;
     ring(x, y, 5 + size * f, color, 3 * (1 - f) + 1);
     if (!quiet.matches && size > 18) for (let i = 0; i < 10; i++) {
       const a = i * Math.PI / 5 + .19;
@@ -850,8 +1010,14 @@ function draw() {
     }
     ctx.globalAlpha = 1;
   }
+  for (const h of hazards) paintHazard(h);
+  paintTarget(pickup);
+  const line = aim ? keyboardLine() : bar;
+  paintGuide(line);
+  if (line) paintBar(line);
+  if (drag && !drag.used && !bar) ring(drag.x, drag.y, 6, mint, 2);
   for (const effect of effects) if (effect.label) paintTime(effect);
-  paintBall();
+  paintBall(impact);
 }
 
 fit();

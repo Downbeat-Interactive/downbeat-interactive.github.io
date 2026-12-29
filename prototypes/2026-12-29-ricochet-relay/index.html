@@ -61,8 +61,17 @@
     header > div { gap: .24em; }
     header svg { width: .9em; height: .9em; }
     #hits { color: #fff364; margin-left: auto; margin-right: .85em; }
-    #hits.pop svg { animation: pop .27s ease-out; }
-    @keyframes pop { 35% { transform: scale(1.4) rotate(12deg); } }
+    #hits.pop svg { animation: pop .38s ease-out; }
+    #hits.pop #score { animation: count .38s ease-out; }
+    #time { transform-origin: right center; }
+    @keyframes pop {
+      24% { transform: scale(1.45) rotate(-16deg); color: white; }
+      60% { transform: scale(.9) rotate(9deg); }
+    }
+    @keyframes count {
+      30% { transform: translateY(-.07em) scale(1.14); color: white; text-shadow: 0 0 .45em #ffc832; }
+      68% { transform: scale(.97); }
+    }
     #court {
       position: relative;
       width: var(--width);
@@ -221,7 +230,7 @@
       #cue { min-height: 1.1em; }
     }
     @media (prefers-reduced-motion: reduce) {
-      #hits.pop svg { animation: none; }
+      #hits.pop svg, #hits.pop #score { animation: none; }
     }
   </style>
 </head>
