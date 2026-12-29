@@ -2,18 +2,48 @@
 const logo = document.querySelector('h1');
 const Audio = window.AudioContext || window.webkitAudioContext;
 let audio, output, noise, enabled = false, connected = false, lastWall = -1;
+let pendingMusic;
+
+// Loading and the first gesture can finish in either order. Consume the
+// source once so pointer-up, unmute and retries all keep the same playhead.
+function startMusic() {
+  if (!pendingMusic || !connected || !enabled || document.hidden || audio.state !== 'running') return;
+  pendingMusic.start();
+  pendingMusic = null;
+}
+
+async function loadMusic() {
+  try {
+    const response = await fetch(new URL('./snapback.mp3', import.meta.url), { mode: 'same-origin' });
+    if (!response.ok) return;
+    const buffer = await audio.decodeAudioData(await response.arrayBuffer());
+    const music = audio.createGain();
+    music.gain.value = .3;
+    const loop = audio.createBufferSource();
+    loop.buffer = buffer;
+    loop.loop = true;
+    // 24 bars at 144 BPM. Resampling can shorten the buffer by one frame.
+    loop.loopEnd = Math.min(40, buffer.duration);
+    loop.connect(music).connect(output);
+    pendingMusic = loop;
+    startMusic();
+  } catch {
+    // A missing or unsupported track must leave the synthesized effects usable.
+  }
+}
 
 export function unlock() {
-  if (!enabled) return;
+  if (!enabled || document.hidden) return;
   if (!connected) {
     output.connect(audio.destination);
     connected = true;
   }
-  if (audio.state !== 'running') audio.resume().catch(() => {});
+  if (audio.state !== 'running') audio.resume().then(startMusic).catch(() => {});
+  else startMusic();
 }
 
 export function enableSounds() {
-  if (!Audio) return;
+  if (!Audio || audio) return;
   try {
     audio = new Audio({ latencyHint: 'interactive' });
     if (audio.state === 'running') audio.suspend().catch(() => {});
@@ -29,17 +59,29 @@ export function enableSounds() {
   } catch {
     return;
   }
-  function toggle() {
-    enabled = !enabled;
+  function syncOutput() {
     logo.title = enabled ? 'Mute sounds (M)' : 'Enable sounds (M)';
     logo.style.opacity = enabled ? '' : '.65';
-    if (output) output.gain.setTargetAtTime(enabled ? 1 : 0, audio.currentTime, .005);
+    output.gain.setTargetAtTime(enabled && !document.hidden ? 1 : 0, audio.currentTime, .005);
   }
-  toggle();
+  function toggle() {
+    enabled = !enabled;
+    syncOutput();
+    if (enabled) unlock();
+  }
+  enabled = true;
+  syncOutput();
+  loadMusic();
   logo.style.cursor = 'pointer';
   logo.onclick = toggle;
   window.addEventListener('keydown', e => {
     if (e.key.toLowerCase() === 'm' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) toggle();
+  });
+  document.addEventListener('visibilitychange', () => {
+    syncOutput();
+    if (!connected) return;
+    if (document.hidden) audio.suspend().catch(() => {});
+    else if (enabled) audio.resume().then(startMusic).catch(() => {});
   });
 }
 
