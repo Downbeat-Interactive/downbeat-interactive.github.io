@@ -31,7 +31,7 @@ if (variant) {
   else instructions.textContent += ' The first star starts the clock.';
   if (survival) instructions.textContent += ' Hit your line, then bank off a wall into a star within 2.5 seconds for one extra second.';
   if (daily) {
-    alternate.href = './';
+    alternate.href = './index.html';
     alternate.textContent = '← Survival';
     instructions.textContent += ' The daily challenge changes at midnight UTC.';
   }
