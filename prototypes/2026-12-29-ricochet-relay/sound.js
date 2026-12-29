@@ -1,8 +1,26 @@
 // Prepare the graph before the first tap. Only connect on a player gesture.
-const logo = document.querySelector('h1');
 const Audio = window.AudioContext || window.webkitAudioContext;
 let audio, output, noise, enabled = false, connected = false, lastWall = -1;
 let pendingMusic, snapbackGain, redlineGain, tension = 0;
+let musicBus, effectsBus, musicVolume = 1, effectsVolume = 1, paused = true;
+const inactive = () => paused || document.hidden;
+
+export function setVolumes(music, effects) {
+  musicVolume = Math.max(0, Math.min(1, music));
+  effectsVolume = Math.max(0, Math.min(1, effects));
+  if (musicBus && effectsBus) {
+    musicBus.gain.setTargetAtTime(musicVolume, audio.currentTime, .015);
+    effectsBus.gain.setTargetAtTime(effectsVolume, audio.currentTime, .015);
+  }
+}
+
+// Pause the two synchronized loops together, including a pending unlock.
+export function pauseAudio(value) {
+  paused = value;
+  if (!enabled) return;
+  output.gain.setTargetAtTime(inactive() ? 0 : 1, audio.currentTime, .005);
+  if (inactive()) audio.suspend().catch(() => {});
+}
 
 // The two mixes share drums. Compensate for their measured correlation
 // so the kick stays at a similar level as the lead and bass crossfade.
@@ -32,7 +50,7 @@ export function setMusicTension(remaining) {
 // Consume the sources once. Every tap, retry and unmute keeps the same
 // playhead, even if decoding finishes after the first gesture.
 function startMusic() {
-  if (!pendingMusic || !connected || !enabled || document.hidden || audio.state !== 'running') return;
+  if (!pendingMusic || !connected || !enabled || inactive() || audio.state !== 'running') return;
   const when = audio.currentTime + .03;
   for (const source of pendingMusic) source.start(when, 0);
   pendingMusic = null;
@@ -74,7 +92,7 @@ async function loadMusic() {
     source.buffer = buffer;
     source.loop = true;
     source.loopEnd = end;
-    source.connect(gain).connect(output);
+    source.connect(gain).connect(musicBus);
     pendingMusic.push(source);
     return gain.gain;
   }
@@ -85,12 +103,15 @@ async function loadMusic() {
 }
 
 export function unlock() {
-  if (!enabled || document.hidden) return;
+  if (!enabled || inactive()) return;
   if (!connected) {
     output.connect(audio.destination);
     connected = true;
   }
-  if (audio.state !== 'running') audio.resume().then(startMusic).catch(() => {});
+  if (audio.state !== 'running') audio.resume().then(() => {
+    if (inactive()) audio.suspend().catch(() => {});
+    else startMusic();
+  }).catch(() => {});
   else startMusic();
 }
 
@@ -100,6 +121,12 @@ export function enableSounds() {
     audio = new Audio({ latencyHint: 'interactive' });
     if (audio.state === 'running') audio.suspend().catch(() => {});
     output = audio.createGain();
+    musicBus = audio.createGain();
+    effectsBus = audio.createGain();
+    musicBus.gain.value = musicVolume;
+    effectsBus.gain.value = effectsVolume;
+    musicBus.connect(output);
+    effectsBus.connect(output);
     noise = audio.createBuffer(1, Math.ceil(audio.sampleRate * .2), audio.sampleRate);
     const data = noise.getChannelData(0);
     // Fixed noise source keeps cosmetic variation separate from star placement.
@@ -111,44 +138,22 @@ export function enableSounds() {
   } catch {
     return;
   }
-  function syncOutput() {
-    logo.title = enabled ? 'Mute sounds (M)' : 'Enable sounds (M)';
-    logo.style.opacity = enabled ? '' : '.65';
-    output.gain.setTargetAtTime(enabled && !document.hidden ? 1 : 0, audio.currentTime, .005);
-  }
-  function toggle() {
-    enabled = !enabled;
-    syncOutput();
-    if (enabled) unlock();
-  }
   enabled = true;
-  syncOutput();
   loadMusic();
-  logo.style.cursor = 'pointer';
-  logo.onclick = toggle;
-  window.addEventListener('keydown', e => {
-    if (e.key.toLowerCase() === 'm' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) toggle();
-  });
-  document.addEventListener('visibilitychange', () => {
-    syncOutput();
-    if (!connected) return;
-    if (document.hidden) audio.suspend().catch(() => {});
-    else if (enabled) audio.resume().then(startMusic).catch(() => {});
-  });
 }
 
 export function play(kind, position = .5, strength = 1) {
-  if (!enabled || !connected || document.hidden) return;
+  if (!enabled || !connected || inactive() || effectsVolume === 0) return;
   if (audio.state !== 'running' && kind !== 'boost' && kind !== 'draw') return;
   const now = audio.currentTime;
   if (kind === 'wall') {
     if (now - lastWall < .065) return;
     lastWall = now;
   }
-  const bus = audio.createStereoPanner?.() ?? output;
-  if (bus !== output) {
+  const bus = audio.createStereoPanner?.() ?? effectsBus;
+  if (bus !== effectsBus) {
     bus.pan.value = (position - .5) * 1.1;
-    bus.connect(output);
+    bus.connect(effectsBus);
   }
   function layer(wave, from, to, length, volume, delay = 0) {
     const start = now + delay;

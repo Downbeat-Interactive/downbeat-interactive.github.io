@@ -1,4 +1,5 @@
-import { enableSounds, unlock, play, setMusicTension } from './sound.js';
+import { enableSounds, unlock, play, setMusicTension, pauseAudio } from './sound.js';
+import { installMenu, quiet } from './menu.js';
 import { makeCourt, clearance, trim, rebound, paintRails } from './arena.js';
 
 const main = document.querySelector('main');
@@ -16,26 +17,13 @@ const alternate = document.querySelector('#alternate');
 const title = document.querySelector('h1');
 const pageTitle = document.title;
 const instructions = document.querySelector('#instructions');
-let daily = params.get('daily') === '1';
-const survival = daily || params.get('survival') === '1' ||
-  (params.get('hazards') !== '1' && params.get('classic') !== '1');
-const single = !survival && params.get('hazards') === '1';
-const variant = survival || single;
-const touchCue = variant ? 'Tap to boost · Drag to redirect' : cue.textContent;
-const quiet = matchMedia('(prefers-reduced-motion: reduce)');
-const R = 10, STAR = 25, DURATION = survival ? 30 : 45, SPEED = 222;
+const initialMode = ['daily', 'survival', 'hazards', 'classic'].find(mode => params.get(mode) === '1');
+const classicCue = cue.textContent, classicRules = instructions.textContent;
+let daily, survival, single, variant, touchCue, rules, duration, paused = true;
+const R = 10, STAR = 25, SPEED = 222;
 const DANGER = 20, PATROL = 40, BONUS = 3, COST = 2, CAP = 40;
 const START_SPEED = 12, MAX_SPEED = 60, EASE_SECONDS = 3;
 const hazards = [];
-if (variant) {
-  enableSounds();
-  if (survival) instructions.textContent = instructions.textContent.replace('in 45 seconds',
-    'before time runs out. The first star starts the 30-second clock. Each later star adds three seconds, up to 40');
-  else instructions.textContent += ' The first star starts the clock.';
-  if (survival) instructions.textContent += ' Hit your line, then bank off a wall into a star within 2.5 seconds for one extra second.';
-  instructions.textContent += ' Tap to boost straight ahead. Each red rotor costs two seconds. Tap the title or press M to mute.';
-}
-const rules = instructions.textContent;
 const PICKUP_TIME = .56, BURST_LIMIT = 8;
 const mint = '#56ffdb', gold = '#fff364';
 const clamp = (n, low, high) => Math.max(low, Math.min(n, high));
@@ -75,7 +63,7 @@ function fit() {
   canvas.width = Math.round(width * pixels);
   canvas.height = Math.round(height * pixels);
   ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
-  if (remaining === 0) draw();
+  if (remaining === 0 || (paused && ball)) draw();
 }
 
 // Use a separate stream for each pickup. Skipping a crowded candidate never
@@ -137,13 +125,13 @@ function reset() {
   power = pressure = 0;
   points = activeSeconds = hazardHits = 0;
   input = 'keyboard';
-  remaining = DURATION;
+  remaining = duration;
   running = false;
   drag = bar = aim = null;
   effects = [];
   trail = [];
   score.textContent = '00';
-  time.textContent = '0:' + DURATION;
+  time.textContent = '0:' + duration;
   if (variant) {
     delete document.body.dataset.clock;
     for (const animation of time.getAnimations()) animation.cancel();
@@ -730,6 +718,7 @@ copy.onclick = async () => {
 };
 
 function frame(now) {
+  if (paused) return;
   const dt = Math.max(0, (now - (lastFrame ?? now)) / 1000);
   lastFrame = now;
   clock += dt;
@@ -805,7 +794,7 @@ function stroke(e) {
 }
 
 canvas.onpointerdown = e => {
-  if (e.button !== 0 || drag || remaining <= 0) return;
+  if (paused || e.button !== 0 || drag || remaining <= 0) return;
   e.preventDefault();
   if (variant) unlock();
   input = e.pointerType || 'pointer';
@@ -853,20 +842,10 @@ function keyboardAim() {
 }
 alternate.onclick = e => {
   e.preventDefault();
-  if (!survival || alternate.hidden) return;
-  daily = !daily;
-  reset();
-  fit();
+  if (paused || !survival || alternate.hidden) return;
+  startRun(daily ? 'survival' : 'daily');
   if (e.detail === 0) canvas.focus({ preventScroll: true });
   else alternate.blur();
-
-  // Keep reloads shareable when permitted. Embedded games can deny history access.
-  try {
-    const url = new URL(location.href);
-    for (const key of ['daily', 'survival', 'classic', 'hazards']) url.searchParams.delete(key);
-    if (daily) url.searchParams.set('daily', '1');
-    history.replaceState(history.state, '', url);
-  } catch {}
 };
 alternate.onfocus = () => {
   aim = null;
@@ -874,7 +853,7 @@ alternate.onfocus = () => {
 };
 canvas.onfocus = () => { if (!bar && remaining > 0 && canvas.matches(':focus-visible')) keyboardAim(); };
 window.addEventListener('keydown', e => {
-  if (e.target === alternate || e.altKey || e.ctrlKey || e.metaKey || drag || remaining <= 0) return;
+  if (paused || e.target.closest?.('button') || e.altKey || e.ctrlKey || e.metaKey || drag || remaining <= 0) return;
   if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) return;
   e.preventDefault();
   if (e.key === ' ' && e.repeat) return;
@@ -894,10 +873,11 @@ window.addEventListener('keydown', e => {
   }
 });
 retry.onclick = e => {
+  if (paused) return;
   reset();
+  if (variant) { pauseAudio(false); unlock(); }
   if (e.detail === 0) canvas.focus({ preventScroll: true });
 };
-document.addEventListener('visibilitychange', () => { lastFrame = drag = null; });
 
 function disk(x, y, r, color) {
   ctx.fillStyle = color;
@@ -1455,6 +1435,81 @@ function draw() {
   paintBall(impact);
 }
 
-fit();
-reset();
-new ResizeObserver(fit).observe(main);
+// Browser menus switch modes in this document. Query updates are optional in
+// embedded players, and never request a document from the hosting CDN.
+function setModeURL(mode) {
+  try {
+    const url = new URL(location.href);
+    for (const key of ['daily', 'survival', 'classic', 'hazards']) url.searchParams.delete(key);
+    if (mode === 'daily') url.searchParams.set('daily', '1');
+    history.replaceState(history.state, '', url);
+  } catch {}
+}
+
+function startRun(mode, gesture = true) {
+  daily = mode === 'daily';
+  survival = daily || mode === 'survival';
+  single = mode === 'hazards';
+  variant = survival || single;
+  duration = survival ? 30 : 45;
+  touchCue = variant ? 'Tap to boost · Drag to aim' : classicCue;
+  rules = classicRules;
+  if (variant) {
+    enableSounds();
+    if (survival) rules = rules.replace('in 45 seconds',
+      'before time runs out. The first star starts the 30-second clock. Each later star adds three seconds, up to 40');
+    else rules += ' The first star starts the clock.';
+    if (survival) rules += ' Hit your line, then bank off a wall into a star within 2.5 seconds for one extra second.';
+    rules += ' Tap to boost straight ahead. Bouncing off your line during a boost extends it. Each red rotor costs two seconds.';
+  }
+  instructions.textContent = rules;
+  menu.play();
+  paused = false;
+  fit();
+  reset();
+  pauseAudio(!variant);
+  if (gesture) {
+    if (variant) unlock();
+    setModeURL(mode);
+  }
+  if (document.hidden) pauseRun();
+}
+
+function stopRun() {
+  paused = true;
+  cancelAnimationFrame(frameId);
+  lastFrame = drag = null;
+  pauseAudio(true);
+}
+function pauseRun() {
+  if (paused || remaining <= 0) return;
+  stopRun();
+  menu.pause();
+}
+function resumeRun() {
+  if (!paused || main.hidden || document.hidden) return;
+  menu.play();
+  paused = false;
+  lastFrame = null;
+  if (variant) { pauseAudio(false); unlock(); }
+  frameId = requestAnimationFrame(frame);
+}
+function showHome() {
+  stopRun();
+  menu.home();
+  document.title = pageTitle;
+  delete document.body.dataset.clock;
+  setModeURL();
+}
+function interrupt() {
+  if (main.hidden || paused) return;
+  if (remaining > 0) pauseRun();
+  else pauseAudio(true);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) interrupt(); });
+window.addEventListener('pagehide', interrupt);
+
+const menu = installMenu({ start: startRun, pause: pauseRun, resume: resumeRun, home: showHome, sessionBests });
+if (initialMode) startRun(initialMode, false);
+else menu.home();
+new ResizeObserver(() => { if (!main.hidden) fit(); }).observe(main);
