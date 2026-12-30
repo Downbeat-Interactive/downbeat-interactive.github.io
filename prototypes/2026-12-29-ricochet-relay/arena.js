@@ -48,7 +48,7 @@ export function trim(shape, line) {
 // Sweep against each plane inset by the ball radius. Spend the remainder of
 // the step after a bounce. Simultaneous corner hits reverse both components,
 // avoiding face-order bias and a second zero-distance hit on the other face.
-export function rebound(shape, p, step, radius) {
+export function rebound(shape, p, step, radius, onBank) {
   let hit = false;
   for (let pass = 0; step > 0 && pass < 4; pass++) {
     let face, corner = false, first = step;
@@ -64,6 +64,7 @@ export function rebound(shape, p, step, radius) {
     p.x += p.vx * first;
     p.y += p.vy * first;
     if (!face) break;
+    onBank?.(p); // Exact contact, before spending the reflected part of the step.
     if (corner) {
       p.vx *= -1;
       p.vy *= -1;

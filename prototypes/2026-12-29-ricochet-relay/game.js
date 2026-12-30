@@ -35,7 +35,7 @@ let ball, target, points, remaining, running, bar, drag, aim;
 const BOOST = .54, REBOUND = .18, SURGE = .30;
 const lime = '#96ff42';
 let boostUntil, boostLimit, surgeUntil, power, nextEntry;
-let arena, incoming, warningAt, changedAt, nextGlideScore;
+let arena, incoming, warningAt, changedAt, nextGlideScore, strip;
 const sessionBests = new Map();
 let frameId, runs = 0;
 let activeSeconds, hazardHits, input, day, bankUntil, banked;
@@ -123,7 +123,7 @@ function reset() {
   banked = false;
   target = { x: width / 2, y: height / 2 };
   hazards.length = 0;
-  arena = incoming = null;
+  arena = incoming = strip = null;
   warningAt = changedAt = 0;
   nextEntry = 0;
   nextGlideScore = 22;
@@ -465,6 +465,33 @@ function stageCourt() {
   changedAt = clock;
 }
 
+// On the pointed court the two long banks span 120..432 in either orientation.
+// A single 88-unit strip reverses smoothly, leaving 30 clean units at each end.
+const STRIP_HALF = 44;
+const stripCenter = () => 276 + 82 * Math.sin(strip.age * .72);
+function stageStrip() {
+  if (daily || points < 44 || arena?.level !== 2 || strip?.active ||
+      power || drag || remaining < 6 || hazards.some(h => h.join)) return;
+  if (!strip) {
+    strip = { side: along(ball) < 180 ? 360 : 0, age: 0, active: false, hit: -1 };
+  }
+  // Only arm across the court, after a full amber preview. No existing shot,
+  // even through a reflector, can cross that distance in the next .75 seconds.
+  if (strip.age >= 1.6 && Math.abs(along(ball) - strip.side) >= R + SPEED * .75) {
+    strip.active = true;
+  }
+}
+
+function strikeStrip(p) {
+  if (strip.touching || Math.abs(along(p) - strip.side) > R + .001 ||
+      Math.abs(across(p) - stripCenter()) > STRIP_HALF) return;
+  strip.touching = true;
+  strip.hit = strip.age;
+  hazardHits++;
+  changeTime(-1, p);
+  play('hazard', p.x / width);
+}
+
 const patrolRound = () => points >= 24 ? 1 + Math.floor((points - 24) / 8) : 0;
 
 function stagePatrols() {
@@ -478,6 +505,7 @@ function stagePatrols() {
     if (due) warningAt = 0;
   }
   if (warningAt || (arena && clock - changedAt < 1)) return;
+  stageStrip();
   const next = routes[hazards.length];
   if (next && points >= next.enter) {
     const lane = next.lane;
@@ -677,13 +705,13 @@ score.parentElement.onanimationend = () => score.parentElement.classList.remove(
 
 // The preview, keyboard and real ball all take the same small steps. Even on a
 // long frame the ball can't tunnel through a reflector, a wall or the star.
-function travel(p, distance, line, visit) {
+function travel(p, distance, line, visit, onBank) {
   for (let moved = 0; moved < distance;) {
     const step = Math.min(2, distance - moved);
     moved += step;
     let contact = '';
     if (arena) {
-      if (rebound(arena, p, step, R)) contact = 'wall';
+      if (rebound(arena, p, step, R, onBank)) contact = 'wall';
     } else {
       p.x += p.vx * step;
       p.y += p.vy * step;
@@ -715,6 +743,11 @@ function travel(p, distance, line, visit) {
 }
 
 function onStep(p, contact, moved, step) {
+  if (strip) {
+    if (remaining === 0) return false;
+    strip.age += step / (1 + power) / SPEED;
+    if (Math.abs(along(p) - strip.side) > R + 2) strip.touching = false;
+  }
   for (const h of hazards) {
     moveHazard(h, step / (1 + power));
     if (remaining === 0) return false;
@@ -822,7 +855,7 @@ function frame(now) {
     power = boostPower(clock, boostUntil, surgeUntil);
     const speed = (running ? SPEED : 155) * (1 - .7 * slow) * (1 + power);
     if (survival && points >= 3 && clock >= nextEntry && !slow) stagePatrols();
-    travel(ball, speed * elapsed, bar, onStep);
+    travel(ball, speed * elapsed, bar, onStep, strip?.active ? strikeStrip : null);
     effects = effects.filter(e => (e.age += dt) < (e.life ?? .4));
     if (counting) {
       remaining = Math.max(0, remaining - elapsed);
@@ -1037,6 +1070,38 @@ function paintPressure() {
       ctx.rotate(Math.PI / 2);
     }
   }
+  ctx.restore();
+}
+
+// Draw from the same center as the contact test. Local positive y is inbounds.
+function paintStrip() {
+  const origin = court(strip.side, stripCenter());
+  const tangent = court(0, 1), inward = court(strip.side ? -1 : 1, 0);
+  const half = STRIP_HALF;
+  ctx.save();
+  ctx.transform(tangent.x, tangent.y, inward.x, inward.y, origin.x, origin.y);
+  if (strip.active) {
+    const hot = !quiet.matches && strip.age - strip.hit < .16;
+    glow(0, 0, hot ? 80 : 52, '#ff393a');
+    ctx.fillStyle = '#ff3049';
+    ctx.fillRect(-half, 0, 2 * half, 11);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-half, 0, 2 * half, 11);
+    ctx.clip();
+    for (let i = -half; i < half + 10; i += 14) {
+      segment(i, 0, i - 9, 11, hot ? '#fff' : '#ffdd68', 5);
+    }
+    ctx.restore();
+    segment(-half, 11, half, 11, hot ? '#fff' : '#ff8872', 2);
+  } else {
+    ctx.fillStyle = '#542743';
+    ctx.fillRect(-half, 0, 2 * half, 9);
+    ctx.setLineDash([6, 6]);
+    segment(-half, 8, half, 8, '#ffbc4a', 2.5);
+    ctx.setLineDash([]);
+  }
+  for (const x of [-half, half]) segment(x, 0, x, 13, '#ffedac', 3);
   ctx.restore();
 }
 
@@ -1527,6 +1592,7 @@ function paintOpeningHints() {
 
 function draw() {
   paintCourt();
+  if (strip) paintStrip();
   if (survival && points === 0) paintOpeningHints();
   let impact, pickup;
   // Limit overlapping bursts, and keep the active objects and aim on top.
