@@ -1,0 +1,10 @@
+Package {
+    name: "thirty-terns"
+    src: "."
+    caps: []
+    test_caps: []
+    ffi: Ffi {
+        symbols: ["tern_*", "canvas_*", "dom_*", "storage_*"]
+        common: Link { ld_flags: ["--allow-undefined"] }
+    }
+}

@@ -1,0 +1,57 @@
+namespace terns
+
+test "The island splits the lane and the Narrows swap banks" {
+    assert collision(ISLANDS, MID, 367.0)
+    assert !collision(ISLANDS, MID - 112.0, 367.0)
+    assert !collision(ISLANDS, MID + 112.0, 367.0)
+    assert collision(NARROWS, 150.0, 397.0)
+    assert !collision(NARROWS, 270.0, 397.0)
+    assert !collision(NARROWS, 150.0, 229.0)
+    assert collision(NARROWS, 270.0, 229.0)
+    assert collision(CROSSWIND, 380.0, 361.0)
+    assert collision(CROSSWIND, 40.0, 172.0)
+}
+
+test "A late arrival still counts once and its ripple gets to finish" {
+    let f = Flight { aloft: 1, landed: 29, ticks: 1500 }
+    for bird in mut f.birds { bird.state = LANDED }
+    f.birds[29] = Bird { x: MID, y: HOME + 0.6 }
+    assert advance(mut f, DT)
+    assert f.aloft == 1
+    assert advance(mut f, DT)
+    assert f.landed == 30
+    assert f.aloft == 0
+    assert advance(mut f, 0.2)
+    assert !advance(mut f, 0.13)
+    assert f.landed == 30
+    assert f.ticks == 1502
+}
+
+test "A final collision or wide crossing ends even with no landings" {
+    for point in [Point { x: MID, y: 350.0 }, Point { x: MID + GATE + 2.0, y: HOME + 0.1 }] {
+        let f = Flight { aloft: 1 }
+        for bird in mut f.birds { bird.state = LOST }
+        f.birds[0] = Bird { x: point.x, y: point.y }
+        assert advance(mut f, DT)
+        assert f.aloft == 0
+        assert f.landed == 0
+        assert advance(mut f, 0.2)
+        assert !advance(mut f, 0.13)
+        assert f.ticks == 1
+    }
+}
+
+test "A drag only pushes nearby birds and spends one stroke" {
+    let f = Flight {}
+    launch(mut f, ISLANDS)
+    let near = f.birds[0]
+    let far = f.birds[29]
+    begin_stroke(mut f, near.x, near.y)
+    stroke(mut f, near.x - 180.0, near.y)
+    assert f.birds[0].vx < near.vx
+    assert f.birds[29].vx == far.vx
+    assert f.trails[f.pen].budget == 0.0
+    let pushed = f.birds[0].vx
+    stroke(mut f, near.x + 180.0, near.y)
+    assert f.birds[0].vx == pushed
+}

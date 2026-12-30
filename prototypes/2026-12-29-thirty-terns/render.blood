@@ -1,0 +1,270 @@
+namespace terns
+
+// Colors use 0xRRGGBBAA. The host forwards these primitives to Canvas 2D.
+extern service Canvas {
+    fn save() = "canvas_save"
+    fn restore() = "canvas_restore"
+    fn translate(x: f64, y: f64) = "canvas_translate"
+    fn rotate(angle: f64) = "canvas_rotate"
+    fn scale(x: f64, y: f64) = "canvas_scale"
+    fn alpha(a: f64) = "canvas_alpha"
+    fn begin() = "canvas_begin"
+    fn move_to(x: f64, y: f64) = "canvas_move"
+    fn line(x: f64, y: f64) = "canvas_line"
+    fn quad(x: f64, y: f64, u: f64, v: f64) = "canvas_quad"
+    fn curve(a: f64, b: f64, c: f64, d: f64, x: f64, y: f64) = "canvas_curve"
+    fn close() = "canvas_close"
+    fn clip() = "canvas_clip"
+    fn ellipse(x: f64, y: f64, rx: f64, ry: f64) = "canvas_ellipse"
+    fn fill(color: u32) = "canvas_fill"
+    fn stroke(color: u32, width: f64) = "canvas_stroke"
+    fn dash(length: f64, gap: f64) = "canvas_dash"
+    fn linear(x: f64, y: f64, u: f64, v: f64) = "canvas_linear"
+    fn radial(x: f64, y: f64, radius: f64) = "canvas_radial"
+    fn stop(at: f64, color: u32) = "canvas_stop"
+    fn gradient(x: f64, y: f64, width: f64, height: f64) = "canvas_gradient"
+}
+
+priv fn dot(x: f64, y: f64, radius: f64, color: u32) needs { Canvas } {
+    Canvas.begin()
+    Canvas.ellipse(x, y, radius, radius)
+    Canvas.fill(color)
+}
+
+priv fn water() needs { Canvas } {
+    Canvas.linear(0.0, 0.0, 0.0, H)
+    Canvas.stop(0.0, 0x26797dff)
+    Canvas.stop(0.56, 0x105c73ff)
+    Canvas.stop(1.0, 0x103d5cff)
+    Canvas.gradient(0.0, 0.0, W, H)
+    Canvas.radial(MID, 0.0, 152.0)
+    Canvas.stop(0.0, 0xffdb829c)
+    Canvas.stop(1.0, 0xffce7400)
+    Canvas.gradient(0.0, 0.0, W, 152.0)
+}
+
+priv fn inlet() needs { Canvas } {
+    Canvas.save()
+    Canvas.dash(5.0, 6.0)
+    Canvas.begin()
+    Canvas.move_to(MID - GATE, HOME)
+    Canvas.line(MID + GATE, HOME)
+    Canvas.stroke(0xffe49aff, 2.6)
+    Canvas.restore()
+    for side in [-1.0f64, 1.0] {
+        Canvas.begin()
+        Canvas.move_to(MID + side * GATE, HOME)
+        Canvas.line(MID + side * 104.0, 54.0)
+        Canvas.line(MID + side * 143.0, 59.0)
+        Canvas.line(MID + side * 180.0, 40.0)
+        Canvas.line(MID + side * 212.0, 42.0)
+        Canvas.stroke(0xffda93ff, 4.0)
+        Canvas.line(MID + side * 212.0, 0.0)
+        Canvas.line(MID + side * 66.0, 0.0)
+        Canvas.fill(0x67927dff)
+        let x = MID + side * GATE
+        dot(x, HOME, 14.0, 0xffce6555)
+        dot(x, HOME, 8.0, 0x173c45ff)
+        dot(x, HOME, 6.5, 0xffb649ff)
+        dot(x, HOME, 3.5, 0xfffbd5ff)
+    }
+}
+
+// A warm rim follows the collision profile exactly. Only the rock in
+// the middle mirrors its outline back up the other side.
+priv fn contour(profile: [(f64, f64)], origin: f64, side: f64) needs { Canvas } {
+    Canvas.begin()
+    for (y, width) in profile { Canvas.line(origin + side * width, y) }
+    if origin == MID {
+        for j in 1..profile.len() {
+            let (y, width) = profile[profile.len() - j - 1]
+            Canvas.line(origin - side * width, y)
+        }
+        Canvas.close()
+    }
+}
+
+priv fn cliff(profile: [(f64, f64)], origin: f64, side: f64) needs { Canvas } {
+    let widest: f64 = 0.0
+    let center: f64 = 0.0
+    for (y, width) in profile {
+        if width > widest {
+            widest = width
+            center = y
+        }
+    }
+    contour(profile, origin, side)
+    Canvas.fill(0xac6553ff)
+    Canvas.save()
+    Canvas.clip()
+    Canvas.begin()
+    Canvas.move_to(origin, 0.0)
+    Canvas.line(W, 0.0)
+    Canvas.line(W, H)
+    Canvas.line(origin + side * widest * 0.85, H)
+    Canvas.fill(0x734353ff)
+    Canvas.translate(origin * 0.29, center * 0.29 - 4.0)
+    Canvas.scale(0.71, 0.71)
+    contour(profile, origin, side)
+    Canvas.fill(0x553748ff)
+    Canvas.restore()
+    contour(profile, origin, side)
+    Canvas.stroke(0xffc189ff, 3.0)
+}
+
+priv fn lane(x: f64, y: f64, angle: f64) needs { Canvas } {
+    Canvas.save()
+    Canvas.translate(x, y)
+    Canvas.rotate(angle)
+    Canvas.begin()
+    Canvas.move_to(-9.0, 0.0)
+    Canvas.line(0.0, -7.0)
+    Canvas.line(9.0, 0.0)
+    Canvas.stroke(0xace4da68, 2.5)
+    Canvas.restore()
+}
+
+priv fn weather(side: f64, t: f64, quiet: bool) needs { Canvas } {
+    let a = front_y(side, 0.0, t)
+    let b = front_y(side, W, t)
+    Canvas.begin()
+    Canvas.move_to(0.0, a - BAND)
+    Canvas.line(W, b - BAND)
+    Canvas.line(W, b + BAND)
+    Canvas.line(0.0, a + BAND)
+    Canvas.fill(0x8487dd66)
+    Canvas.stroke(0xb6dbff80, 1.5)
+    let shift = if quiet { 0.0 } else { t * 40.0 * side }
+    for i in 0..5 {
+        let x = (i.to_f64() * 105.0 + shift).rem_euclid(525.0) - 52.0
+        let y = front_y(side, x, t)
+        Canvas.begin()
+        Canvas.move_to(x - side * 15.0, y)
+        Canvas.line(x + side * 14.0, y)
+        Canvas.stroke(0xc4e4fdad, 2.0)
+        Canvas.begin()
+        Canvas.move_to(x + side * 5.0, y - 7.0)
+        Canvas.line(x + side * 14.0, y)
+        Canvas.line(x + side * 5.0, y + 7.0)
+        Canvas.stroke(0xd4eeffff, 2.4)
+    }
+}
+
+priv fn coast(route: u32, t: f64, quiet: bool) needs { Canvas } {
+    water()
+    if route == NARROWS {
+        cliff(BEND_LEFT, 0.0, 1.0)
+        cliff(BEND_RIGHT, W, -1.0)
+        lane(257.0, 445.0, 0.45)
+        lane(215.0, 312.0, -0.65)
+        lane(158.0, 191.0, 0.3)
+    } else if route == CROSSWIND {
+        weather(1.0, t, quiet)
+        weather(-1.0, t, quiet)
+        cliff(GALE_LEFT, 0.0, 1.0)
+        cliff(GALE_RIGHT, W, -1.0)
+    } else {
+        cliff(BANK, 0.0, 1.0)
+        cliff(BANK, W, -1.0)
+        cliff(ROCK, MID, -1.0)
+        lane(MID - 112.0, 358.0, 0.0)
+        lane(MID + 112.0, 358.0, 0.0)
+    }
+    inlet()
+}
+
+priv fn gust(trail: Trail, t: f64, quiet: bool) needs { Canvas } {
+    let age = (t - trail.stamp) / 0.48
+    if age >= 1.0 || trail.count < 2 { return }
+    let head = trail.points[trail.count - 1]
+    let prev = trail.points[trail.count - 2]
+    let angle = (head.y - prev.y).atan2(head.x - prev.x)
+    let drift = if quiet { 0.0 } else { age * 14.0 }
+    Canvas.save()
+    Canvas.alpha(1.0 - age)
+    Canvas.translate(angle.cos() * drift, angle.sin() * drift)
+    Canvas.begin()
+    for i in 0..trail.count {
+        let p = trail.points[i]
+        Canvas.line(p.x, p.y)
+    }
+    Canvas.stroke(0x6cfad33d, 9.0)
+    Canvas.stroke(0xa2ffe3ff, 3.0)
+    Canvas.translate(head.x, head.y)
+    Canvas.rotate(angle)
+    Canvas.begin()
+    Canvas.move_to(-(STROKE - trail.budget).min(32.0), -4.0)
+    Canvas.curve(-10.0, -6.0, 6.0, -4.0, 2.0, -12.0)
+    Canvas.quad(-1.0, -17.0, -5.0, -12.0)
+    Canvas.stroke(0xa2ffe3ff, 2.0)
+    Canvas.restore()
+}
+
+priv fn tern(b: Bird, t: f64, quiet: bool) needs { Canvas } {
+    let phase = b.phase + t * (7.0 + 0.65 * b.phase.sin())
+    let beat = if quiet { 0.4 } else { phase.sin() }
+    let span = 11.6 + 1.1 * beat
+    let sweep = 3.5 - 3.3 * beat
+    Canvas.save()
+    Canvas.translate(b.x, b.y)
+    Canvas.rotate(b.vx.atan2(-b.vy))
+    Canvas.scale(1.0 - (b.vx.abs() / 86.0).min(1.0) * 0.16, 1.0)
+    Canvas.begin()
+    for side in [-1.0f64, 1.0] {
+        Canvas.move_to(0.0, -2.0)
+        Canvas.quad(5.0 * side, -7.0, span * side, sweep)
+        Canvas.quad(6.0 * side, -1.0, 4.0 * side, 1.0)
+        Canvas.line(0.0, 3.0)
+        Canvas.close()
+    }
+    Canvas.move_to(0.0, -6.0)
+    Canvas.quad(-3.5, -4.0, -1.5, 3.0)
+    Canvas.line(-3.4, 9.0)
+    Canvas.line(0.0, 5.6)
+    Canvas.line(3.4, 9.0)
+    Canvas.line(1.5, 3.0)
+    Canvas.quad(3.5, -4.0, 0.0, -6.0)
+    Canvas.stroke(0x103246a6, 1.25)
+    Canvas.fill(if b.lift > 0.2 { 0xffda72ff } else { 0xfffdf0ff })
+    dot(0.0, -4.5, 1.85, 0x0c2430ff)
+    Canvas.begin()
+    Canvas.move_to(0.0, -9.0)
+    Canvas.line(-1.5, -5.0)
+    Canvas.line(1.5, -5.0)
+    Canvas.fill(0xff8b37ff)
+    Canvas.restore()
+}
+
+priv fn ripple(b: Bird, t: f64, quiet: bool) needs { Canvas } {
+    let age = (t - b.resolved) / RIPPLE
+    if age >= 1.0 { return }
+    Canvas.save()
+    Canvas.alpha(1.0 - age)
+    Canvas.translate(b.x, b.y)
+    Canvas.begin()
+    if b.state == LANDED {
+        let radius = if quiet { 8.0 } else { 4.0 + 9.0 * age }
+        Canvas.ellipse(0.0, -2.0, radius, radius * 0.65)
+        Canvas.stroke(0xffeb98ff, 2.4)
+    } else {
+        Canvas.move_to(-4.0, -4.0)
+        Canvas.line(4.0, 4.0)
+        Canvas.move_to(-4.0, 4.0)
+        Canvas.line(4.0, -4.0)
+        Canvas.stroke(0xff9875ff, 2.8)
+    }
+    Canvas.restore()
+}
+
+priv fn paint(f: Flight, quiet: bool) needs { Canvas } {
+    let now = f.ticks.to_f64() * DT
+    coast(f.route, now, quiet)
+    let t = now + f.carry
+    for trail in f.trails { gust(trail, t, quiet) }
+    for b in f.birds {
+        if b.state != FLYING { ripple(b, t, quiet) }
+    }
+    for b in f.birds {
+        if b.state == FLYING { tern(b, t, quiet) }
+    }
+}

@@ -1,0 +1,109 @@
+namespace terns
+
+// The browser decodes borrowed UTF-8 slices synchronously. Only these
+// operations and the drawing primitives in render.blood cross into JS.
+extern service Page {
+    fn text(id: [u8], value: [u8]) = "dom_text"
+    fn show(id: [u8], visible: bool) = "dom_show"
+    fn style(id: [u8], name: [u8], enabled: bool) = "dom_class"
+    fn focus(id: [u8]) = "dom_focus"
+    fn read(key: [u8]) -> u32 = "storage_read"
+    fn write(key: [u8], value: u32) = "storage_write"
+}
+
+priv fn name(route: u32) -> str {
+    if route == NARROWS { return "Narrows" }
+    if route == CROSSWIND { return "Crosswind" }
+    "Islands"
+}
+
+priv fn guide(route: u32) -> str {
+    if route == ISLANDS { return "Drag to split, then reunite between the lights." }
+    if route == NARROWS { return "Drag the outer birds inward through each bend." }
+    if route == CROSSWIND { return "Drag against the arrows as birds enter each band." }
+    "Guide all 30 between the lights. Drag near the birds."
+}
+
+priv fn controls(visible: bool) needs { Page } {
+    Page.show("count", visible)
+    Page.show("restart", visible)
+    Page.show("route", visible)
+}
+
+priv fn counter(n: u32) needs { Page } {
+    Page.text("count", "$n / $COUNT landed")
+}
+
+priv fn finish(f: Flight) needs { Page } {
+    let route = name(f.route)
+    let key = if f.route == NARROWS { "thirty-terns:narrows" }
+        else if f.route == CROSSWIND { "thirty-terns:crosswind" }
+        else { "thirty-terns:islands" }
+    let best = Page.read(key)
+    if best > COUNT || best < f.landed { best = f.landed }
+    Page.write(key, best)
+    controls(false)
+    Page.text("record", "$route · Best $best / $COUNT")
+    Page.text("result", "${f.landed} of $COUNT landed")
+    Page.style("panel", "perfect", f.landed == COUNT)
+    Page.style("panel", "done", true)
+    Page.show("finish", true)
+    Page.show("panel", true)
+    Page.focus("retry")
+}
+
+@export("tern_size")
+pub fn state_size() -> u32 { std.mem.size_of<Flight>().to_u32() }
+
+// Values come from the native HTML buttons. Zero opens the chooser and
+// four repeats the current course. A preview never starts the frame loop.
+@export("tern_open")
+pub fn open(mut f: Flight, action: u32) -> bool needs { Page } {
+    let route = if action == 4 { f.route } else { action }
+    launch(mut f, route)
+    let playing = route != 0
+    counter(0)
+    controls(playing)
+    Page.style("panel", "done", false)
+    Page.style("panel", "perfect", false)
+    Page.show("panel", !playing)
+    Page.show("finish", false)
+    Page.text("hint", guide(route))
+    if playing { Page.text("route", name(route)) }
+    playing
+}
+
+@export("tern_down")
+pub fn down(mut f: Flight, x: f64, y: f64) {
+    if f.route != 0 { begin_stroke(mut f, x, y) }
+}
+
+@export("tern_move")
+pub fn drag(mut f: Flight, x: f64, y: f64) { stroke(mut f, x, y) }
+
+@export("tern_up")
+pub fn release(mut f: Flight) { f.dragging = 0 }
+
+@export("tern_pause")
+pub fn pause(mut f: Flight) {
+    f.previous = -1.0
+    f.dragging = 0
+}
+
+@export("tern_draw")
+pub fn draw(f: Flight, quiet: bool) needs { Canvas } { paint(f, quiet) }
+
+@export("tern_frame")
+pub fn frame(mut f: Flight, now: f64, quiet: bool) -> bool needs { Page, Canvas } {
+    let before = f.landed
+    let delta = if f.previous < 0.0 { 0.0 } else { (now - f.previous) / 1000.0 }
+    f.previous = now
+    let running = advance(mut f, delta)
+    paint(f, quiet)
+    if f.landed != before { counter(f.landed) }
+    if !running {
+        f.dragging = 0
+        finish(f)
+    }
+    running
+}

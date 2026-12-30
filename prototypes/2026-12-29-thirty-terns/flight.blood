@@ -1,0 +1,258 @@
+namespace terns
+
+priv const COUNT: u32 = 30
+priv const W: f64 = 420.0
+priv const H: f64 = 700.0
+priv const MID: f64 = 210.0
+priv const HOME: f64 = 84.0
+priv const GATE: f64 = 80.0
+priv const DT: f64 = 1.0 / 60.0
+priv const RIPPLE: f64 = 0.32
+priv const REACH: f64 = 82.0
+priv const STROKE: f64 = 108.0
+priv const BAND: f64 = 45.0
+
+priv const ISLANDS: u32 = 1
+priv const NARROWS: u32 = 2
+priv const CROSSWIND: u32 = 3
+priv const FLYING: u32 = 0
+priv const LANDED: u32 = 1
+priv const LOST: u32 = 2
+
+@repr(C) @derive(Copy)
+pub struct Point {
+    x: f64 = 0.0
+    y: f64 = 0.0
+}
+
+@repr(C) @derive(Copy)
+pub struct Bird {
+    x: f64 = 0.0
+    y: f64 = 0.0
+    vx: f64 = 0.0
+    vy: f64 = -32.0
+    ax: f64 = 0.0
+    ay: f64 = 0.0
+    phase: f64 = 0.0
+    lift: f64 = 0.0
+    state: u32 = FLYING
+    resolved: f64 = 0.0
+}
+
+// Each sample consumes at least two units of the 108-unit wind stroke.
+@repr(C) @derive(Copy)
+pub struct Trail {
+    points: [Point; 56] = [Point {}; 56]
+    count: u64 = 0
+    budget: f64 = STROKE
+    stamp: f64 = 0.0
+}
+
+@repr(C)
+pub struct Flight {
+    birds: [Bird; 30] = [Bird {}; 30]
+    trails: [Trail; 6] = [Trail {}; 6]
+    pen: u64 = 0
+    dragging: u32 = 0
+    route: u32 = ISLANDS
+    aloft: u32 = COUNT
+    landed: u32 = 0
+    ticks: u32 = 0
+    carry: f64 = 0.0
+    previous: f64 = -1.0
+}
+
+// The same profiles drive the outline and the collision test. Rows are
+// (height, width from the bank) in the portrait coordinate system.
+priv const ROCK: [(f64, f64); 7] = [
+    (274.0, 0.0), (299.0, 36.0), (331.0, 59.0), (367.0, 66.0), (400.0, 53.0), (424.0, 29.0), (444.0, 0.0)
+]
+priv const BANK: [(f64, f64); 8] = [
+    (228.0, 0.0), (255.0, 24.0), (293.0, 28.0), (335.0, 49.0), (365.0, 51.0), (388.0, 35.0), (435.0, 30.0), (481.0, 0.0)
+]
+priv const BEND_LEFT: [(f64, f64); 11] = [
+    (168.0, 0.0), (228.0, 28.0), (254.0, 22.0), (296.0, 55.0), (337.0, 123.0), (368.0, 173.0),
+    (397.0, 182.0), (420.0, 157.0), (462.0, 77.0), (489.0, 51.0), (525.0, 0.0)
+]
+priv const BEND_RIGHT: [(f64, f64); 11] = [
+    (111.0, 0.0), (136.0, 63.0), (166.0, 97.0), (201.0, 167.0), (229.0, 188.0), (257.0, 171.0),
+    (288.0, 103.0), (331.0, 62.0), (381.0, 48.0), (425.0, 59.0), (475.0, 0.0)
+]
+priv const GALE_LEFT: [(f64, f64); 7] = [
+    (108.0, 0.0), (130.0, 69.0), (151.0, 102.0), (172.0, 109.0), (194.0, 89.0), (212.0, 45.0), (229.0, 0.0)
+]
+priv const GALE_RIGHT: [(f64, f64); 6] = [
+    (275.0, 0.0), (302.0, 46.0), (329.0, 88.0), (361.0, 108.0), (388.0, 78.0), (415.0, 0.0)
+]
+
+priv fn width_at(profile: [(f64, f64)], y: f64) -> f64 {
+    for i in 1..profile.len() {
+        let (a, u) = profile[i - 1]
+        let (b, v) = profile[i]
+        if a <= y && y <= b { return u + (v - u) * (y - a) / (b - a) }
+    }
+    -10.0
+}
+
+priv fn collision(route: u32, x: f64, y: f64) -> bool {
+    if route == NARROWS {
+        return x < width_at(BEND_LEFT, y) + 3.0 || W - x < width_at(BEND_RIGHT, y) + 3.0
+    }
+    if route == CROSSWIND {
+        return x < width_at(GALE_LEFT, y) + 3.0 || W - x < width_at(GALE_RIGHT, y) + 3.0
+    }
+    let offset = (x - MID).abs()
+    offset < width_at(ROCK, y) + 3.0 || MID - offset < width_at(BANK, y) + 3.0
+}
+
+priv fn launch(mut f: Flight, route: u32) {
+    f = Flight { route }
+    for i in 0..30 {
+        let col = (i % 6).to_f64()
+        let row = i / 6
+        let jitter: f64 = if row % 2 == 1 { 4.0 } else { -4.0 }
+        let n = i.to_f64()
+        f.birds[i] = Bird {
+            x: MID + (col - 2.5) * 29.0 + jitter + 3.0 * (n * 7.0).sin()
+            y: 546.0 + row.to_f64() * 20.0 + (col - 2.5).abs() * 7.0 + 4.0 * (n * 5.0).cos()
+            vx: 2.0 * n.cos()
+            phase: n * 2.4
+        }
+    }
+}
+
+
+// The crosswind arrows and the force both track this moving line.
+priv fn front_y(side: f64, x: f64, t: f64) -> f64 {
+    let y: f64 = if side > 0.0 { 441.0 } else { 258.0 }
+    y + 14.0 * (t * 0.9 + side).sin() + side * (x - MID) * 0.08
+}
+
+priv fn begin_stroke(mut f: Flight, x: f64, y: f64) {
+    if f.aloft == 0 { return }
+    f.pen = (f.pen + 1) % f.trails.len()
+    f.trails[f.pen].points[0] = Point { x, y }
+    f.trails[f.pen].count = 1
+    f.trails[f.pen].budget = STROKE
+    f.dragging = 1
+}
+
+// Sample by distance along a stroke so a fast swipe and a stream of
+// shorter moves both apply local wind with the same finite reach.
+priv fn stroke(mut f: Flight, x: f64, y: f64) {
+    if f.dragging == 0 || f.aloft == 0 { return }
+    let k = f.pen
+    let n = f.trails[k].count
+    let budget = f.trails[k].budget
+    if budget <= 0.0 || n == 0 || n >= f.trails[k].points.len() { return }
+    let start = f.trails[k].points[n - 1]
+    let dx = x - start.x
+    let dy = y - start.y
+    let length = dx.hypot(dy)
+    if length < 2.0 { return }
+    let distance = budget.min(length)
+    let steps = (distance / 5.0).ceil()
+    for bird in mut f.birds {
+        if bird.state != FLYING { continue }
+        let weight: f64 = 0.0
+        for j in 0..steps.to_u64() {
+            let along = (j.to_f64() + 0.5) / steps * distance / length
+            let u = bird.x - start.x - along * dx
+            let v = bird.y - start.y - along * dy
+            let local = (1.0 - (u * u + v * v) / (REACH * REACH)).max(0.0)
+            weight += local * local
+        }
+        if weight == 0.0 { continue }
+        let push = weight / steps * distance / length
+        bird.vx = (bird.vx + dx * push * 1.7).clamp(-135.0, 135.0)
+        bird.vy = (bird.vy + dy * push * 0.9).clamp(-86.0, -4.0)
+        bird.lift = (bird.lift + length * push / 36.0).min(1.0)
+    }
+    f.trails[k].points[n] = Point {
+        x: start.x + dx * distance / length
+        y: start.y + dy * distance / length
+    }
+    f.trails[k].count += 1
+    f.trails[k].budget -= distance
+    f.trails[k].stamp = f.ticks.to_f64() * DT
+}
+
+priv fn steer(f: Flight, i: u64, t: f64) -> (f64, f64) {
+    let b = f.birds[i]
+    let side = b.x - MID
+    let off = side.abs()
+    let ax = -1.4 * b.vx + 5.0 * (2.1 * t + b.phase).sin()
+    let ay = 2.0 * (-32.0 - b.vy) + 4.0 * (2.5 * t + b.phase).cos()
+    if f.route == ISLANDS && b.y > 352.0 && b.y < 522.0 {
+        let near = ((b.y - 352.0) * std.f64.PI / 170.0).sin()
+        ax += 23.0 * near * (side / 48.0).clamp(-1.0, 1.0) * ((121.0 - off) / 50.0).clamp(0.0, 1.0)
+    }
+    if f.route == CROSSWIND {
+        for direction in [1.0f64, -1.0] {
+            let d = (b.y - front_y(direction, b.x, t)) / BAND
+            let force: f64 = if direction > 0.0 { 73.0 } else { -83.0 }
+            if d.abs() < 1.0 { ax += force * (1.0 - d * d) }
+        }
+    }
+    if b.y < 272.0 { ax -= side * 0.068 }
+    if off > 123.0 && b.y < 560.0 && b.y > 305.0 { ax -= side.signum() * (off - 123.0) * 0.8 }
+    if off > 170.0 { ax -= side.signum() * (off - 170.0) * 3.0 }
+
+    // Match nearby headings but keep wing room.
+    for j in 0..f.birds.len() {
+        let other = f.birds[j]
+        if j == i || other.state != FLYING { continue }
+        let x = other.x - b.x
+        let y = other.y - b.y
+        let d2 = x * x + y * y
+        if d2 > 55.0 * 55.0 { continue }
+        let local = 1.0 - d2 / (55.0 * 55.0)
+        let space = if d2 < 24.0 * 24.0 { 3.4 * (24.0 / (d2 + 0.1).sqrt() - 1.0) } else { 0.0 }
+        ax += x * (0.055 * local - space) + 0.09 * local * (other.vx - b.vx)
+        ay += y * (0.04 * local - space) + 0.07 * local * (other.vy - b.vy)
+    }
+    (ax, ay)
+}
+
+priv fn step(mut f: Flight) {
+    f.ticks += 1
+    let t = f.ticks.to_f64() * DT
+    // Read every heading before moving any bird. Resolved birds stay in
+    // their original slots, so each can score and emit a ripple only once.
+    for i in 0..f.birds.len() {
+        if f.birds[i].state != FLYING { continue }
+        let (ax, ay) = steer(f, i, t)
+        f.birds[i].ax = ax
+        f.birds[i].ay = ay
+    }
+    for b in mut f.birds {
+        if b.state != FLYING { continue }
+        b.vx += b.ax * DT
+        b.vy = (b.vy + b.ay * DT).min(-4.0)
+        b.x = (b.x + b.vx * DT).clamp(10.0, W - 10.0)
+        b.y += b.vy * DT
+        b.lift = (b.lift - DT * 1.5).max(0.0)
+        let hit = collision(f.route, b.x, b.y)
+        if hit || b.y <= HOME {
+            b.resolved = t
+            f.aloft -= 1
+            if !hit && (b.x - MID).abs() <= GATE {
+                b.state = LANDED
+                f.landed += 1
+            } else {
+                b.state = LOST
+            }
+        }
+    }
+}
+
+priv fn advance(mut f: Flight, delta: f64) -> bool {
+    f.carry += delta.clamp(0.0, 0.25)
+    while f.aloft > 0 && f.carry >= DT {
+        step(mut f)
+        f.carry -= DT
+    }
+    // Once every bird resolves, the same accumulator keeps the final
+    // effect moving even though physics has stopped.
+    f.aloft > 0 || f.carry < RIPPLE
+}
