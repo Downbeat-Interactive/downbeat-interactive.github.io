@@ -70,12 +70,12 @@ priv fn inlet() needs { Canvas } {
     }
 }
 
-// A warm rim follows the collision profile exactly. Only the rock in
-// the middle mirrors its outline back up the other side.
+// A warm rim follows the collision profile. Offshore rocks mirror their
+// silhouette on both sides. Banks finish at the edge of the chart.
 priv fn contour(profile: [(f64, f64)], origin: f64, side: f64) needs { Canvas } {
     Canvas.begin()
     for (y, width) in profile { Canvas.line(origin + side * width, y) }
-    if origin == MID {
+    if origin > 0.0 && origin < W {
         for j in 1..profile.len() {
             let (y, width) = profile[profile.len() - j - 1]
             Canvas.line(origin - side * width, y)
@@ -152,7 +152,27 @@ priv fn weather(side: f64, t: f64, quiet: bool) needs { Canvas } {
 
 priv fn coast(route: u32, t: f64, quiet: bool) needs { Canvas } {
     water()
-    if route == NARROWS {
+    if route == HEADLAND {
+        cliff(CAPE, 0.0, 1.0)
+        lane(231.0, 420.0, 0.35)
+        lane(237.0, 255.0, -0.18)
+    } else if route == NEEDLES {
+        cliff(SPIRE, SPIRE_X, -1.0)
+        Canvas.save()
+        Canvas.translate(0.0, -STAGGER)
+        cliff(SPIRE, W - SPIRE_X, -1.0)
+        Canvas.restore()
+        lane(91.0, 370.0, 0.0)
+        lane(MID, 337.0, 0.0)
+        lane(329.0, 298.0, 0.0)
+    } else if route == BREAKWATER {
+        cliff(SPINE, MID, -1.0)
+        cliff(WEST_WALL, 0.0, 1.0)
+        cliff(EAST_WALL, W, -1.0)
+        lane(121.0, 307.0, 0.77)
+        lane(304.0, 243.0, -0.78)
+        lane(MID, 169.0, 0.0)
+    } else if route == NARROWS {
         cliff(BEND_LEFT, 0.0, 1.0)
         cliff(BEND_RIGHT, W, -1.0)
         lane(257.0, 445.0, 0.45)

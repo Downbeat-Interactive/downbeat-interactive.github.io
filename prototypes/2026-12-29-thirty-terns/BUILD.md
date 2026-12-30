@@ -26,7 +26,7 @@ sha256sum terns.wasm
 ```
 
 Expected SHA-256 for this source and toolchain is
-`75646ef1accdefbde4dea7b44e530e9d5538befcb24f40a090c0bd8dc04c1081`.
+`3ed61a3392202cd0d78af941fb11a42211ee1a4ddc9868e1db6a64d9005d77d2`.
 Use the VM for unit tests. The manifest passes `--allow-undefined` to the
 WebAssembly linker so the browser can supply the declared imports.
 
@@ -38,7 +38,23 @@ WebAssembly linker so the browser can supply the declared imports.
 - `web.blood` owns play, retry, route choice, labels and per-route bests.
 - `host.js` loads Wasm, binds Canvas, DOM and storage, fits the viewport
   and forwards browser input and animation frames. `index.html` supplies
-  the accessible controls, static route icons and layout.
-- With no gusts, expect 12 on Islands, 9 on Narrows and 13 on Crosswind.
-  To test a delayed finish, drag back against the flock near the lights.
-  Try a lower score after retry and check that the best survives a reload.
+  the controls, full-course preview layout and result panel.
+
+## Play checks
+
+Use the arrows to preview a crossing, then choose **Fly**. After a flight,
+retry or go directly to the next crossing. During flight the course name
+opens its preview. Escape does the same and R retries the current flight.
+
+| Crossing | Steering problem | Landed without gusts |
+| --- | --- | ---: |
+| 1 · Headland | Nudge the near wing around the cape | 20 |
+| 2 · Crosswind | Counter each moving wind band | 13 |
+| 3 · Narrows | Funnel opposite edges through two bends | 9 |
+| 4 · Needles | Peel off both wings and protect the middle lane | 16 |
+| 5 · Islands | Split the flock and bring it back together | 12 |
+| 6 · Breakwater | Turn each group inward at a different point | 6 |
+
+Aim for 30 on each crossing. Drag against the flock near the lights to
+test delayed arrivals. After retrying with a lower score, reload and use
+the arrows to check that each best stayed with the correct course.

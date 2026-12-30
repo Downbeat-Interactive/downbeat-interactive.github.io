@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Thirty Terns | Downbeat Interactive</title>
-  <meta name="description" content="Drag gusts through a migrating flock. Guide thirty terns between the lights through islands, narrow passages and crosswinds.">
+  <meta name="description" content="Six crossings, thirty terns. Drag a local gust to steer the flock between the lights.">
   <style>
     * { box-sizing: border-box; }
     body {
@@ -21,13 +21,14 @@
       user-select: none;
       -webkit-user-select: none;
     }
-    main, header, header div, footer { display: flex; align-items: center; }
+    main, header, header div, footer, #guide, #browse, #actions { display: flex; align-items: center; }
     main { height: 100%; flex-direction: column; justify-content: center; gap: clamp(8px, 1.8vh, 18px); }
-    header { width: var(--w, 100%); justify-content: space-between; font-variant-numeric: tabular-nums; }
+    header { width: max(min(100%, 290px), var(--w, 100%)); min-height: 26px; justify-content: space-between; font-variant-numeric: tabular-nums; }
     h1 { font: bold clamp(21px, min(6.6vw, 4.4vh), 38px)/1 Georgia, serif; letter-spacing: -.04em; margin: 0; }
     em { color: #ffcf78; }
     header div { gap: .9em; font-weight: 700; }
-    #count { white-space: nowrap; }
+    #count, #best { white-space: nowrap; }
+    #best { color: #bff6e4; font-size: .94em; }
     section { position: relative; width: var(--w); height: var(--h); flex: none; }
     canvas {
       display: block;
@@ -40,7 +41,9 @@
       cursor: crosshair;
       -webkit-touch-callout: none;
     }
-    footer { font-size: .95em; color: #d2ebdd; justify-content: center; gap: .7em; }
+    footer { width: 100%; flex-direction: column; gap: .6em; }
+    #guide { font-size: .95em; color: #d2ebdd; justify-content: center; gap: .7em; }
+    #hint { text-wrap: balance; }
     footer svg { flex: none; width: 1.8em; color: #9be8d5; }
     [hidden] { display: none !important; }
     button {
@@ -80,76 +83,71 @@
       background: #ffcf780c;
     }
     #route::after { content: " ▾"; }
+    .preview canvas { pointer-events: none; }
+    #browse { width: min(100%, 28em); gap: .5em; justify-content: center; }
+    #browse button { min-width: 44px; min-height: 44px; }
+    #previous, #forward {
+      color: #ffcf78;
+      background: #174052;
+      border: 1px solid #9be8d544;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+    }
+    #browse button:disabled { opacity: .32; cursor: default; }
+    #browse button:not(:disabled):hover { filter: brightness(1.2); }
+    #browse svg { width: 20px; }
+    #title { display: grid; gap: .1em; text-align: center; flex: 1; }
+    #position { font-size: .82em; font-weight: 650; color: #bff6e4; }
+    #course { font: bold 1.45em/1.05 Georgia, serif; letter-spacing: -.025em; }
     #panel {
       position: absolute;
       inset: 0;
-      background: #041d282b;
+      background: radial-gradient(ellipse, #041c2af2 12%, #041d2899);
       border-radius: 15px;
       display: grid;
       justify-items: center;
       align-content: center;
-      gap: 1em;
+      gap: .75em;
     }
-    #panel.done { background: radial-gradient(ellipse, #041c2aee 12%, #041d2899); }
+    #record { color: #bff6e4; }
+    #result { text-align: center; font: bold clamp(28px, min(9vw, 7vh), 54px)/1.12 Georgia, serif; letter-spacing: -.025em; }
     #panel.perfect #result { color: #ffe297; }
-    #result { text-align: center; }
     @media (prefers-reduced-motion: no-preference) {
-      .done #result { animation: arrive .26s ease-out; }
+      #result { animation: arrive .26s ease-out; }
       @keyframes arrive { from { transform: translateY(.12em); opacity: .4; } }
     }
-    #finish, #routes { display: grid; justify-items: center; gap: .65em; }
-    #record { font-size: .92em; color: #bff6e4; }
-    #routes {
-      width: min(95%, 24em);
-      background: #082737f7;
-      border: 1px solid #aeeace70;
-      box-shadow: 0 9px 24px #00172455;
-      padding: 1em .7em .7em;
-      border-radius: 18px;
-    }
-    #routes span { font: bold 1.25em/1.1 Georgia, serif; }
-    #routes div { display: grid; gap: .42em; grid-template-columns: repeat(3, 1fr); width: 100%; }
-    #routes button {
-      display: grid;
-      justify-items: center;
-      gap: .45em;
-      padding: .3em .25em .65em;
-      font-weight: 700;
-      background: #164351;
-      border-radius: 11px;
-    }
-    #routes svg { width: 100%; border-radius: 8px; background: #12677a; }
-    #routes button:hover, #routes button:focus-visible { background: #246278; box-shadow: 0 0 0 2px #ffd579; }
-    #routes button:active, #retry:active { transform: translateY(1px); }
-    .done #routes { padding-block: .55em; background: #092834b8; }
-    .done #routes svg, .done #routes span { display: none; }
-    .done #routes button { min-height: 42px; padding-block: .45em; }
-    @media (max-width: 440px) {
-      #routes { font-size: clamp(13px, 3.55vw, 16px); }
-      footer { font-size: .86em; }
-      header div { gap: .55em; }
-    }
-    strong { font: bold clamp(28px, min(9vw, 7vh), 54px)/1.12 Georgia, serif; letter-spacing: -.025em; }
-    #retry {
-      font: bold 1.12em system-ui, sans-serif;
-      color: #172d33;
-      background: #ffcf78;
+    #actions { gap: .55em; justify-content: center; flex-wrap: wrap; }
+    #actions button, #fly {
+      font-weight: 750;
+      min-height: 44px;
+      padding: .7em 1.18em;
       border-radius: 3em;
-      padding: .75em 1.6em;
-      box-shadow: inset 0 -3px 0 #b17738, 0 4px 16px #01172855;
+      background: #ffcf78;
+      color: #172d33;
+      box-shadow: inset 0 -3px 0 #b17738;
     }
-    #retry:hover { background: #ffe3a2; }
+    #fly { font-size: 1.12em; margin-left: .25em; }
+    #actions #retry { color: #fff6da; background: #164351; box-shadow: inset 0 0 0 1px #9be8d581; }
+    #actions button:hover { filter: brightness(1.15); }
     #route:hover, #restart:hover { color: #fff4d5; }
+    @media (max-width: 440px) {
+      #guide { font-size: .86em; }
+      header div { gap: .55em; }
+      #actions button { padding-inline: .9em; }
+      #course { font-size: clamp(17px, 4.9vw, 22px); }
+      #fly { padding-inline: 1em; }
+    }
     @media (max-height: 460px) {
       body { padding-block: 6px; }
       main { gap: 6px; }
       h1 { font-size: 19px; }
-      footer { font-size: 12px; }
-      #routes { font-size: 13px; }
-      #panel, #finish { gap: .55em; }
+      #guide { font-size: 12px; }
+      footer { gap: 4px; }
+      #browse { font-size: 13px; }
+      #panel { gap: .55em; }
       #restart { font-size: 21px; height: 32px; margin-block: -6px; }
       #route { height: 36px; margin-block: -6px; }
-      #retry { padding: .55em 1.35em; }
     }
   </style>
 </head>
@@ -157,54 +155,41 @@
   <main>
     <header>
       <h1>Thirty <em>Terns</em></h1>
-      <div><span id="count" hidden></span>
-        <button id="restart" value="4" type="button" aria-label="Restart flight" title="Restart flight (R)" hidden>
+      <div><span id="best" hidden></span><span id="count" hidden></span>
+        <button id="restart" value="1" type="button" aria-label="Restart flight" title="Restart flight (R)" hidden>
           <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10A8.2 8.2 0 1 1 17 5.5L20 9M20 3v7h-7"/></svg>
         </button></div>
     </header>
-    <section>
+    <section id="chart" class="preview">
       <canvas width="420" height="700" aria-label="Tern migration" aria-describedby="guide"></canvas>
       <div id="panel" hidden>
-        <div id="finish" hidden>
-          <div id="record"></div>
-          <strong id="result" role="status"></strong>
-          <button id="retry" value="4" type="button" aria-describedby="result">Fly again</button>
-        </div>
-        <div id="routes" role="group" aria-label="Fly a route">
-          <span>Choose a route</span>
-          <div>
-            <button type="button" data-route="islands" value="1">
-              <svg viewBox="0 0 96 48" aria-hidden="true">
-                <path d="M22 0l16 10 20 1L77 0M19 48l21-11 17 1 20 10" fill="#aa6454"/>
-                <path d="M37 24l8-8 12 1 5 8-11 8-10-2z" fill="#bb745c"/><path d="M42 23l6-5 7 2 3 5-7 4-7-2z" fill="#553748"/>
-                <path d="M8 24C28 24 32 9 49 9S70 24 88 24M8 24C28 24 32 39 49 39S70 24 88 24" fill="none" stroke="#fff3c5" stroke-width="2" stroke-dasharray="3 3"/>
-              </svg>
-              Islands
-            </button>
-            <button type="button" data-route="narrows" value="2">
-              <svg viewBox="0 0 96 48" aria-hidden="true">
-                <path d="M0 0h54L43 14 27 26 19 25 8 14 0 13M43 48l13-19 11-8 12 2 8 13 9 4v8" fill="#b9745d"/>
-                <path d="M0 0h42L25 19 14 11 0 7M52 48l14-21 10 1 10 20" fill="#553748"/>
-                <path d="M5 22Q24 51 47 24T91 27" fill="none" stroke="#fff3c5" stroke-width="2.5" stroke-dasharray="3 3"/>
-              </svg>
-              Narrows
-            </button>
-            <button type="button" data-route="crosswind" value="3">
-              <svg viewBox="0 0 96 48" aria-hidden="true">
-                <path d="M22 0h20l-5 48H17M57 0h20l-5 48H52" fill="#839ddb"/>
-                <path d="M30 8v30m-6-7 6 7 6-7M65 40V10l6 7m-6-7-6 7" fill="none" stroke="#fff" stroke-width="2.3"/>
-                <path d="M42 48l5-9 8-4 7 13M72 0l6 11 8 2L96 0" fill="#b9745d"/>
-              </svg>
-              Crosswind
-            </button>
-          </div>
+        <div id="record"></div>
+        <strong id="result" role="status"></strong>
+        <div id="actions">
+          <button id="retry" value="1" type="button" aria-describedby="result">Retry</button>
+          <button id="next" value="5" type="button"></button>
         </div>
       </div>
     </section>
-    <footer id="guide">
-      <button id="route" value="0" type="button" aria-label="Choose a different route" hidden></button>
-      <svg viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M1 9h15a4 4 0 1 0-4-4M6 13h21a4.5 4.5 0 1 0-4.5-4.5M2 17h16a3 3 0 1 1-3 3"/></svg>
-      <span id="hint">Loading Thirty Terns…</span>
+    <footer>
+      <nav id="browse" aria-label="Crossings" hidden>
+        <button id="previous" value="2" aria-label="Previous crossing" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <div id="title" aria-live="polite" aria-atomic="true">
+          <span id="position"></span>
+          <span id="course"></span>
+        </div>
+        <button id="forward" value="3" aria-label="Preview next crossing" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <button id="fly" value="1" type="button" aria-describedby="title">Fly →</button>
+      </nav>
+      <div id="guide">
+        <button id="route" value="4" type="button" aria-label="Choose a crossing" title="Choose a crossing (Esc)" hidden></button>
+        <svg viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M1 9h15a4 4 0 1 0-4-4M6 13h21a4.5 4.5 0 1 0-4.5-4.5M2 17h16a3 3 0 1 1-3 3"/></svg>
+        <span id="hint">Loading Thirty Terns…</span>
+      </div>
     </footer>
   </main>
   <script type="module" src="host.js"></script>

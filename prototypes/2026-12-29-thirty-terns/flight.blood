@@ -12,9 +12,12 @@ priv const REACH: f64 = 82.0
 priv const STROKE: f64 = 108.0
 priv const BAND: f64 = 45.0
 
-priv const ISLANDS: u32 = 1
-priv const NARROWS: u32 = 2
-priv const CROSSWIND: u32 = 3
+priv const HEADLAND: u32 = 1
+priv const CROSSWIND: u32 = 2
+priv const NARROWS: u32 = 3
+priv const NEEDLES: u32 = 4
+priv const ISLANDS: u32 = 5
+priv const BREAKWATER: u32 = 6
 priv const FLYING: u32 = 0
 priv const LANDED: u32 = 1
 priv const LOST: u32 = 2
@@ -54,7 +57,7 @@ pub struct Flight {
     trails: [Trail; 6] = [Trail {}; 6]
     pen: u64 = 0
     dragging: u32 = 0
-    route: u32 = ISLANDS
+    route: u32 = HEADLAND
     aloft: u32 = COUNT
     landed: u32 = 0
     ticks: u32 = 0
@@ -85,6 +88,30 @@ priv const GALE_RIGHT: [(f64, f64); 6] = [
     (275.0, 0.0), (302.0, 46.0), (329.0, 88.0), (361.0, 108.0), (388.0, 78.0), (415.0, 0.0)
 ]
 
+priv const CAPE: [(f64, f64); 10] = [
+    (188.0, 0.0), (231.0, 54.0), (286.0, 65.0), (321.0, 119.0), (356.0, 135.0),
+    (387.0, 174.0), (414.0, 163.0), (453.0, 99.0), (482.0, 36.0), (509.0, 0.0)
+]
+priv const SPIRE: [(f64, f64); 5] = [
+    (318.0, 0.0), (342.0, 11.0), (376.0, 13.0), (402.0, 10.0), (431.0, 0.0)
+]
+priv const SPINE: [(f64, f64); 6] = [
+    (348.0, 0.0), (367.0, 26.0), (384.0, 42.0), (408.0, 38.0), (427.0, 25.0),
+    (451.0, 0.0)
+]
+priv const WEST_WALL: [(f64, f64); 8] = [
+    (121.0, 0.0), (146.0, 57.0), (181.0, 82.0), (213.0, 150.0), (238.0, 145.0),
+    (264.0, 75.0), (292.0, 30.0), (319.0, 0.0)
+]
+priv const EAST_WALL: [(f64, f64); 7] = [
+    (99.0, 0.0), (120.0, 97.0), (145.0, 160.0), (167.0, 141.0), (200.0, 77.0),
+    (222.0, 54.0), (255.0, 0.0)
+]
+
+// The second needle sits a little farther toward the lights.
+priv const SPIRE_X: f64 = 151.0
+priv const STAGGER: f64 = 72.0
+
 priv fn width_at(profile: [(f64, f64)], y: f64) -> f64 {
     for i in 1..profile.len() {
         let (a, u) = profile[i - 1]
@@ -95,6 +122,15 @@ priv fn width_at(profile: [(f64, f64)], y: f64) -> f64 {
 }
 
 priv fn collision(route: u32, x: f64, y: f64) -> bool {
+    if route == HEADLAND { return x < width_at(CAPE, y) + 3.0 }
+    if route == NEEDLES {
+        return (x - SPIRE_X).abs() < width_at(SPIRE, y) + 3.0 ||
+            (x - (W - SPIRE_X)).abs() < width_at(SPIRE, y + STAGGER) + 3.0
+    }
+    if route == BREAKWATER {
+        return (x - MID).abs() < width_at(SPINE, y) + 3.0 ||
+            x < width_at(WEST_WALL, y) + 3.0 || W - x < width_at(EAST_WALL, y) + 3.0
+    }
     if route == NARROWS {
         return x < width_at(BEND_LEFT, y) + 3.0 || W - x < width_at(BEND_RIGHT, y) + 3.0
     }

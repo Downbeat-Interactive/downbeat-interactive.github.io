@@ -6,28 +6,44 @@ extern service Page {
     fn text(id: [u8], value: [u8]) = "dom_text"
     fn show(id: [u8], visible: bool) = "dom_show"
     fn style(id: [u8], name: [u8], enabled: bool) = "dom_class"
+    fn disable(id: [u8], disabled: bool) = "dom_disable"
     fn focus(id: [u8]) = "dom_focus"
     fn read(key: [u8]) -> u32 = "storage_read"
     fn write(key: [u8], value: u32) = "storage_write"
 }
 
+// The numbers on the chart run in flight order. Best scores are keyed
+// by route name so the original three survive changes to that order.
 priv fn name(route: u32) -> str {
-    if route == NARROWS { return "Narrows" }
+    if route == HEADLAND { return "Headland" }
     if route == CROSSWIND { return "Crosswind" }
-    "Islands"
+    if route == NARROWS { return "Narrows" }
+    if route == NEEDLES { return "Needles" }
+    if route == ISLANDS { return "Islands" }
+    "Breakwater"
 }
 
 priv fn guide(route: u32) -> str {
-    if route == ISLANDS { return "Drag to split, then reunite between the lights." }
-    if route == NARROWS { return "Drag the outer birds inward through each bend." }
+    if route == HEADLAND { return "Drag the nearest wing away from the cape." }
     if route == CROSSWIND { return "Drag against the arrows as birds enter each band." }
-    "Guide all 30 between the lights. Drag near the birds."
+    if route == NARROWS { return "Drag the outer birds inward through each bend." }
+    if route == NEEDLES { return "Peel the wings away. Let the middle fly straight." }
+    if route == ISLANDS { return "Drag to split, then reunite between the lights." }
+    "Split early. Turn each wing in as it clears the rock."
 }
 
-priv fn controls(visible: bool) needs { Page } {
-    Page.show("count", visible)
-    Page.show("restart", visible)
-    Page.show("route", visible)
+priv fn key(route: u32) -> str {
+    if route == HEADLAND { return "thirty-terns:headland" }
+    if route == CROSSWIND { return "thirty-terns:crosswind" }
+    if route == NARROWS { return "thirty-terns:narrows" }
+    if route == NEEDLES { return "thirty-terns:needles" }
+    if route == ISLANDS { return "thirty-terns:islands" }
+    "thirty-terns:breakwater"
+}
+
+priv fn best(route: u32) -> u32 needs { Page } {
+    let n = Page.read(key(route))
+    if n <= COUNT { n } else { 0 }
 }
 
 priv fn counter(n: u32) needs { Page } {
@@ -35,19 +51,16 @@ priv fn counter(n: u32) needs { Page } {
 }
 
 priv fn finish(f: Flight) needs { Page } {
-    let route = name(f.route)
-    let key = if f.route == NARROWS { "thirty-terns:narrows" }
-        else if f.route == CROSSWIND { "thirty-terns:crosswind" }
-        else { "thirty-terns:islands" }
-    let best = Page.read(key)
-    if best > COUNT || best < f.landed { best = f.landed }
-    Page.write(key, best)
-    controls(false)
-    Page.text("record", "$route · Best $best / $COUNT")
+    let record = best(f.route)
+    if f.landed > record { record = f.landed }
+    Page.write(key(f.route), record)
+    Page.show("count", false)
+    Page.show("restart", false)
+    Page.text("record", "${name(f.route)} · Best $record / $COUNT")
     Page.text("result", "${f.landed} of $COUNT landed")
+    let next = if f.route == BREAKWATER { "Back to start" } else { "Next · ${name(f.route + 1)} →" }
+    Page.text("next", next)
     Page.style("panel", "perfect", f.landed == COUNT)
-    Page.style("panel", "done", true)
-    Page.show("finish", true)
     Page.show("panel", true)
     Page.focus("retry")
 }
@@ -55,27 +68,53 @@ priv fn finish(f: Flight) needs { Page } {
 @export("tern_size")
 pub fn state_size() -> u32 { std.mem.size_of<Flight>().to_u32() }
 
-// Values come from the native HTML buttons. Zero opens the chooser and
-// four repeats the current course. A preview never starts the frame loop.
+// Native buttons send the same action for Fly, Retry and Restart.
+priv const START: u32 = 0
+priv const FLY: u32 = 1
+priv const PREVIOUS: u32 = 2
+priv const FORWARD: u32 = 3
+priv const CHOOSE: u32 = 4
+priv const NEXT: u32 = 5
+
+priv fn destination(route: u32, action: u32) -> u32 {
+    if action == START || (action == NEXT && route == BREAKWATER) { return HEADLAND }
+    if action == PREVIOUS && route > HEADLAND { return route - 1 }
+    if (action == FORWARD || action == NEXT) && route < BREAKWATER { return route + 1 }
+    route
+}
+
 @export("tern_open")
 pub fn open(mut f: Flight, action: u32) -> bool needs { Page } {
-    let route = if action == 4 { f.route } else { action }
+    let route = destination(f.route, action)
+    let playing = action == FLY || (action == NEXT && route != HEADLAND)
     launch(mut f, route)
-    let playing = route != 0
-    counter(0)
-    controls(playing)
-    Page.style("panel", "done", false)
-    Page.style("panel", "perfect", false)
-    Page.show("panel", !playing)
-    Page.show("finish", false)
-    Page.text("hint", guide(route))
-    if playing { Page.text("route", name(route)) }
+    Page.show("panel", false)
+    Page.show("count", playing)
+    Page.show("restart", playing)
+    Page.show("route", playing)
+    Page.show("browse", !playing)
+    Page.show("best", !playing)
+    Page.style("chart", "preview", !playing)
+    if playing {
+        counter(0)
+        Page.text("route", "$route · ${name(route)}")
+        Page.text("hint", guide(route))
+    } else {
+        let n = best(route)
+        Page.text("best", "Best $n / $COUNT")
+        Page.text("position", "Crossing $route of $BREAKWATER")
+        Page.text("course", name(route))
+        Page.text("hint", "Drag near the birds. Guide all 30 between the lights.")
+        Page.disable("previous", route == HEADLAND)
+        Page.disable("forward", route == BREAKWATER)
+        if action == CHOOSE || action == NEXT { Page.focus("fly") }
+    }
     playing
 }
 
 @export("tern_down")
 pub fn down(mut f: Flight, x: f64, y: f64) {
-    if f.route != 0 { begin_stroke(mut f, x, y) }
+    begin_stroke(mut f, x, y)
 }
 
 @export("tern_move")

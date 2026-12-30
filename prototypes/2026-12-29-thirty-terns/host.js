@@ -42,6 +42,7 @@ const env = {
   dom_text: (p, n, q, m) => { node(p, n).textContent = text(q, m); },
   dom_show: (p, n, show) => { node(p, n).hidden = !show; },
   dom_class: (p, n, q, m, on) => node(p, n).classList.toggle(text(q, m), !!on),
+  dom_disable: (p, n, disabled) => { node(p, n).disabled = !!disabled; },
   dom_focus: (p, n) => node(p, n).focus({ preventScroll: true }),
   storage_read(p, n) {
     const key = text(p, n);
@@ -130,8 +131,12 @@ async function boot() {
   for (const button of main.querySelectorAll('button')) button.onclick = () => open(+button.value);
   document.addEventListener('keydown', e => {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-    const button = e.key === 'Escape' ? '#route' : e.key.toLowerCase() === 'r' ? '#restart' : null;
-    if (button) document.querySelector(button + ':not([hidden])')?.click();
+    const id = { Escape: 'route', r: 'restart', R: 'restart', ArrowLeft: 'previous', ArrowRight: 'forward' }[e.key];
+    const button = id && document.getElementById(id);
+    if (button && !button.closest('[hidden]')) {
+      e.preventDefault();
+      button.click();
+    }
   });
   document.addEventListener('visibilitychange', () => { pointer = null; wasm.tern_pause(state); });
   new ResizeObserver(fit).observe(main);

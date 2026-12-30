@@ -29,7 +29,7 @@ test "A late arrival still counts once and its ripple gets to finish" {
 
 test "A final collision or wide crossing ends even with no landings" {
     for point in [Point { x: MID, y: 350.0 }, Point { x: MID + GATE + 2.0, y: HOME + 0.1 }] {
-        let f = Flight { aloft: 1 }
+        let f = Flight { route: ISLANDS, aloft: 1 }
         for bird in mut f.birds { bird.state = LOST }
         f.birds[0] = Bird { x: point.x, y: point.y }
         assert advance(mut f, DT)
@@ -54,4 +54,35 @@ test "A drag only pushes nearby birds and spends one stroke" {
     let pushed = f.birds[0].vx
     stroke(mut f, near.x + 180.0, near.y)
     assert f.birds[0].vx == pushed
+}
+
+test "A cape, three open lanes and a staggered return" {
+    assert collision(HEADLAND, 150.0, 387.0)
+    assert !collision(HEADLAND, MID, 387.0)
+    assert collision(NEEDLES, SPIRE_X, 376.0)
+    assert collision(NEEDLES, W - SPIRE_X, 376.0 - STAGGER)
+    for x in [90.0f64, MID, 330.0] {
+        assert !collision(NEEDLES, x, 370.0)
+        assert !collision(NEEDLES, x, 300.0)
+    }
+    assert collision(BREAKWATER, MID, 384.0)
+    assert !collision(BREAKWATER, MID, 220.0)
+    assert collision(BREAKWATER, 124.0, 220.0)
+    assert !collision(BREAKWATER, 296.0, 220.0)
+    assert !collision(BREAKWATER, 124.0, 150.0)
+    assert collision(BREAKWATER, 296.0, 150.0)
+}
+
+test "Retry and route preview keep the selected crossing" {
+    assert destination(0, START) == HEADLAND
+    assert destination(HEADLAND, PREVIOUS) == HEADLAND
+    assert destination(BREAKWATER, FORWARD) == BREAKWATER
+    assert destination(BREAKWATER, NEXT) == HEADLAND
+    assert destination(ISLANDS, CHOOSE) == ISLANDS
+    assert destination(ISLANDS, FLY) == ISLANDS
+    assert destination(ISLANDS, NEXT) == BREAKWATER
+    assert destination(BREAKWATER, PREVIOUS) == ISLANDS
+    assert key(ISLANDS) == "thirty-terns:islands"
+    assert key(NARROWS) == "thirty-terns:narrows"
+    assert key(CROSSWIND) == "thirty-terns:crosswind"
 }
