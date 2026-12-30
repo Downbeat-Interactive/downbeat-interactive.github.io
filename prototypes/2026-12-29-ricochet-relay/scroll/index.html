@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#110f28">
+<title>Ricochet Relay · Endless Scroll</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font-family:system-ui,sans-serif;color:#f5f2ff;background:#100e28}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;background:radial-gradient(ellipse at 50% 45%,#2b2358 0,#15112f 58%,#0c0b1e 100%)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(135deg,transparent 0 31px,#aca2ff06 32px 34px,transparent 35px 64px)}
+main{width:min(calc(100vw - 24px),calc(88.88vh - 67px),620px);width:min(calc(100vw - max(24px,calc(env(safe-area-inset-left) + env(safe-area-inset-right)))),calc(88.88dvh - max(67px,calc(55px + env(safe-area-inset-top) + env(safe-area-inset-bottom)))),620px);position:relative;display:grid;gap:8px}
+header{height:44px;display:flex;align-items:center;gap:12px;justify-content:space-between;font-weight:800;font-variant-numeric:tabular-nums}
+#stars{font-size:clamp(22px,6vw,31px);color:#fff364;display:flex;gap:.25em;align-items:center;line-height:1;letter-spacing:-.04em}
+#distance{font-size:clamp(13px,3.5vw,17px);font-weight:700;color:#d6d1ff;margin-left:auto;white-space:nowrap}
+button,a{font:inherit;touch-action:manipulation}
+#pause{color:#d8d3ff;background:transparent;border:0;height:44px;width:44px;padding:12px;display:grid;place-items:center;border-radius:8px;cursor:pointer}
+#pause:active{color:#56ffdb}
+#arena{position:relative;width:100%;aspect-ratio:480/540;overflow:hidden;border-radius:15px;background:#221b50;box-shadow:0 0 0 2px #887bff,0 0 0 6px #31285f,0 16px 54px #08051ebb}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;outline:none}
+canvas:focus-visible{outline:3px solid #56ffdb;outline-offset:-4px}
+@media(pointer:coarse){canvas:focus-visible{outline:none}}
+#panel{position:absolute;inset:0;background:#110e32e6;display:grid;place-content:center;justify-items:center;padding:12px;text-align:center;gap:12px;overflow:auto}
+#panel[hidden]{display:none}
+h2{font-size:clamp(25px,6vw,40px);line-height:1;letter-spacing:-.045em;margin:0;color:#fff364}
+#recap{color:#e5e1ff;font-weight:650;max-width:240px;margin:0;font-size:clamp(13px,3vw,17px)}
+.action,.return{display:flex;align-items:center;justify-content:center;min-height:44px;cursor:pointer;font-weight:800;color:#10152c;text-decoration:none;background:#56ffdb;border:none;border-radius:999px;padding:.65em 1.3em;box-shadow:0 4px #169a98;font-size:16px}
+.return{background:none;box-shadow:none;text-decoration:underline;color:#c9c4f5;font-weight:650}
+:focus-visible{outline:2px solid white;outline-offset:3px}
+@media(max-height:420px){main{gap:4px}header{height:36px}#pause{height:36px;padding:9px}#arena{border-radius:10px}#panel{gap:7px} .action,.return{min-height:34px;padding:.4em 1em;font-size:14px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div id="stars" role="status" aria-label="Stars collected"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m12 0 3.5 7.7L24 9l-6.3 5.9 1.6 8.1-7.3-4-7.3 4 1.6-8.1L0 9l8.5-1.3Z"/></svg><span id="score">00</span></div>
+<span id="distance" aria-label="Distance">0 m</span>
+<button type="button" id="pause" aria-label="Pause" title="Pause"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="5" y="3" width="3.5" height="14" rx="1"/><rect x="11.5" y="3" width="3.5" height="14" rx="1"/></svg></button>
+</header>
+<section id="arena">
+<canvas tabindex="0" role="application" aria-label="Ricochet Relay Endless Scroll" aria-describedby="controls">Draw reflectors to guide the ball through the endless scrolling course.</canvas>
+<div id="panel" hidden>
+  <h2 id="result"></h2>
+  <p id="recap"></p>
+  <button class="action" type="button" id="action">Play again</button>
+  <a class="return" href="../">Back to menu</a>
+</div>
+</section>
+<p id="controls" hidden>Drag to place a single-use reflector. Tap to boost. Avoid the gates and stay ahead of the red left edge. Collect stars. Keyboard: left and right rotate the reflector, up and down adjust placement, Space places, B boosts, Escape pauses, Enter retries.</p>
+</main>
+<script type="module" src="game.js"></script>
+</body>
+</html>
+
