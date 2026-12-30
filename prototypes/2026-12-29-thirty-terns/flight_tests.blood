@@ -119,9 +119,9 @@ test "Three Wings has three independent starts and a return channel" {
 test "Long Coast scrolls past the same world point and ends below twelve" {
     let f = Flight {}
     launch(mut f, COAST)
-    assert coast_hit(0.0, 10.0, 290.0)
-    assert coast_hit(275.0, 10.0, 565.0)
-    assert !coast_hit(0.0, 10.0, 565.0)
+    assert coast_hit(0.0, 10.0, 332.0)
+    assert coast_hit(275.0, 10.0, 607.0)
+    assert !coast_hit(0.0, 10.0, 607.0)
     assert advance(mut f, 0.2)
     assert f.scroll > 10.0
     f.aloft = MIN_FLOCK
@@ -139,4 +139,28 @@ test "Long Coast scrolls past the same world point and ends below twelve" {
     assert destination(SKERRIES, NEXT) == SKERRIES
     assert destination(COAST, FLY) == COAST
     assert destination(COAST, START) == HEADLAND
+}
+
+test "Long Coast opens together and fans around successive islands" {
+    let f = Flight {}
+    launch(mut f, COAST)
+    for b in f.birds {
+        assert (b.x - MID).abs() <= 60.0
+        assert !coast_hit(0.0, b.x, b.y)
+    }
+    let (a, _) = formation(0, 350.0)
+    let (b, _) = formation(1, 350.0)
+    let (c, _) = formation(2, 350.0)
+    assert b - a > REACH
+    assert c - b < REACH
+    assert coast_hit(450.0, 163.0, 560.0)
+    assert !coast_hit(450.0, a, 560.0)
+    assert !coast_hit(450.0, b, 560.0)
+    let (middle, _) = formation(1, 700.0)
+    let (outer, _) = formation(2, 700.0)
+    assert outer - middle > REACH
+    assert coast_hit(735.0, 281.0, 560.0)
+    assert !coast_hit(735.0, middle, 560.0)
+    assert !coast_hit(735.0, outer, 560.0)
+    assert coast_hit(1000.0, 10.0, FIRST + 1000.0 - 32.0)
 }

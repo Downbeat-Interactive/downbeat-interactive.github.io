@@ -32,7 +32,7 @@ priv fn guide(route: u32) -> str {
     if route == NEEDLES { return "Peel the wings away. Let the middle fly straight." }
     if route == ISLANDS { return "Drag to split, then reunite between the lights." }
     if route == SKERRIES { return "Flick each wing past the rocks, then turn for the lights." }
-    if route == COAST { return "Swipe near each wing. Keep $MIN_FLOCK or more flying." }
+    if route == COAST { return "Swipe near birds to split around rocks. Keep $MIN_FLOCK or more flying." }
     "Split early. Turn each wing in as it clears the rock."
 }
 
