@@ -183,10 +183,11 @@ export function play(kind, position = .5, strength = 1) {
   } else if (kind === 'draw') {
     layer('noise', 750, 3900, .125, .13);
     layer('sine', 340, 770, .103, .065);
-  } else if (kind === 'line') {
+  } else if (kind === 'line' || kind === 'surge') {
     layer('sine', 320, 92, .18, .26);
     layer('triangle', 490 + strength * 90, 1020 + strength * 370, .21, .17);
     layer('noise', 4200, 900, .08, .15);
+    if (kind === 'surge') layer('sine', 590, 1950, .245, .13, .026);
   } else if (kind === 'boost') {
     layer('sine', 115, 460, .285, .222);
     layer('noise', 440, 4200, .194, .28);
