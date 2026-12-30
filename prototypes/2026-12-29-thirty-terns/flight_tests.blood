@@ -73,6 +73,19 @@ test "A cape, three open lanes and a staggered return" {
     assert collision(BREAKWATER, 296.0, 150.0)
 }
 
+test "Breakwater has two channels and a local outward wind" {
+    assert collision(BREAKWATER, 70.0, 395.0)
+    assert !collision(BREAKWATER, 115.0, 395.0)
+    assert collision(BREAKWATER, MID, 395.0)
+    assert !collision(BREAKWATER, 305.0, 395.0)
+    assert collision(BREAKWATER, 350.0, 395.0)
+    assert fork_wind(MID - 40.0, FORK_Y) < 0.0
+    assert fork_wind(MID + 40.0, FORK_Y) > 0.0
+    assert fork_wind(MID, FORK_Y) == 0.0
+    assert fork_wind(MID - FORK_RX, FORK_Y) == 0.0
+    assert fork_wind(MID + 40.0, FORK_Y - FORK_RY) == 0.0
+}
+
 test "Retry and route preview keep the selected crossing" {
     assert destination(0, START) == HEADLAND
     assert destination(HEADLAND, PREVIOUS) == HEADLAND

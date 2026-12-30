@@ -96,16 +96,18 @@ priv const SPIRE: [(f64, f64); 5] = [
     (318.0, 0.0), (342.0, 11.0), (376.0, 13.0), (402.0, 10.0), (431.0, 0.0)
 ]
 priv const SPINE: [(f64, f64); 6] = [
-    (348.0, 0.0), (367.0, 26.0), (384.0, 42.0), (408.0, 38.0), (427.0, 25.0),
-    (451.0, 0.0)
+    (342.0, 0.0), (364.0, 36.0), (389.0, 55.0), (407.0, 52.0), (427.0, 35.0),
+    (449.0, 0.0)
 ]
-priv const WEST_WALL: [(f64, f64); 8] = [
+priv const WEST_WALL: [(f64, f64); 13] = [
     (121.0, 0.0), (146.0, 57.0), (181.0, 82.0), (213.0, 150.0), (238.0, 145.0),
-    (264.0, 75.0), (292.0, 30.0), (319.0, 0.0)
+    (264.0, 75.0), (295.0, 25.0), (326.0, 33.0), (359.0, 67.0), (395.0, 78.0),
+    (425.0, 69.0), (465.0, 41.0), (519.0, 0.0)
 ]
-priv const EAST_WALL: [(f64, f64); 7] = [
+priv const EAST_WALL: [(f64, f64); 14] = [
     (99.0, 0.0), (120.0, 97.0), (145.0, 160.0), (167.0, 141.0), (200.0, 77.0),
-    (222.0, 54.0), (255.0, 0.0)
+    (222.0, 54.0), (268.0, 21.0), (302.0, 35.0), (338.0, 58.0), (374.0, 68.0),
+    (404.0, 78.0), (428.0, 71.0), (465.0, 41.0), (521.0, 0.0)
 ]
 
 // The second needle sits a little farther toward the lights.
@@ -213,6 +215,19 @@ priv fn stroke(mut f: Flight, x: f64, y: f64) {
     f.trails[k].stamp = f.ticks.to_f64() * DT
 }
 
+// The outward draft fills the marked ellipse before the breakwater.
+// Its force fades to zero at the rim and changes direction at the seam.
+priv const FORK_Y: f64 = 514.0
+priv const FORK_RX: f64 = 116.0
+priv const FORK_RY: f64 = 60.0
+
+priv fn fork_wind(x: f64, y: f64) -> f64 {
+    let side = x - MID
+    let u = side / FORK_RX
+    let v = (y - FORK_Y) / FORK_RY
+    31.0 * (side / 18.0).clamp(-1.0, 1.0) * (1.0 - u * u - v * v).max(0.0)
+}
+
 priv fn steer(f: Flight, i: u64, t: f64) -> (f64, f64) {
     let b = f.birds[i]
     let side = b.x - MID
@@ -223,6 +238,7 @@ priv fn steer(f: Flight, i: u64, t: f64) -> (f64, f64) {
         let near = ((b.y - 352.0) * std.f64.PI / 170.0).sin()
         ax += 23.0 * near * (side / 48.0).clamp(-1.0, 1.0) * ((121.0 - off) / 50.0).clamp(0.0, 1.0)
     }
+    if f.route == BREAKWATER { ax += fork_wind(b.x, b.y) }
     if f.route == CROSSWIND {
         for direction in [1.0f64, -1.0] {
             let d = (b.y - front_y(direction, b.x, t)) / BAND

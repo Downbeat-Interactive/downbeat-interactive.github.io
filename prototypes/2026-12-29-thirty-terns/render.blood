@@ -124,6 +124,18 @@ priv fn lane(x: f64, y: f64, angle: f64) needs { Canvas } {
     Canvas.restore()
 }
 
+priv fn wind_arrow(x: f64, y: f64, side: f64) needs { Canvas } {
+    Canvas.begin()
+    Canvas.move_to(x - side * 15.0, y)
+    Canvas.line(x + side * 14.0, y)
+    Canvas.stroke(0xc4e4fdad, 2.0)
+    Canvas.begin()
+    Canvas.move_to(x + side * 5.0, y - 7.0)
+    Canvas.line(x + side * 14.0, y)
+    Canvas.line(x + side * 5.0, y + 7.0)
+    Canvas.stroke(0xd4eeffff, 2.4)
+}
+
 priv fn weather(side: f64, t: f64, quiet: bool) needs { Canvas } {
     let a = front_y(side, 0.0, t)
     let b = front_y(side, W, t)
@@ -138,15 +150,7 @@ priv fn weather(side: f64, t: f64, quiet: bool) needs { Canvas } {
     for i in 0..5 {
         let x = (i.to_f64() * 105.0 + shift).rem_euclid(525.0) - 52.0
         let y = front_y(side, x, t)
-        Canvas.begin()
-        Canvas.move_to(x - side * 15.0, y)
-        Canvas.line(x + side * 14.0, y)
-        Canvas.stroke(0xc4e4fdad, 2.0)
-        Canvas.begin()
-        Canvas.move_to(x + side * 5.0, y - 7.0)
-        Canvas.line(x + side * 14.0, y)
-        Canvas.line(x + side * 5.0, y + 7.0)
-        Canvas.stroke(0xd4eeffff, 2.4)
+        wind_arrow(x, y, side)
     }
 }
 
@@ -166,6 +170,12 @@ priv fn coast(route: u32, t: f64, quiet: bool) needs { Canvas } {
         lane(MID, 337.0, 0.0)
         lane(329.0, 298.0, 0.0)
     } else if route == BREAKWATER {
+        Canvas.begin()
+        Canvas.ellipse(MID, FORK_Y, FORK_RX, FORK_RY)
+        Canvas.fill(0x8487dd66)
+        Canvas.stroke(0xb6dbff80, 1.5)
+        wind_arrow(MID - 54.0, FORK_Y, -1.0)
+        wind_arrow(MID + 54.0, FORK_Y, 1.0)
         cliff(SPINE, MID, -1.0)
         cliff(WEST_WALL, 0.0, 1.0)
         cliff(EAST_WALL, W, -1.0)

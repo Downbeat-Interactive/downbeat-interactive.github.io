@@ -26,7 +26,7 @@ sha256sum terns.wasm
 ```
 
 Expected SHA-256 for this source and toolchain is
-`3ed61a3392202cd0d78af941fb11a42211ee1a4ddc9868e1db6a64d9005d77d2`.
+`c40a1b84f2c1642cc6e51d45684079735a6cfc92b7004ed95429f8172b1089d7`.
 Use the VM for unit tests. The manifest passes `--allow-undefined` to the
 WebAssembly linker so the browser can supply the declared imports.
 
@@ -53,7 +53,7 @@ opens its preview. Escape does the same and R retries the current flight.
 | 3 · Narrows | Funnel opposite edges through two bends | 9 |
 | 4 · Needles | Peel off both wings and protect the middle lane | 16 |
 | 5 · Islands | Split the flock and bring it back together | 12 |
-| 6 · Breakwater | Turn each group inward at a different point | 6 |
+| 6 · Breakwater | Help the fork wind split the wings, then turn them in separately | 0 |
 
 Aim for 30 on each crossing. Drag against the flock near the lights to
 test delayed arrivals. After retrying with a lower score, reload and use
