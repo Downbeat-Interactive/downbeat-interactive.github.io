@@ -177,7 +177,8 @@ function draw(){
       ctx.restore();ctx.save();
       strokeLine(left,edge,right,edge,'#ff557f',3);
       ctx.font='800 13px system-ui';ctx.fillStyle='#ffd1df';ctx.textAlign='center';
-      ctx.fillText('−1s lead',x,top?28:H-18);
+      const showingLoss=run.effects.some(e=>e.kind==='rail'&&(e.y<H/2)===top);
+      if(!showingLoss)ctx.fillText('−1s lead',x,top?28:H-18);
     }else{
       ctx.setLineDash([6,5]);strokeLine(left,edge,right,edge,'#fff364',4);ctx.setLineDash([]);
       ctx.fillStyle='#fff3af';ctx.font='750 13px system-ui';ctx.textAlign='center';ctx.fillText('DANGER',x,top?28:H-18);
