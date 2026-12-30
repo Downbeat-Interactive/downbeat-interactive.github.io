@@ -52,7 +52,7 @@ small {
   border-radius: 16px; box-shadow: 0 8px 0 #060f10, 0 16px 32px #0005;
 }
 canvas { display: block; width: 100%; height: 100%; border-radius: inherit }
-button {
+.lever {
   position: absolute; left: 63.28125%; top: 50%; transform: translate(-50%, -50%);
   justify-content: center; gap: 12px;
   width: clamp(154px, 204 * var(--unit), 258px);
@@ -64,9 +64,9 @@ button {
   text-transform: uppercase; cursor:pointer; touch-action: manipulation;
   user-select: none; -webkit-tap-highlight-color: transparent;
 }
-button:active { margin-top: 3px; filter:brightness(.96) }
+.lever:active { margin-top: 3px; filter:brightness(.96) }
 button:focus-visible, a:focus-visible { outline: 3px solid white; outline-offset: 7px }
-button:hover { background: #ffcf59 }
+.lever:hover { background: #ffcf59 }
 .stick {
   position: relative; width: 2.15em; height: .69em;
   border: 2px solid #a66b1c; border-radius: 1em; background: #192124;
@@ -99,15 +99,49 @@ kbd {
   border-radius: 6px; box-shadow: 0 3px #b4ae9a; font: 900 .9em Arial,sans-serif;
   letter-spacing: .06em;
 }
-#result {
-  position:absolute; left: 25%; top: 50%; transform: translate(-50%,-50%);
-  font-size: clamp(16px, 24 * var(--unit), 36px); font-weight: 900;
-  text-transform: uppercase; text-align: center; color: var(--gold);
-}
+#result { color: var(--gold); font-size: 1.2em; font-weight: 900; text-transform: uppercase }
 #result.bad { color: #ff9072 }
+#hint[hidden], [hidden] { display:none }
+nav { display:flex; align-items:center; gap: 6px; font-size: clamp(14px, 1.45vw, 22px) }
+nav button {
+  width: 40px; height: 40px; padding: 0; justify-content: center; cursor: pointer;
+  border: 1px solid #587371; border-radius: 9px; color: var(--paper); background:#243e41;
+  font: bold 1.15em Arial,sans-serif; touch-action: manipulation;
+}
+nav button:hover { background:#315055 }
+nav button:disabled { visibility:hidden }
+#name { font-weight: 800; min-width: 7em; text-align:center }
+#position { color: var(--gold); font-size:.64em; line-height:1.2 }
+.reverse #lever { left: 50% }
+.dual #lever { width: calc(176 * var(--unit)); font-size: calc(24 * var(--unit)); gap: .38em }
+#transfer {
+  left: 43.75%; width: calc(154 * var(--unit)); gap: .25em;
+  color: #0a2028; background: linear-gradient(#c1e8ff,#69baff); border-color:#13384c;
+  box-shadow: inset 0 2px #ddf5ff, 0 4px #337492, 0 8px 0 3px #101e22;
+  font-size: calc(21 * var(--unit));
+}
+#transfer svg { width: 2.1em; fill:none; stroke:currentColor; stroke-width:3.5; stroke-linecap:round }
+#transfer[aria-pressed=true] .straight, #transfer[aria-pressed=false] .cross { display:none }
+@media (max-width: 880px), (min-aspect-ratio: 2/1) and (max-height: 720px) {
+  .logo, h1 { font-size: 20px }
+  header { gap: 16px }
+  nav { gap: 2px }
+  nav button { width: 35px; height: 35px }
+}
+@media (max-width: 680px) and (min-aspect-ratio: 4/5), (max-height: 460px) and (min-aspect-ratio: 4/5) {
+  .logo svg { display:none }
+  h1 { flex-direction:column; align-items:flex-start; gap:0; font-size:16px }
+  header { gap:10px }
+  nav { font-size:13px }
+  .readout { font-size:16px }
+}
+@media (max-width: 510px) and (min-aspect-ratio: 4/5), (max-height: 375px) and (min-aspect-ratio: 4/5) {
+  header .logo { display:none }
+  nav { margin-right:auto }
+}
 @media (max-aspect-ratio: 4/5) {
   :root {
-    --unit: min((100vw - 22px) / 552, (100svh - 150px) / 1024);
+    --unit: min((100vw - 22px) / 552, (100svh - 183px) / 1024);
     --width: calc(552 * var(--unit));
     --height: calc(1024 * var(--unit));
   }
@@ -115,21 +149,38 @@ kbd {
   .logo { gap: 6px }
   .logo svg { width: 1.15em }
   h1 { flex-direction: column; align-items: flex-start; gap: 0; font-size: clamp(16px, 5.3vw, 29px) }
-  button {
+  .lever {
     left: 50%; top: 36.71875%; flex-direction: column; gap: 8px;
     width: max(54px, 112 * var(--unit)); height: calc(147 * var(--unit)); padding: 1px;
     font-size: clamp(12px, 24 * var(--unit), 24px);
   }
-  #result { left: 50%; top: 72%; max-width: calc(145 * var(--unit)); font-size: clamp(13px, 25 * var(--unit), 27px) }
+  .reverse #lever { top: 50% }
+  .dual #lever, #transfer {
+    width: max(52px, 112 * var(--unit)); height: calc(149 * var(--unit));
+    font-size: clamp(12px, 24 * var(--unit), 24px); gap: 7px;
+  }
+  #transfer { left:50%; top:56.25% }
+  #transfer svg { transform:rotate(-90deg) }
+  header { display:grid; grid-template-columns:1fr auto auto; row-gap:7px; margin-bottom:9px }
+  nav { grid-column:1/-1; grid-row:2; justify-content:center; gap: 10px }
+  nav button { height:32px; width:44px }
+  #position { display:inline; font-size:.85em; margin-right: 7px; letter-spacing:0 }
+  #name { min-width:9.7em }
   footer { gap: 9px; font-size: clamp(13px, 3.6vw, 17px); margin-top: 17px }
   kbd { padding: 4px 7px }
 }
-@media (max-height: 650px) and (max-aspect-ratio: 4/5) {
+@media (max-height: 690px) and (max-aspect-ratio: 4/5) {
   .logo svg { display: none }
   header { gap: 8px }
   .readout { font-size: 17px }
   small { font-size: 9px }
-  #result { font-size: 12px }
+  header .logo { display: none }
+  header { display:flex; gap:8px; margin: 0 0 10px }
+  nav { gap:1px; font-size: 12px; margin-right:auto }
+  #name { min-width:6.6em }
+  #position { display:block; margin:0 }
+  nav button { width:27px; height:35px }
+  :root { --unit: min((100vw - 22px) / 552, (100svh - 135px) / 1024) }
 }
 @media (max-height: 500px) and (min-aspect-ratio: 4/5) {
   :root { --unit: min((100vw - 20px) / 1024, (100svh - 96px) / 552) }
@@ -137,10 +188,11 @@ kbd {
   .logo, h1 { font-size: 17px }
   .logo { gap:6px }
   .readout { font-size: 17px }
-  button { width: 126px; height: 41px; font-size: 15px; gap:8px }
+  .lever { width: 126px; height: 41px; font-size: 15px; gap:8px }
   footer { font-size: 12px; margin-top: 13px; gap: 8px }
   kbd { padding: 3px 7px }
-  #result { font-size: 14px }
+  nav { margin-right:auto }
+  #name { min-width:6.8em }
 }
 @media (pointer: coarse) {
   kbd { display:none }
@@ -160,17 +212,32 @@ kbd {
       </svg>
       <h1>Crosswire <span>Freight</span></h1>
     </a>
+    <nav aria-label="Yard selection" title="Choose a yard with the arrow keys. Esc returns here.">
+      <button id="prev" aria-label="Previous yard" aria-keyshortcuts="ArrowLeft">←</button>
+      <div id="name" aria-live="polite"><small id="position"></small><span id="title"></span></div>
+      <button id="next" aria-label="Next yard" aria-keyshortcuts="ArrowRight">→</button>
+    </nav>
     <div class="readout"><small>Shipped</small><span id="score">00</span><span id="total"></span></div>
     <div class="readout"><small>Shift</small><span id="time">1:00</span></div>
   </header>
   <div id="table">
     <canvas aria-label="Two tracks share a switch. Match circles and triangles to their depots."></canvas>
-    <button id="lever" aria-keyshortcuts="Space" aria-describedby="hint" data-pick="t">
+    <button class="lever" id="transfer" aria-label="Switch both return tracks" aria-keyshortcuts="Enter" aria-pressed="false" hidden>
+      <svg viewBox="0 0 48 32" aria-hidden="true">
+        <path class="straight" d="M43 7H5 M43 25H5"/>
+        <path class="cross" d="M43 7C25 7 23 25 5 25M43 25C25 25 23 7 5 7"/>
+        <path d="M9 2 4 7l5 5M9 20l-5 5 5 5"/>
+      </svg>
+      Enter
+    </button>
+    <button class="lever" id="lever" aria-keyshortcuts="Space" aria-describedby="hint" data-pick="t">
       <span class="stick" aria-hidden="true"></span><span id="action">Start</span>
     </button>
-    <div id="result" role="status"></div>
   </div>
-  <footer><kbd>SPACE</kbd><span id="hint">Flip both switches. Misses loop back. Three cars in one loop jam the yard.</span></footer>
+  <footer>
+    <kbd id="space">SPACE</kbd><span id="hint"></span>
+    <span id="result" role="status"></span>
+  </footer>
 </main>
 <script type="module" src="./game.js"></script>
 </body>
