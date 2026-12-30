@@ -78,6 +78,7 @@ styles.textContent = `
       #app-survival { grid-column: 2; grid-row: 1; }
       #app-best { grid-column: 2; grid-row: 2; }
       #app-daily { grid-column: 2; grid-row: 3; }
+      #app-scroll { grid-column: 1; grid-row: 4; }
       #app-open-settings { grid-column: 2; grid-row: 4; }
       .app-settings-panel { gap: 5px; }
       .app-settings-panel .app-quiet { min-height: 36px; }
@@ -94,6 +95,7 @@ document.body.insertAdjacentHTML('beforeend', `
       <button type="button" class="app-primary" id="app-survival">Survival <span aria-hidden="true">→</span></button>
       <p id="app-best" hidden>Personal best <strong></strong></p>
       <button type="button" class="app-secondary" id="app-daily">Daily run</button>
+      <a class="app-quiet" id="app-scroll" href="./scroll/">Endless Scroll · Experimental</a>
       <button type="button" class="app-quiet" id="app-open-settings">Settings</button>
     </div>
   </section>
