@@ -65,6 +65,7 @@ pub struct Flight {
     landed: u32 = 0
     ticks: u32 = 0
     scroll: f64 = 0.0
+    tips: [f64; 30] = [0.0; 30]
     carry: f64 = 0.0
     previous: f64 = -1.0
 }
@@ -149,41 +150,63 @@ priv fn reef_hit(x: f64, y: f64, cx: f64, cy: f64, radius: f64) -> bool {
 
 // Long Coast is a rolling window. Neighboring channels share a shore.
 // Mix turns and rests independently of speed so no rocks pop in on retry.
-priv const SPACING: f64 = 225.0
-priv const FIRST: f64 = -410.0
-// The outer banks frame open water. Each island then divides one passage.
-// These same points set the silhouettes, collisions and approach distances.
-priv const FORKS: [(f64, f64, f64); 4] = [
-    (0.0, 332.0, 78.0), (W, 278.0, 94.0),
-    (163.0, 110.0, 47.0), (281.0, -175.0, 38.0)
+priv const SPACING: f64 = 260.0
+priv const FIRST: f64 = -1950.0
+// An open estuary, two wide channels, then a fork in the lower channel.
+// The opening headlands use the same geometry for drawing and impacts.
+priv const FORKS: [(f64, f64, f64); 12] = [
+    (0.0, 332.0, 78.0), (W, 269.0, 92.0),
+    (186.0, -510.0, 36.0), (278.0, -1550.0, 32.0),
+    (0.0, 35.0, 120.0), (W, -213.0, 124.0),
+    (0.0, -512.0, 37.0), (W, -538.0, 54.0),
+    (0.0, -850.0, 62.0), (W, -1040.0, 77.0),
+    (182.0, -1090.0, 40.0), (0.0, -1410.0, 54.0)
 ]
 
 priv fn approach(scroll: f64, island: u64) -> f64 {
     let (_, y, _) = FORKS[island]
-    ((y + scroll - 206.0) / 135.0).clamp(0.0, 1.0)
+    ((y + scroll - 265.0) / 125.0).clamp(0.0, 1.0)
 }
 
-// Fan out the existing slipstreams as the islands come into view.
-// This only moves the preferred heading. Gusts and inertia still decide
-// which side of a rock an individual bird actually passes.
-priv fn formation(wing: u64, scroll: f64) -> (f64, f64) {
-    let out = approach(scroll, 2)
-    let fork = approach(scroll, 3)
-    let start = 162.0 + 48.0 * wing.to_f64()
-    let pair = if wing == 0 { 70.0 } else { start + 46.0 }
-    let target = 70.0 + 140.0 * wing.to_f64()
-    (start + (pair - start) * out + (target - pair) * fork,
-        558.0 + (depth(wing) - 558.0) * fork)
+// Only the water immediately ahead of the two marked forks fans out.
+// Whichever side a bird approaches from determines the direction. Once
+// clear, the flock can regroup without any pull toward assigned lanes.
+priv fn island_draft(x: f64, y: f64, scroll: f64) -> f64 {
+    for i in [2u64, 3u64] {
+        let (cx, cy, _) = FORKS[i]
+        let forward = (y - cy - scroll - 160.0) / 138.0
+        let side = x - cx
+        let strength = (1.0 - forward * forward).max(0.0)
+        if strength > 0.0 {
+            let push: f64 = if i == 2 { 30.0 } else { 21.0 }
+            return push * strength * (side / 9.0).clamp(-1.0, 1.0) *
+                ((118.0 - side.abs()) / 63.0).clamp(0.0, 1.0)
+        }
+    }
+    0.0
+}
+
+// Tint the birds by the path they actually take. The tint stays on
+// after the island even if those birds join a different cluster.
+priv fn edge_color(x: f64, scroll: f64, previous: f64) -> f64 {
+    let (top, _, _) = FORKS[2]
+    let (bottom, _, _) = FORKS[3]
+    let a = approach(scroll, 2)
+    let b = approach(scroll, 3)
+    if a > 0.0 && a < 1.0 { return if x < top { -1.0 } else { 0.0 } }
+    if b > 0.0 && b < 1.0 && previous >= 0.0 { return if x > bottom { 1.0 } else { 0.0 } }
+    previous
 }
 
 priv fn passage(row: u64, wing: u64) -> f64 {
     let sign: f64 = if (row + wing) % 2 == 0 { 1.0 } else { -1.0 }
     let turn = if row > 0 && (row * 3 + wing * 5) % 7 < 2 { -sign } else { sign }
-    70.0 + 140.0 * wing.to_f64() + turn * (36.0 + 4.0 * ((row + 2 * wing) % 3).to_f64())
+    let bend = 19.0 + (row.to_f64() * 2.0).min(17.0)
+    70.0 + 140.0 * wing.to_f64() + turn * (bend + 4.0 * ((row + 2 * wing) % 3).to_f64())
 }
 
 priv fn shoal(row: u64, i: u64) -> (f64, f64, f64) {
-    let gap = 42.0 - (row.to_f64() * 0.75).min(10.0)
+    let gap = 51.0 - row.to_f64().min(19.0)
     let y = FIRST - SPACING * row.to_f64() + 16.0 * ((row * 2 + i * 3) % 5).to_f64() - 32.0
     if i == 0 { return (0.0, y, (passage(row, 0) - gap).max(0.0)) }
     if i == 3 { return (W, y, (W - passage(row, 2) - gap).max(0.0)) }
@@ -238,7 +261,7 @@ priv fn launch(mut f: Flight, route: u32) {
             let wing = i / 10
             let slot = i % 10
             let side: f64 = if slot % 2 == 0 { -1.0 } else { 1.0 }
-            let (x, y) = if route == COAST { formation(wing, 0.0) }
+            let (x, y) = if route == COAST { (162.0 + 48.0 * wing.to_f64(), 558.0f64) }
                 else { (70.0 + 140.0 * wing.to_f64(), depth(wing)) }
             let across = x + side * 12.0
             let sweep = if route == COAST { (across - MID).abs() * 0.8 - 29.0 } else { 0.0 }
@@ -350,11 +373,8 @@ priv fn steer(f: Flight, i: u64, t: f64) -> (f64, f64) {
         }
     }
     if f.route == COAST {
-        // Each wing settles back toward its own slipstream after a gust.
-        // Forward and backward flicks can stagger arrivals, never stop the coast.
-        let (x, y) = formation(i / 10, f.scroll)
-        ax += (x - b.x) * 0.42
-        ay += (y - b.y) * 0.65
+        ax += island_draft(b.x, b.y, f.scroll)
+        ay += (558.0 - b.y) * 0.20
     } else if f.route == SKERRIES {
         if b.y < 280.0 { ax -= side * 0.105 }
     } else {
@@ -382,12 +402,13 @@ priv fn steer(f: Flight, i: u64, t: f64) -> (f64, f64) {
 priv fn step(mut f: Flight) {
     f.ticks += 1
     let endless = f.route == COAST
-    if endless { f.scroll += DT * (53.0 + (f.scroll * 0.005).min(28.0)) }
+    if endless { f.scroll += DT * (50.0 + ((f.scroll - 2200.0) * 0.005).clamp(0.0, 31.0)) }
     let t = f.ticks.to_f64() * DT
     // Read every heading before moving any bird. Resolved birds stay in
     // their original slots, so each can score and emit a ripple only once.
     for i in 0..f.birds.len() {
         if f.birds[i].state != FLYING { continue }
+        if endless { f.tips[i] = edge_color(f.birds[i].x, f.scroll, f.tips[i]) }
         let (ax, ay) = steer(f, i, t)
         f.birds[i].ax = ax
         f.birds[i].ay = ay

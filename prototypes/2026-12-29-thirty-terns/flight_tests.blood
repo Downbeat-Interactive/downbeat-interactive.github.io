@@ -123,7 +123,7 @@ test "Long Coast scrolls past the same world point and ends below twelve" {
     assert coast_hit(275.0, 10.0, 607.0)
     assert !coast_hit(0.0, 10.0, 607.0)
     assert advance(mut f, 0.2)
-    assert f.scroll > 10.0
+    assert f.scroll > 9.0
     f.aloft = MIN_FLOCK
     assert in_flight(f)
     f.aloft -= 1
@@ -148,19 +148,36 @@ test "Long Coast opens together and fans around successive islands" {
         assert (b.x - MID).abs() <= 60.0
         assert !coast_hit(0.0, b.x, b.y)
     }
-    let (a, _) = formation(0, 350.0)
-    let (b, _) = formation(1, 350.0)
-    let (c, _) = formation(2, 350.0)
-    assert b - a > REACH
-    assert c - b < REACH
-    assert coast_hit(450.0, 163.0, 560.0)
-    assert !coast_hit(450.0, a, 560.0)
-    assert !coast_hit(450.0, b, 560.0)
-    let (middle, _) = formation(1, 700.0)
-    let (outer, _) = formation(2, 700.0)
-    assert outer - middle > REACH
-    assert coast_hit(735.0, 281.0, 560.0)
-    assert !coast_hit(735.0, middle, 560.0)
-    assert !coast_hit(735.0, outer, 560.0)
-    assert coast_hit(1000.0, 10.0, FIRST + 1000.0 - 32.0)
+    assert island_draft(160.0, 558.0, 0.0) == 0.0
+    assert island_draft(160.0, 558.0, 900.0) < 0.0
+    assert island_draft(200.0, 558.0, 900.0) > 0.0
+    assert island_draft(160.0, 558.0, 1250.0) == 0.0
+    assert island_draft(270.0, 558.0, 1950.0) < 0.0
+    assert island_draft(300.0, 558.0, 1950.0) > 0.0
+    assert island_draft(160.0, 558.0, 2800.0) == 0.0
+    assert approach(1700.0, 3) == 0.0
+    assert coast_hit(1070.0, 179.0, 560.0)
+    assert !coast_hit(1070.0, 100.0, 560.0)
+    assert !coast_hit(1070.0, 275.0, 560.0)
+    assert coast_hit(2110.0, 275.0, 560.0)
+    assert coast_hit(2500.0, 10.0, FIRST + 2500.0 - 32.0)
+}
+
+test "Long Coast colors record fork choices without assigning lanes" {
+    assert edge_color(160.0, 740.0, 0.0) == 0.0
+    assert edge_color(160.0, 850.0, 0.0) == -1.0
+    assert edge_color(315.0, 1750.0, 0.0) == 0.0
+    assert edge_color(315.0, 1900.0, 0.0) == 1.0
+    assert edge_color(315.0, 1900.0, -1.0) == -1.0
+    assert edge_color(100.0, 2600.0, 1.0) == 1.0
+    let f = Flight { route: COAST, scroll: 1300.0 }
+    for bird in mut f.birds { bird.state = LOST }
+    f.birds[0] = Bird { x: MID, y: 558.0 }
+    f.birds[29] = Bird { x: MID, y: 558.0 }
+    f.tips[0] = -1.0
+    let (a, _) = steer(f, 0, 0.0)
+    let (b, _) = steer(f, 29, 0.0)
+    assert a == b
+    launch(mut f, COAST)
+    assert f.tips[0] == 0.0
 }
