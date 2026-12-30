@@ -91,7 +91,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid white; outline-offset
   background: radial-gradient(circle at 35% 25%,#fff 0 8%,#67f8de 12% 46%,#19bfa9 52% 100%);
 }
 footer {
-  justify-content: center; gap: 12px; margin: 22px 4px 0;
+  justify-content: center; gap: 12px; margin: 22px 4px 0; min-height: 36px;
   color: #d5e2dc; font: 600 clamp(15px, 1.3vw, 20px)/1.3 Arial, sans-serif;
 }
 kbd {
@@ -99,7 +99,19 @@ kbd {
   border-radius: 6px; box-shadow: 0 3px #b4ae9a; font: 900 .9em Arial,sans-serif;
   letter-spacing: .06em;
 }
+#warnings {
+  justify-content: center; gap: 6px; flex: none; min-height: 36px;
+  border: 1px solid #657b79; border-radius: 8px; padding: 6px 10px;
+  font: bold 14px Arial,sans-serif; color: var(--paper);
+  background: #1a3034; cursor:pointer; touch-action: manipulation;
+}
+#warnings svg { width: 19px; fill: currentColor }
+#warnings[aria-pressed=true] svg, #warnings[aria-pressed=true] strong { color: #ffe34c }
+#warnings[aria-pressed=false] { color: #b4c4c4 }
+#warnings:hover { background:#30474b }
+#warnings:focus-visible { outline-offset: 2px }
 #result { color: var(--gold); font-size: 1.2em; font-weight: 900; text-transform: uppercase }
+#result:empty { display:none }
 #result.bad { color: #ff9072 }
 #hint[hidden], [hidden] { display:none }
 nav { display:flex; align-items:center; gap: 6px; font-size: clamp(14px, 1.45vw, 22px) }
@@ -194,6 +206,14 @@ nav button:disabled { visibility:hidden }
   nav { margin-right:auto }
   #name { min-width:6.8em }
 }
+@media (max-width: 600px), (max-height: 500px) {
+  #warnings { flex-direction:column; gap:2px; padding: 3px 6px; font-size:12px }
+  #warnings svg { display: none }
+  footer { font-size: 12px; gap: 7px; min-height: 38px }
+}
+@media (max-width: 355px) and (max-aspect-ratio: 4/5) {
+  footer { min-height: 47px }
+}
 @media (pointer: coarse) {
   kbd { display:none }
   footer { text-align:center }
@@ -237,6 +257,12 @@ nav button:disabled { visibility:hidden }
   <footer>
     <kbd id="space">SPACE</kbd><span id="hint"></span>
     <span id="result" role="status"></span>
+    <button id="warnings" type="button" aria-pressed="false" aria-keyshortcuts="W"
+      aria-label="Warnings for jams on the next beat" title="W toggles next-beat jam warnings between shifts">
+      <svg aria-hidden="true" viewBox="0 0 24 22"><path d="M10.3 2a2 2 0 0 1 3.4 0L23 18a2 2 0 0 1-1.7 3H2.7A2 2 0 0 1 1 18Z"/>
+        <path d="M12 7v6m0 4h.01" fill="none" stroke="#142628" stroke-width="2.7" stroke-linecap="round"/></svg>
+      <span><u>W</u>arnings</span> <strong>Off</strong>
+    </button>
   </footer>
 </main>
 <script type="module" src="./game.js"></script>

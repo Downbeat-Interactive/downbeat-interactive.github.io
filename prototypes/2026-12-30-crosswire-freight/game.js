@@ -1,4 +1,4 @@
-import { BEAT, END, FORK, LIMIT, yards, yard, signal, step } from './yard.js';
+import { BEAT, END, FORK, LIMIT, yards, yard, signal, step, nextJams } from './yard.js';
 
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
@@ -10,6 +10,7 @@ const result = document.querySelector('#result');
 const transfer = document.querySelector('#transfer');
 const prev = document.querySelector('#prev');
 const next = document.querySelector('#next');
+const warnings = document.querySelector('#warnings');
 const hint = document.querySelector('#hint');
 const portrait = matchMedia('(max-aspect-ratio: 4/5)');
 const quiet = matchMedia('(prefers-reduced-motion: reduce)');
@@ -21,7 +22,23 @@ const exits = { o: -57, t: 57 };
 const pad = n => String(n).padStart(2, '0');
 let state = yard(), phase = 'ready', beat = 0, lastMs = 0, snapped = -Infinity;
 let background, frame, index = 0, mirror = false;
-const blue = '#80ccff';
+const blue = '#80ccff', amber = '#ffb445', yellow = '#ffe34c';
+const loops = ['A', 'B'], trim = ['#8bd5ff', '#d0b3ff'], idle = ['#557684', '#736689'];
+let predict = false, risk = [null, null];
+
+// Recompute on decisions and lever changes, never on animation frames.
+function readLoops() {
+  risk = predict && phase === 'playing' ? nextJams(state) : [null, null];
+  const counts = state.tracks.map((t, i) =>
+    'Loop ' + loops[i] + ' ' + t.loops + '/' + LIMIT + (risk[i] ? ' will jam next beat.' : '.'));
+  canvas.setAttribute('aria-label', [state.plan.name + '.', state.plan.hint, ...counts].join(' '));
+}
+function toggleWarnings() {
+  if (phase === 'playing') return;
+  predict = !predict;
+  warnings.setAttribute('aria-pressed', predict);
+  warnings.querySelector('strong').textContent = predict ? 'On' : 'Off';
+}
 
 // Counterflow has a right-hand shed. Keep the freight marks and labels
 // upright in both directions of travel and on the rotated phone board.
@@ -99,13 +116,13 @@ function stripes(x, y, count, color) {
   }
 }
 
-function rail(p) {
+function rail(p, edge = '#839397') {
   ctx.lineCap = 'butt';
   shape(p, null, '#0d1c21', 29);
   ctx.setLineDash([6, 10]);
   shape(p, null, '#465757', 31);
   ctx.setLineDash([]);
-  shape(p, null, '#839397', 18);
+  shape(p, null, edge, 18);
   shape(p, null, '#182a30', 12);
 }
 function exitPath(y, mark) {
@@ -183,7 +200,7 @@ function returnSwitches() {
     const p = returnPath(i, across);
     const [x, y] = bridges[i].points[0];
     shape(p, null, ink, 9);
-    shape(p, null, blue, 4);
+    shape(p, null, trim[across ? 1 - i : i], 6);
     if (state.plan.dual) {
       disk(x, y, 20, ink, blue, 2);
       at(x, y, across ? (i ? .82 : -.82) : 0, () => {
@@ -228,16 +245,20 @@ function deck() {
     loop.arc(X, y + dir * R, R, -dir * PI / 2, dir * PI / 2, dir < 0);
     if (state.plan.bridge) {
       loop.lineTo(junction, y + dir * 2 * R);
-      if (state.plan.dual) rail(returnPath(i, false));
+      if (state.plan.dual) rail(returnPath(i, false), idle[i]);
     } else {
       loop.lineTo(edge, y + dir * 2 * R);
       loop.arc(edge, y + dir * R, R, dir * PI / 2, dir * 3 * PI / 2, dir < 0);
     }
-    rail(loop);
+    rail(loop, trim[i]);
     const track = new Path2D();
     track.moveTo(29, y);
     track.lineTo(X, y);
     rail(track);
+    // A dotted trace marks the part the return shares with fresh freight.
+    ctx.setLineDash([9, 10]);
+    line(edge, y, X, y, trim[i], 4);
+    ctx.setLineDash([]);
     for (const m of ['o', 't']) rail(exitPath(y, m));
     ctx.lineCap = 'round';
     for (const x of [124, 230, 364, 521]) chevron(x, y, 0, '#839896');
@@ -261,13 +282,20 @@ function deck() {
     for (let i = 0; i < 2; i++) {
       const p = returnPath(i, true);
       shape(p, null, '#0b1d21', 39);
-      rail(p);
+      rail(p, (state.plan.dual ? idle : trim)[1 - i]);
     }
     ctx.lineCap = 'round';
   }
 }
 
-function carriage(mark, x, y, angle, looping) {
+function tag(i, x, y, size) {
+  const tone = trim[i];
+  rect(x - size / 2, y - size / 2, size, size, 6, tone, ink, 3);
+  label(loops[i], x, y + 1, size * .69, ink);
+}
+
+const warningSign = new Path2D('M -20 14 L -2 -18 Q 0 -22 2 -18 L 20 14 Q 22 18 18 18 L -18 18 Q -22 18 -20 14 Z');
+function carriage(mark, x, y, angle, lane, warning) {
   const color = colors[mark];
   at(x, y, angle, () => {
     rect(-31, -19, 62, 42, 6, '#060f12b0');
@@ -278,12 +306,19 @@ function carriage(mark, x, y, angle, looping) {
     rect(-29, -21, 58, 42, 5, color, ink, 3);
     rect(-25, -18, 50, 36, 3, null, '#ffffff73', 1.6);
     for (const dx of [-20, 20]) line(dx, -14, dx, 14, '#13252975', 3);
-    if (looping) {
-      rect(-29, -16, 8, 32, 2, ink);
-      for (const dy of [-9, 0, 9]) line(-27, dy + 2, -23, dy - 2, gold, 2.5);
-    }
+    if (lane != null) rect(-32, -24, 64, 48, 7, null, trim[lane], 3);
+    if (warning) rect(-35, -27, 70, 54, 9, null, yellow, 4);
   });
   symbol(mark, x, y, 13, '#12232a');
+  const dx = Math.cos(angle), dy = Math.sin(angle);
+  if (lane != null) face(x - 34 * dx, y - 34 * dy, () => tag(lane, 0, 0, 30));
+  if (warning) face(x - 73 * dx, y - 73 * dy, () => {
+    // Keep the freight symbol clear. Only the glow breathes.
+    const pulse = quiet.matches ? 0 : (1 - Math.cos(beat * TAU)) / 2;
+    disk(0, 0, 22 + 8 * pulse, 'rgba(255,227,76,' + (.12 + .28 * pulse) + ')');
+    shape(warningSign, yellow, ink, 3);
+    label('!', 0, 4, 27, ink);
+  });
 }
 
 function depot(i, mark, pulse) {
@@ -317,17 +352,20 @@ function depot(i, mark, pulse) {
 
 function counter(i, count, rejected) {
   const x = state.plan.bridge ? 558 : (left(i) + X) / 2, y = Y[i] + (i ? R : -R);
-  const warning = count >= LIMIT - 1;
-  const accent = warning ? red : count ? gold : '#b1c5c1';
+  const full = count >= LIMIT, close = count === LIMIT - 1;
+  const accent = full ? red : close ? amber : trim[i];
+  const up = portrait.matches;
   face(x, y, () => {
-    const up = portrait.matches;
-    const w = up ? 78 : 170, h = up ? 112 : 50;
-    rect(-w / 2, -h / 2, w, h, 8, '#14282b', warning || rejected ? accent : '#476063', 2);
-    label(count >= LIMIT ? 'JAM' : 'LOOP', up ? 0 : -51, up ? -32 : 2, up ? 19 : 16, accent);
-    for (let n = 0; n < LIMIT; n++) {
-      rect((up ? -23 : -18) + n * 17, -8, 12, 17, 2, count > n ? accent : '#364e51');
+    const w = up ? 72 : 172, h = up ? 126 : 54;
+    const edge = risk[i] ? yellow : accent;
+    rect(-w / 2, -h / 2, w, h, 9, full ? '#482626' : close ? '#392d20' : '#14282b',
+      count || risk[i] ? edge : '#506c72', risk[i] ? 5 : close || rejected ? 3 : 2);
+    tag(i, up ? 0 : -60, up ? -38 : 0, 35);
+    if (full) label('JAM', up ? 0 : -6, 2, up ? 21 : 19, red);
+    else for (let n = 0; n < LIMIT; n++) {
+      rect((up ? -26 : -31) + n * 18, -10, 14, 21, 3, count > n ? accent : '#3d5355');
     }
-    label(count + '/' + LIMIT, up ? 0 : 58, up ? 32 : 2, up ? 25 : 20, accent);
+    label(count + '/' + LIMIT, up ? 0 : 51, up ? 36 : 2, 26, count ? accent : '#b5cbc9');
   });
 }
 
@@ -375,7 +413,7 @@ function paint(now) {
     }
     points(i, snap);
     counter(i, track.loops, !event?.sent && age < .65);
-    if (event?.sent && age < .68) carriage(event.mark, ...outbound(y, event.mark, age / .68), false);
+    if (event?.sent && age < .68) carriage(event.mark, ...outbound(y, event.mark, age / .68));
     // Leave the jam and both signals visible while the last shipment lands.
     const travel = phase === 'done' ? Math.min(beat, state.tick + .55) : beat;
     for (const car of track.cars) {
@@ -384,10 +422,10 @@ function paint(now) {
       if (!car.loop || (car.from !== i && remaining <= 2)) position = [X - remaining * PITCH, y, 0];
       else if (car.from !== i) position = bridgePoint(car.from, 4 - remaining);
       else position = loopPoint(i, (state.plan.laps[i] - remaining) * PITCH);
-      carriage(car.mark, ...position, car.loop);
+      carriage(car.mark, ...position, car.loop ? i : null, risk.some(cars => cars?.includes(car)));
     }
     if (!event?.sent && age < .42) {
-      disk(X, y, 31 + (quiet.matches ? 0 : age * 28), null, track.loops >= 2 ? red : gold, 4 - 8 * age);
+      disk(X, y, 31 + (quiet.matches ? 0 : age * 28), null, track.loops >= LIMIT ? red : gold, 4 - 8 * age);
     }
   }));
 }
@@ -420,6 +458,7 @@ function status() {
 function controls() {
   const { plan } = state;
   prev.disabled = next.disabled = phase === 'playing';
+  warnings.hidden = phase === 'playing';
   transfer.disabled = phase === 'done';
   transfer.setAttribute('aria-pressed', state.swap);
   action.textContent = phase === 'ready' ? 'Start' : phase === 'done' ? 'Retry' : plan.dual ? 'Space' : 'Flip';
@@ -443,7 +482,7 @@ function select(delta) {
   document.querySelector('#total').textContent = '/' + plan.total;
   transfer.hidden = !plan.dual;
   hint.textContent = plan.hint;
-  canvas.setAttribute('aria-label', plan.name + '. ' + plan.hint);
+  readLoops();
   controls();
   status();
   resize();
@@ -464,6 +503,7 @@ function advance(now) {
   while (phase === 'playing' && state.tick + 1 <= beat) {
     step(state);
     if (state.jam >= 0 || state.tick >= END || state.score === state.plan.total) finish();
+    readLoops();
   }
   if (phase === 'done') beat = Math.min(beat, state.tick + 1);
   status();
@@ -495,6 +535,7 @@ function pull() {
   }
   state.pick = state.pick === 't' ? 'o' : 't';
   controls();
+  readLoops();
   snapped = now;
   paint(now);
 }
@@ -506,6 +547,7 @@ function switchReturns() {
   if (phase === 'done') return;
   state.swap = !state.swap;
   transfer.setAttribute('aria-pressed', state.swap);
+  readLoops();
   paint(now);
 }
 
@@ -513,6 +555,7 @@ window.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   let command;
   if (event.code === 'Space') command = pull;
+  else if (event.code === 'KeyW' && phase !== 'playing') command = toggleWarnings;
   else if (event.key === 'Escape') command = () => select(0);
   else if (event.key === 'Enter' && state.plan.dual &&
     (phase === 'playing' || event.target === document.body || event.target === transfer)) command = switchReturns;
@@ -522,6 +565,7 @@ window.addEventListener('keydown', event => {
   event.preventDefault();
   if (!event.repeat) command();
 });
+warnings.addEventListener('click', toggleWarnings);
 lever.addEventListener('click', pull);
 transfer.addEventListener('click', switchReturns);
 prev.addEventListener('click', () => select(-1));
