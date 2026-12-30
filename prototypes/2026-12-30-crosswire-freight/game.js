@@ -26,12 +26,37 @@ const blue = '#80ccff', amber = '#ffb445', yellow = '#ffe34c';
 const loops = ['A', 'B'], trim = ['#8bd5ff', '#d0b3ff'], idle = ['#557684', '#736689'];
 let predict = true, risk = [null, null];
 
+const routes = new Map();
+
+// One beat to either set of points. Only the upcoming decision is shown.
+function nextRoute(state, lane, car) {
+  const remaining = car.due - state.tick;
+  if (remaining === 1) {
+    return car.mark === signal(state, lane) ? { exit: car.mark } : { loop: lane };
+  }
+  if (state.plan.bridge && car.loop && remaining === state.plan.laps[lane] - FORK + 1) {
+    return { fork: true, loop: state.swap ? 1 - lane : lane };
+  }
+}
+
 // Recompute on decisions and lever changes, never on animation frames.
 function readLoops() {
   risk = predict && phase === 'playing' ? nextJams(state) : [null, null];
   const counts = state.tracks.map((t, i) =>
     'Loop ' + loops[i] + ' ' + t.loops + '/' + LIMIT + (risk[i] ? ' will jam next beat.' : '.'));
-  canvas.setAttribute('aria-label', [state.plan.name + '.', state.plan.hint, ...counts].join(' '));
+  routes.clear();
+  const turns = [];
+  if (phase === 'playing') state.tracks.forEach((track, lane) => {
+    for (const car of track.cars) {
+      const route = nextRoute(state, lane, car);
+      if (!route) continue;
+      routes.set(car, route);
+      const where = route.fork ? 'return' : 'exit';
+      const dest = route.exit ? 'depot' : 'loop ' + loops[route.loop];
+      turns.push(loops[lane] + ' ' + where + ' to ' + dest + '.');
+    }
+  });
+  canvas.setAttribute('aria-label', [state.plan.name + '.', state.plan.hint, ...counts, ...turns].join(' '));
 }
 function toggleWarnings() {
   if (phase === 'playing') return;
@@ -194,6 +219,9 @@ function returnPath(i, across) {
   }
   return p;
 }
+function forkAngle(i, across) {
+  return across ? (i ? .82 : -.82) : 0;
+}
 function returnSwitches() {
   const across = state.swap;
   for (let i = 0; i < 2; i++) {
@@ -203,7 +231,7 @@ function returnSwitches() {
     shape(p, null, trim[across ? 1 - i : i], 6);
     if (state.plan.dual) {
       disk(x, y, 20, ink, blue, 2);
-      at(x, y, across ? (i ? .82 : -.82) : 0, () => {
+      at(x, y, forkAngle(i, across), () => {
         line(9, 0, -7, 0, blue, 4);
         chevron(-7, 0, PI, paper);
       });
@@ -397,6 +425,30 @@ function outbound(y, mark, t) {
   return [843 + (938 - 843) * (t - .68) / .32, y + d, 0];
 }
 
+// The rear square shows the current loop. The front arrow shows the next route.
+const toDepot = new Path2D('M-17 -6 H0 V-15 L20 0 L0 15 V6 H-17 Z');
+const toLoop = new Path2D('M-18 -14 H4 V-22 L24 0 L4 22 V14 H-18 Z');
+function routeArrow(i, car, x, y) {
+  const route = routes.get(car);
+  if (!route) return;
+  const { exit, loop, fork } = route;
+  const cx = x + (fork ? -44 : 44);
+  const angle = exit ? outbound(Y[i], exit, .34)[2]
+    : fork ? PI + forkAngle(i, loop !== i) : loopPoint(i, PI * R / 2)[2];
+  // Skirt the signal face as the nose reaches it.
+  const near = Math.max(0, 1 - Math.abs(cx - (fork ? junction : X)) / 64);
+  const cy = y + (i ? -1 : 1) * (fork ? 26 : 31) * Math.sin(near * PI / 2);
+  at(cx, cy, angle, () => {
+    ctx.scale(.87, .87);
+    const path = exit ? toDepot : toLoop;
+    shape(path, null, ink, 7);
+    shape(path, exit ? colors[exit] : trim[loop]);
+  });
+  if (!exit) {
+    face(cx - 4 * Math.cos(angle), cy - 4 * Math.sin(angle), () => label(loops[loop], 0, 1, 19, ink));
+  }
+}
+
 function paint(now) {
   ctx.save();
   ctx.resetTransform();
@@ -423,6 +475,7 @@ function paint(now) {
       else if (car.from !== i) position = bridgePoint(car.from, 4 - remaining);
       else position = loopPoint(i, (state.plan.laps[i] - remaining) * PITCH);
       carriage(car.mark, ...position, car.loop ? i : null, risk.some(cars => cars?.includes(car)));
+      routeArrow(i, car, position[0], position[1]);
     }
     if (!event?.sent && age < .42) {
       disk(X, y, 31 + (quiet.matches ? 0 : age * 28), null, track.loops >= LIMIT ? red : gold, 4 - 8 * age);
