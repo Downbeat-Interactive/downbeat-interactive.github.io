@@ -1385,8 +1385,29 @@ function paintTime({ x, y, vx, vy, age, label, color, life, extra }) {
   ctx.restore();
 }
 
+// Keep the center and opening orbit clear. Draw under the guide and live pieces.
+function paintOpeningHints() {
+  const { x, y } = target;
+  const narrow = width < height;
+  const side = narrow ? 102 : 142;
+  const limit = narrow ? 92 : 124;
+  const rise = narrow ? 96 : 90;
+  const scale = canvas.width / width / Math.min(devicePixelRatio, 2);
+  ctx.save();
+  ctx.font = `600 ${clamp(12 / scale, 15, 18)}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#cfcdffca';
+  ctx.fillText('Drag to draw a line.', x, y - rise, 164);
+  ctx.fillText('Tap to boost.', x - side, y, limit);
+  ctx.fillText('Avoid hazards.', x + side, y, limit);
+  ctx.fillText('Every star adds time.', x, y + rise, 164);
+  ctx.restore();
+}
+
 function draw() {
   paintCourt();
+  if (survival && points === 0) paintOpeningHints();
   let impact, pickup;
   // Limit overlapping bursts, and keep the active objects and aim on top.
   for (let i = Math.max(0, effects.length - BURST_LIMIT); i < effects.length; i++) {
