@@ -24,7 +24,7 @@ let state = yard(), phase = 'ready', beat = 0, lastMs = 0, snapped = -Infinity;
 let background, frame, index = 0, mirror = false;
 const blue = '#80ccff', amber = '#ffb445', yellow = '#ffe34c';
 const loops = ['A', 'B'], trim = ['#8bd5ff', '#d0b3ff'], idle = ['#557684', '#736689'];
-let predict = true, risk = [null, null];
+let predict = false, risk = [null, null];
 
 // Recompute on decisions and lever changes, never on animation frames.
 function readLoops() {
