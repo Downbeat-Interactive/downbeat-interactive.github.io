@@ -26,7 +26,7 @@ sha256sum terns.wasm
 ```
 
 Expected SHA-256 for this source and toolchain is
-`6c727df84758b52cb0b8e97b2400bf03abe1bba264239a4de9a9190988edb321`.
+`7e7f0f6a18ab1d968aae3e77bb65e978fa10fcf56832d2494b8eb529b395172c`.
 Use the VM for unit tests. The manifest passes `--allow-undefined` to the
 WebAssembly linker so the browser can supply the declared imports.
 
@@ -70,10 +70,12 @@ has its own best score. Neither changes the six Journey crossings.
   chart. Wait for the birds to clear the first rocks before turning back.
   Count landings between the lights. There is no deadline.
 - **Long Coast** always flies to the right. Keep at least twelve birds
-  airborne. Start together, then steer the aqua-tipped wing above the
-  first island. Guide the white and coral-tipped birds around opposite
-  sides of the next island. Look for two groups near 38 m and three
-  near 65 m. Wingtips stay with their birds even when lanes cross.
+  airborne. Start together through the first 75 m. Let the first island
+  divide the flock near 100 m (20 seconds), then look for a third wing
+  near 205 m (41 seconds) as the lower passage forks. Try drawing both
+  wings together at 120–140 m and steering around the next reef as one.
+  Local drafts point outwards near the two forks. Aqua and coral tips
+  mark the paths taken there and stay with the birds as they regroup.
   The shore scrolls faster and gaps tighten gradually, both
   with limits. The distance stops when fewer than twelve remain.
   The rolling window reconstructs the same coast on retry. On narrow

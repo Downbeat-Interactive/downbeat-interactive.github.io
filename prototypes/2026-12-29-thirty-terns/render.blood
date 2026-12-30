@@ -166,13 +166,15 @@ priv fn reef(x: f64, y: f64, r: f64) needs { Canvas } {
 
 priv fn rolling_coast(scroll: f64) needs { Canvas } {
     water()
-    for (x, y, r) in FORKS {
+    for i in 0..FORKS.len() {
+        let (x, y, r) = FORKS[i]
         let at = y + scroll
         if at < -60.0 || at > H + 60.0 { continue }
         reef(x, at, r)
         if x > 0.0 && x < W {
             for side in [-1.0f64, 1.0] {
                 lane(x + side * (r + 29.0), at + 44.0, side * 0.39)
+                if i == 2 || i == 3 { lane(x + side * 40.0, at + 117.0, side * 0.39) }
             }
         }
     }
@@ -349,8 +351,8 @@ priv fn paint(f: Flight, quiet: bool) needs { Canvas } {
         if b.state != FLYING { continue }
         let marking: f64 = 0.0
         if f.route == COAST {
-            if i < 10 { marking = -approach(f.scroll, 2) }
-            if i >= 20 { marking = approach(f.scroll, 3) }
+            if f.tips[i] < 0.0 { marking = -approach(f.scroll, 2) }
+            if f.tips[i] > 0.0 { marking = approach(f.scroll, 3) }
         }
         tern(b, t, quiet, marking)
     }
