@@ -11,15 +11,16 @@ const finish = document.querySelector('#finish');
 const retry = document.querySelector('#retry');
 const copy = document.querySelector('#copy');
 const summary = document.querySelector('#summary');
-const cue = document.querySelector('#cue span');
+const header = document.querySelector('header');
+const spill = document.querySelector('#spill');
 const params = new URLSearchParams(location.search);
 const alternate = document.querySelector('#alternate');
-const title = document.querySelector('h1');
+const dayLabel = document.querySelector('#day');
 const pageTitle = document.title;
 const instructions = document.querySelector('#instructions');
 const initialMode = ['daily', 'survival', 'hazards', 'classic'].find(mode => params.get(mode) === '1');
-const classicCue = cue.textContent, classicRules = instructions.textContent;
-let daily, survival, single, variant, touchCue, rules, duration, paused = true;
+const classicRules = instructions.textContent;
+let daily, survival, single, variant, rules, duration, paused = true;
 const R = 10, STAR = 25, SPEED = 222;
 const DANGER = 20, PATROL = 40, BONUS = 3, COST = 2, CAP = 40;
 const START_SPEED = 12, MAX_SPEED = 60, EASE_SECONDS = 3;
@@ -31,8 +32,9 @@ const clamp = (n, low, high) => Math.max(low, Math.min(n, high));
 const digits = n => String(n).padStart(2, '0');
 let width = 360, height = 552;
 let ball, target, points, remaining, running, bar, drag, aim;
-const BOOST = .54, REBOUND = .18;
-let boostUntil, boostLimit, power, nextEntry;
+const BOOST = .54, REBOUND = .18, SURGE = .30;
+const lime = '#96ff42';
+let boostUntil, boostLimit, surgeUntil, power, nextEntry;
 let arena, incoming, warningAt, changedAt, nextGlideScore;
 const sessionBests = new Map();
 let frameId, runs = 0;
@@ -41,10 +43,12 @@ let trail = [], effects = [], lastFrame, clock = 0, pressure = 0;
 
 // Rotate the same court for wide screens. Resizing never starts a fresh round.
 function fit() {
+  const side = main.clientWidth >= main.clientHeight * 1.55;
+  main.classList.toggle('side', side);
   const gap = parseFloat(getComputedStyle(main).gap);
-  const free = main.clientHeight - document.querySelector('header').offsetHeight -
-    cue.parentElement.offsetHeight - 2 * gap;
-  if ((main.clientWidth > free) !== (width > height)) {
+  const freeWidth = main.clientWidth - (side ? header.offsetWidth + gap : 0);
+  const freeHeight = main.clientHeight - (side ? 0 : header.offsetHeight + gap);
+  if ((freeWidth > freeHeight) !== (width > height)) {
     [width, height] = [height, width];
     if (arena) arena = makeCourt(arena.level, width, height);
     if (incoming) incoming = makeCourt(incoming.level, width, height);
@@ -56,8 +60,9 @@ function fit() {
     for (const e of effects) if (e.line) e.line = null;
     drag = aim = null;
   }
-  const scale = Math.max(.1, Math.min(main.clientWidth / width, free / height, 2.25));
+  const scale = Math.max(.1, Math.min(freeWidth / width, freeHeight / height, 2.25));
   main.style.setProperty('--width', scale * width + 'px');
+  main.style.setProperty('--space', Math.max(0, freeHeight - scale * height) + 'px');
   main.style.setProperty('--height', scale * height + 'px');
   main.style.setProperty('--dot', scale * 18 + 'px');
   const pixels = scale * Math.min(devicePixelRatio, 2);
@@ -82,9 +87,7 @@ function dailyStream(index) {
 function startDaily() {
   day = new Date().toISOString().slice(0, 10);
   const stamp = new Date(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  title.firstChild.textContent = 'Daily ';
-  title.querySelector('span').textContent = stamp;
-  title.setAttribute('aria-label', 'Ricochet Relay daily challenge, ' + day + ' UTC');
+  dayLabel.textContent = 'Daily · ' + stamp;
   document.title = 'Ricochet Relay · Daily ' + day + ' UTC';
 
   const sample = dailyStream(0), start = .13 + .24 * sample();
@@ -102,18 +105,19 @@ function reset() {
   const diagonal = Math.hypot(dx, dy);
   // The opening orbit misses the center. A horizontal or vertical bank can break it.
   ball = { x: R + dx * .22, y: R + dy * .72, vx: dx / diagonal, vy: dy / diagonal };
+  dayLabel.hidden = !daily;
   if (daily) {
     startDaily();
     alternate.textContent = '← Survival';
     instructions.textContent = rules + ' The daily challenge changes at midnight UTC.';
   } else if (survival) {
-    title.firstChild.textContent = 'Ricochet ';
-    title.querySelector('span').textContent = 'Relay';
-    title.removeAttribute('aria-label');
     document.title = pageTitle;
     alternate.textContent = 'Daily run';
     instructions.textContent = rules;
   }
+  // Keep the opening mode switch in Pause, then offer it alongside results.
+  alternate.className = 'app-quiet';
+  document.querySelector('#app-paused .app-panel').append(alternate);
   alternate.hidden = !survival;
   bankUntil = -1;
   banked = false;
@@ -123,7 +127,7 @@ function reset() {
   warningAt = changedAt = 0;
   nextEntry = 0;
   nextGlideScore = 22;
-  boostUntil = boostLimit = -1;
+  boostUntil = boostLimit = surgeUntil = -1;
   power = pressure = 0;
   points = activeSeconds = hazardHits = 0;
   input = 'keyboard';
@@ -139,7 +143,6 @@ function reset() {
     for (const animation of time.getAnimations()) animation.cancel();
   }
   finish.hidden = true;
-  cue.textContent = touchCue;
   lastFrame = null;
   frameId = requestAnimationFrame(frame);
 }
@@ -335,10 +338,17 @@ function clearJoin(h, goal) {
   return trackGap(at(h, 0), goal) >= 71;
 }
 
-// An active tap can earn up to two full extensions. Preserve the speed cap
-// and the original decay curve. Previewing a line never spends this budget.
+// Keep the two-extension budget. A reflector refreshes one short extra kick
+// inside that window. It never multiplies speed or outlasts the tap's boost.
 function reflectedBoost(until, now) {
-  return until > now ? Math.min(until + REBOUND, now + BOOST, boostLimit) : until;
+  if (until <= now) return [until, -1];
+  const end = Math.min(until + REBOUND, now + BOOST, boostLimit);
+  return [end, Math.min(end, now + SURGE)];
+}
+
+// Shared by travel, hazard entry and the moving-star guide. Top speed is 2.9×.
+function boostPower(now, until, surge) {
+  return 1.25 * clamp((until - now) / .26, 0, 1) + .65 * clamp((surge - now) / .16, 0, 1);
 }
 
 // Reserve the next .8 seconds of the current shot, including boosts, banks and
@@ -347,13 +357,13 @@ function safeEntry(candidate) {
   const start = at(candidate);
   if (gap(start, ball) < 70 || gap(start, target) < 75 || !clearJoin(candidate, target)) return false;
   const p = { ...ball }, h = { ...candidate };
-  let line = bar, clear = true, until = boostUntil;
+  let line = bar, clear = true, until = boostUntil, surge = surgeUntil;
   for (let i = 0; i < 48 && clear; i++) {
     const now = clock + i / 60;
-    const boost = 1.25 * clamp((until - now) / .26, 0, 1);
+    const boost = boostPower(now, until, surge);
     travel(p, SPEED * (1 + boost) / 60, line, (q, hit, moved, step) => {
       if (hit === 'line') {
-        until = reflectedBoost(until, now);
+        [until, surge] = reflectedBoost(until, now);
         line = null;
       }
       advance(h, patrolDistance(h, step / SPEED / (1 + boost), true), target);
@@ -710,17 +720,14 @@ function onStep(p, contact, moved, step) {
     if (remaining === 0) return false;
   }
   if (contact === 'line') {
-    const extended = reflectedBoost(boostUntil, clock);
-    if (extended > boostUntil) {
-      boostUntil = extended;
-      effects.push({ x: p.x, y: p.y, color: '#80ebff', age: 0, size: 36, kind: 'boost' });
-    }
+    const surge = boostUntil > clock;
+    if (surge) [boostUntil, surgeUntil] = reflectedBoost(boostUntil, clock);
     if (survival && points) {
       bankUntil = clock + 2.5;
       banked = false;
     }
-    effects.push({ ...p, color: mint, age: 0, size: 32, kind: 'line', line: bar });
-    if (variant) play('line', p.x / width, Math.abs(p.vx * bar.vy - p.vy * bar.vx));
+    effects.push({ ...p, color: surge ? lime : mint, age: 0, size: 32, kind: 'line', line: bar, surge });
+    if (variant) play(surge ? 'surge' : 'line', p.x / width, Math.abs(p.vx * bar.vy - p.vy * bar.vx));
     bar = null;
     if (drag) drag.used = true;
   } else if (contact) {
@@ -779,6 +786,8 @@ function showResults() {
   summary.hidden = true;
   copy.hidden = false;
   copy.textContent = daily ? 'Copy daily result' : 'Copy run summary';
+  alternate.className = '';
+  header.append(alternate);
   alternate.hidden = !survival;
   finish.hidden = false;
   retry.focus({ preventScroll: true });
@@ -810,7 +819,7 @@ function frame(now) {
     if (points > 0) activeSeconds += elapsed;
     // Give a moving hand a brief aiming window. The round clock stays in real time.
     const slow = drag && !drag.used && (!variant || drag.drawn) ? clamp((drag.until - now) / 240, 0, 1) : 0;
-    power = 1.25 * clamp((boostUntil - clock) / .26, 0, 1);
+    power = boostPower(clock, boostUntil, surgeUntil);
     const speed = (running ? SPEED : 155) * (1 - .7 * slow) * (1 + power);
     if (survival && points >= 3 && clock >= nextEntry && !slow) stagePatrols();
     travel(ball, speed * elapsed, bar, onStep);
@@ -882,7 +891,6 @@ canvas.onpointerdown = e => {
   canvas.blur();
   canvas.setPointerCapture(e.pointerId);
   aim = null;
-  cue.textContent = touchCue;
   drag = { ...position(e), id: e.pointerId, until: performance.now() + 880,
     sx: e.clientX, sy: e.clientY, start: e.timeStamp, threshold: e.pointerType === 'touch' ? 18 : 8 };
 };
@@ -919,18 +927,13 @@ function keyboardLine() {
 }
 function keyboardAim() {
   aim ??= { angle: 0, distance: 94 };
-  cue.textContent = '←→ Angle · ↑↓ Distance · Space Place';
 }
 alternate.onclick = e => {
   e.preventDefault();
-  if (paused || !survival || alternate.hidden) return;
+  if (!survival || alternate.hidden) return;
   startRun(daily ? 'survival' : 'daily');
   if (e.detail === 0) canvas.focus({ preventScroll: true });
   else alternate.blur();
-};
-alternate.onfocus = () => {
-  aim = null;
-  cue.textContent = touchCue;
 };
 canvas.onfocus = () => { if (!bar && remaining > 0 && canvas.matches(':focus-visible')) keyboardAim(); };
 window.addEventListener('keydown', e => {
@@ -1140,13 +1143,13 @@ function paintBar(line) {
 }
 
 function paintGuide(line) {
-  let bounce = 0, flight = 0, until = boostUntil;
+  let bounce = 0, flight = 0, until = boostUntil, surge = surgeUntil;
   travel({ ...ball }, line ? 420 : 164, line, (p, contact, moved, step) => {
     if (!bounce && moved > 190) return false;
     if (target.glide) {
       const now = clock + flight;
-      flight += step / SPEED / (1 + 1.25 * clamp((until - now) / .26, 0, 1));
-      if (contact === 'line') until = reflectedBoost(until, now);
+      flight += step / SPEED / (1 + boostPower(now, until, surge));
+      if (contact === 'line') [until, surge] = reflectedBoost(until, now);
     }
     if (gap(starAt(flight), p) <= STAR + R) return false;
     if (contact === 'line') {
@@ -1213,19 +1216,27 @@ function paintImpact(e) {
   ctx.save();
   ctx.transform(vx, vy, -vy * sign, vx * sign, x + vx * offset, y + vy * offset);
   ctx.globalAlpha = fade ** 3;
-  glow(0, 0, 76 * force, '#17ffec');
+  glow(0, 0, (e.surge ? 96 : 76) * force, e.surge ? lime : '#17ffec');
+  if (e.surge) {
+    // Paired pressure fronts spread from the struck face, away from the shot.
+    ctx.globalAlpha = fade * fade;
+    for (const r of [19, 33]) {
+      ring(0, 0, r + 75 * (1 - fade ** 3), lime, 4 * fade, .18, Math.PI - .18);
+    }
+    ctx.globalAlpha = fade ** 3;
+  }
   for (const side of [-1, 1]) {
     const end = side * half - offset;
     ctx.beginPath();
     ctx.moveTo(0, bend);
     ctx.quadraticCurveTo(end * .45, bend, end, 0);
-    ctx.strokeStyle = '#46ffe66e';
+    ctx.strokeStyle = e.surge ? '#91ff56a0' : '#46ffe66e';
     ctx.lineWidth = 18 * fade;
     ctx.stroke();
     ctx.strokeStyle = '#e5fffd';
     ctx.lineWidth = 6 * fade;
     ctx.stroke();
-    ring(end, 0, 5 + 20 * t, mint, 3 * fade);
+    ring(end, 0, 5 + 20 * t, e.color, 3 * fade);
     disk(end, 0, 5 * fade, '#fff');
   }
   const flare = Math.max(0, 1 - e.age / .18);
@@ -1245,7 +1256,7 @@ function paintImpact(e) {
     const dx = Math.cos(a), dy = Math.sin(a) * .84 + .22;
     const r = (38 + i * 23 % 42) * (1 - fade ** 3) * force;
     const tip = r + (i % 2 ? 29 : 15) * fade ** 2;
-    segment(dx * r, dy * r, dx * tip, dy * tip, i % 3 ? mint : '#fff', 3.6 * fade);
+    segment(dx * r, dy * r, dx * tip, dy * tip, i % 3 ? e.color : '#fff', 3.6 * fade);
   }
   ctx.restore();
 }
@@ -1299,11 +1310,12 @@ function paintBurst({ x, y, age, color, size, kind }) {
 }
 
 function paintBall(impact) {
-  const boost = power && !quiet.matches;
+  const surge = clock < surgeUntil;
+  const boost = power > 0 || surge;
   const kick = impact && impact.age < .23;
   const hurt = kick && impact.kind === 'hazard';
-  const accent = hurt ? '#ff532d' : boost ? '#59e6ff' : '#fa5bb0';
-  const core = hurt ? '#ffe17c' : boost || kick ? '#d8fffa' : '#ffbdcb';
+  const accent = hurt ? '#ff532d' : surge ? lime : boost ? '#59e6ff' : '#fa5bb0';
+  const core = hurt ? '#ffe17c' : surge ? '#eeff9f' : boost || kick ? '#d8fffa' : '#ffbdcb';
   for (let i = 0; i < trail.length; i++) {
     const a = trail[i], b = trail[i + 1] ?? ball;
     const f = (i + 1) / trail.length;
@@ -1313,11 +1325,11 @@ function paintBall(impact) {
   }
   ctx.globalAlpha = 1;
   const { x, y } = ball;
-  if (boost) {
+  if (boost && !quiet.matches) {
     for (const side of [-1, 1]) {
       const dx = x - ball.vy * 14 * side, dy = y + ball.vx * 14 * side;
-      const length = Math.min(42 * power, 40);
-      segment(dx - ball.vx * 7, dy - ball.vy * 7, dx - ball.vx * length, dy - ball.vy * length, '#a6faff', 1.7);
+      const length = surge ? 59 : Math.min(42 * power, 40);
+      segment(dx - ball.vx * 7, dy - ball.vy * 7, dx - ball.vx * length, dy - ball.vy * length, surge ? core : '#a6faff', surge ? 2.8 : 1.7);
     }
   }
   if (kick) {
@@ -1332,10 +1344,18 @@ function paintBall(impact) {
     ctx.rotate(-heading);
     ctx.translate(-x, -y);
   }
-  glow(x, y, boost || kick ? 36 : 27, hurt ? accent : kick ? mint : boost ? accent : '#ffa8ef');
-  disk(x, y, R + 1.6, hurt ? core : boost || kick ? '#b6fff5' : '#ffc9f1');
-  disk(x, y, R, '#fff');
+  glow(x, y, boost || kick ? 36 : 27, hurt || boost ? accent : kick ? mint : '#ffa8ef');
+  disk(x, y, R + 1.6, hurt ? core : boost ? '#efffff' : kick ? '#b6fff5' : '#ffc9f1');
+  disk(x, y, R, boost && !hurt ? accent : '#fff');
+  if (boost && !hurt) disk(x - 2, y - 2.5, 4.5, '#ffffffbe');
   if (kick) ctx.restore();
+
+  // Reflect the ball in the apron. Only the light moves, never the hit surface.
+  if (width < height && !quiet.matches) {
+    spill.style.transform = 'translateX(' + (100 * x / width - 50) + '%)';
+    spill.style.color = accent;
+    spill.style.opacity = .10 + .24 * y / height + (boost ? .14 : 0);
+  } else spill.style.opacity = 0;
 }
 
 // Show the incoming shape during the approach. Cache the faint full track;
@@ -1573,7 +1593,6 @@ function startRun(mode, gesture = true) {
   single = mode === 'hazards';
   variant = survival || single;
   duration = survival ? 30 : 45;
-  touchCue = variant ? 'Tap to boost · Drag to aim' : classicCue;
   rules = classicRules;
   if (variant) {
     enableSounds();
@@ -1581,7 +1600,7 @@ function startRun(mode, gesture = true) {
       'before time runs out. The first star starts the 30-second clock. Each later star adds three seconds, up to 40');
     else rules += ' The first star starts the clock.';
     if (survival) rules += ' Hit your line, then bank off a wall into a star within 2.5 seconds for one extra second.';
-    rules += ' Tap to boost straight ahead. Bouncing off your line during a boost extends it. Each red rotor costs two seconds.';
+    rules += ' Tap to boost straight ahead. Hitting your line while boosted extends the boost and adds a short burst of speed. Each red rotor costs two seconds.';
   }
   instructions.textContent = rules;
   menu.play();

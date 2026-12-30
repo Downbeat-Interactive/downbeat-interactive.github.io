@@ -4,23 +4,6 @@ import { setVolumes } from './sound.js';
 
 const styles = document.createElement('style');
 styles.textContent = `
-    #cue { flex-wrap: nowrap; justify-content: center; gap: .65em; }
-    #app-pause {
-      display: grid; place-items: center; position: relative; flex: 0 0 24px;
-      width: 24px; height: 24px; padding: 0; background: none; color: #c3c0f3;
-      box-shadow: none; border-radius: 7px; transform: none;
-    }
-    #cue #app-pause svg { display: block; width: 15px; height: 15px; }
-    #cue:has(#alternate:not([hidden])) { gap: 1em; }
-    @media (max-width: 390px) {
-      #cue:has(#alternate:not([hidden])) { font-size: clamp(12px,3.7vw,14px); }
-    }
-    #cue #app-pause { margin-left: 3px; }
-    main:has(#finish:not([hidden])) #app-pause { visibility: hidden; }
-    #cue:has(#alternate:not([hidden])) #app-pause svg { display: block; }
-    main:has(canvas:focus-visible) #cue > svg { display: none; }
-    #app-pause::after { content: ""; position: absolute; inset: -10px; }
-    #app-pause:active { color: #56ffdb; transform: none; }
     .result-actions { display: flex; justify-content: center; align-items: center; gap: .3em; }
     #result-menu {
       min-height: 44px; padding: .5em .65em; font-size: clamp(14px, 2vh, 17px);
@@ -89,7 +72,6 @@ styles.textContent = `
     body[data-reduced-motion="true"] #court::before,
     body[data-reduced-motion="true"] #time { transition: none !important; }
     @media (max-height: 490px) {
-      #app-pause::after { inset: -13px -10px -7px; }
       .app-home-panel { grid-template-columns: 1fr 1fr; width: min(100%,590px); align-items: center; }
       .app-mark { grid-column: 1; grid-row: 1; width: 55px; align-self: end; margin-bottom: 0; }
       .app-title { grid-column: 1; grid-row: 2 / 4; align-self: start; font-size: clamp(31px,8vh,54px); }
@@ -132,10 +114,6 @@ document.body.insertAdjacentHTML('beforeend', `
     </div>
   </section>
 `);
-document.querySelector('#cue').insertAdjacentHTML('beforeend', `
-  <button id="app-pause" type="button" aria-label="Pause" title="Pause">
-    <svg viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><rect x="5" y="3" width="3.4" height="14" rx="1"/><rect x="11.6" y="3" width="3.4" height="14" rx="1"/></svg>
-  </button>`);
 const copy = document.querySelector('#copy');
 const actions = document.createElement('div');
 actions.className = 'result-actions';
@@ -215,7 +193,16 @@ export function installMenu({ start, pause, resume, home, sessionBests }) {
   };
   appSurvival.onclick = () => start('survival');
   appDaily.onclick = () => start('daily');
-  document.querySelector('#app-pause').onclick = pause;
+  const pauseButton = document.querySelector('#app-pause');
+  // Some touch browsers suppress the click immediately following a canvas drag.
+  // Accept only a single touch released inside the button.
+  pauseButton.addEventListener('touchend', e => {
+    e.preventDefault(); // Don't forward a compatibility click into the newly opened menu.
+    if (e.touches.length || e.changedTouches.length !== 1) return;
+    const touch = e.changedTouches[0];
+    if (document.elementFromPoint(touch.clientX, touch.clientY) === pauseButton) pause();
+  }, { passive: false });
+  pauseButton.onclick = pause;
   document.querySelector('#app-pause-menu').onclick = home;
   document.querySelector('#result-menu').onclick = home;
   appResume.onclick = resume;
