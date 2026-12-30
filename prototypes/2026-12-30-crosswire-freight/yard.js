@@ -106,3 +106,24 @@ export function step(state) {
     release(state, lane, now + 3);
   });
 }
+
+// Run exactly one decision on a copy. Keep references to the real cars
+// that would add to each jammed loop, including transfers at the blue points.
+export function nextJams(state) {
+  const trial = structuredClone(state);
+  const origins = new Map();
+  trial.tracks.forEach((track, lane) => {
+    track.cars.forEach((copy, j) => origins.set(copy, { lane, car: state.tracks[lane].cars[j] }));
+  });
+  step(trial);
+  return trial.tracks.map((track, lane) => {
+    if (track.loops < LIMIT) return null;
+    const arrivals = [];
+    for (const copy of track.cars) {
+      if (!copy.loop) continue;
+      const origin = origins.get(copy);
+      if (origin.lane !== lane || !origin.car.loop) arrivals.push(origin.car);
+    }
+    return arrivals;
+  });
+}
