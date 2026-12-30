@@ -1,4 +1,4 @@
-import { BEAT, END, LAPS, LIMIT, TOTAL, yard, step } from './yard.js';
+import { BEAT, END, FORK, LIMIT, yards, yard, signal, step } from './yard.js';
 
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
@@ -7,6 +7,10 @@ const action = document.querySelector('#action');
 const score = document.querySelector('#score');
 const time = document.querySelector('#time');
 const result = document.querySelector('#result');
+const transfer = document.querySelector('#transfer');
+const prev = document.querySelector('#prev');
+const next = document.querySelector('#next');
+const hint = document.querySelector('#hint');
 const portrait = matchMedia('(max-aspect-ratio: 4/5)');
 const quiet = matchMedia('(prefers-reduced-motion: reduce)');
 const W = 1024, H = 552, X = 648, Y = [175, 377], R = 65, PITCH = 202;
@@ -16,8 +20,26 @@ const colors = { o: '#5be1c6', t: '#ff9554' };
 const exits = { o: -57, t: 57 };
 const pad = n => String(n).padStart(2, '0');
 let state = yard(), phase = 'ready', beat = 0, lastMs = 0, snapped = -Infinity;
-let background, frame;
-document.querySelector('#total').textContent = '/' + TOTAL;
+let background, frame, index = 0, mirror = false;
+const blue = '#80ccff';
+
+// Counterflow has a right-hand shed. Keep the freight marks and labels
+// upright in both directions of travel and on the rotated phone board.
+function laneView(i, draw) {
+  mirror = i === 1 && state.plan.reversed;
+  ctx.save();
+  if (mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+  draw(i);
+  ctx.restore();
+  mirror = false;
+}
+function face(x, y, draw) {
+  at(x, y, 0, () => {
+    if (mirror) ctx.scale(-1, 1);
+    if (portrait.matches) ctx.rotate(PI / 2);
+    draw();
+  });
+}
 
 function shape(path, fill, stroke, width = 1) {
   if (fill) { ctx.fillStyle = fill; ctx.fill(path); }
@@ -59,7 +81,7 @@ function bolt(x, y) {
   line(x - 2, y + 1, x + 2, y - 1, '#243738', 1.5);
 }
 function symbol(mark, x, y, size, fill) {
-  at(x, y, portrait.matches ? PI / 2 : 0, () => {
+  face(x, y, () => {
     if (mark === 'o') disk(0, 0, size * .9, fill);
     else {
       const p = new Path2D();
@@ -97,7 +119,7 @@ function exitPath(y, mark) {
 // An oval is two straights plus two semicircles. Cars travel exactly
 // one pitch per beat, including on the approach shared by both paths.
 function left(lane) {
-  return X - (LAPS[lane] * PITCH - TAU * R) / 2;
+  return X - (state.plan.laps[lane] * PITCH - TAU * R) / 2;
 }
 function loopPoint(lane, distance) {
   const dir = lane ? 1 : -1, y = Y[lane], turn = PI * R;
@@ -115,6 +137,65 @@ function loopPoint(lane, distance) {
   }
   return [edge + distance - turn, y, 0];
 }
+// Return tracks join the far approach two pitches before shipping.
+// Stagger their bends so opposing cars stay visible over the flyover.
+const junction = X + PI * R - FORK * PITCH;
+const merge = X - 2 * PITCH;
+const bridges = [
+  { bend: 1.11, turn: 1.75, points: [
+    [junction, 45], [330, 45], [326, 103], [326, 228], [326, 283], [194, 286], [194, 327],
+  ] },
+  { bend: .91, turn: 1.47, points: [
+    [junction, 507], [342, 507], [300, 449], [297, 341], [297, 275], [194, 272], [194, 225],
+  ] },
+];
+function bridgePoint(i, t) {
+  const { bend, turn, points } = bridges[i];
+  if (t >= turn) {
+    const a = (t - turn) / (2 - turn) * PI / 2;
+    const dy = 50 * Math.sin(a) - 50;
+    return [merge - 50 * Math.cos(a), Y[1 - i] + (i ? -dy : dy), (i ? -1 : 1) * (PI / 2 - a)];
+  }
+  const [p, a, b, q] = points.slice(t < bend ? 0 : 3);
+  const u = t < bend ? t / bend : (t - bend) / (turn - bend), v = 1 - u;
+  const pos = k => p[k]*v**3 + 3*a[k]*v*v*u + 3*b[k]*v*u*u + q[k]*u**3;
+  const dir = k => (a[k]-p[k])*v*v + 2*(b[k]-a[k])*v*u + (q[k]-b[k])*u*u;
+  return [pos(0), pos(1), Math.atan2(dir(1), dir(0))];
+}
+function returnPath(i, across) {
+  const p = new Path2D();
+  const [start, a, b, mid, c, d, end] = bridges[i].points;
+  p.moveTo(...start);
+  if (across) {
+    p.bezierCurveTo(...a, ...b, ...mid);
+    p.bezierCurveTo(...c, ...d, ...end);
+    p.arc(merge, end[1], 50, PI, i ? 3 * PI / 2 : PI / 2, !i);
+  } else {
+    const dir = i ? 1 : -1;
+    p.lineTo(left(i), start[1]);
+    p.arc(left(i), Y[i] + dir * R, R, dir * PI / 2, dir * 3 * PI / 2, dir < 0);
+  }
+  return p;
+}
+function returnSwitches() {
+  const across = state.swap;
+  for (let i = 0; i < 2; i++) {
+    const p = returnPath(i, across);
+    const [x, y] = bridges[i].points[0];
+    shape(p, null, ink, 9);
+    shape(p, null, blue, 4);
+    if (state.plan.dual) {
+      disk(x, y, 20, ink, blue, 2);
+      at(x, y, across ? (i ? .82 : -.82) : 0, () => {
+        line(9, 0, -7, 0, blue, 4);
+        chevron(-7, 0, PI, paper);
+      });
+    }
+    const [a, b, angle] = across ? bridgePoint(i, .53) : [x - 90, y, PI];
+    chevron(a, b, angle, paper);
+  }
+}
+
 function chevron(x, y, angle, color) {
   at(x, y, angle, () => {
     line(-4, -6, 3, 0, color, 3);
@@ -132,13 +213,26 @@ function deck() {
   }
   for (const x of [22, W - 22]) for (const y of [22, H - 22]) bolt(x, y);
 
-  for (const [i, y] of Y.entries()) {
+  if (state.plan.dual) {
+    for (const dx of [-6, 6]) {
+      const x = junction + dx;
+      line(x, 45, x, 507, ink, 8);
+      line(x, 45, x, 507, '#6692ae', 4);
+    }
+  }
+  for (let i = 0; i < 2; i++) laneView(i, () => {
+    const y = Y[i];
     const dir = i ? 1 : -1, edge = left(i);
     const loop = new Path2D();
     loop.moveTo(X, y);
     loop.arc(X, y + dir * R, R, -dir * PI / 2, dir * PI / 2, dir < 0);
-    loop.lineTo(edge, y + dir * 2 * R);
-    loop.arc(edge, y + dir * R, R, dir * PI / 2, dir * 3 * PI / 2, dir < 0);
+    if (state.plan.bridge) {
+      loop.lineTo(junction, y + dir * 2 * R);
+      if (state.plan.dual) rail(returnPath(i, false));
+    } else {
+      loop.lineTo(edge, y + dir * 2 * R);
+      loop.arc(edge, y + dir * R, R, dir * PI / 2, dir * 3 * PI / 2, dir < 0);
+    }
     rail(loop);
     const track = new Path2D();
     track.moveTo(29, y);
@@ -147,7 +241,7 @@ function deck() {
     for (const m of ['o', 't']) rail(exitPath(y, m));
     ctx.lineCap = 'round';
     for (const x of [124, 230, 364, 521]) chevron(x, y, 0, '#839896');
-    for (const x of [edge + 35, X - 35]) chevron(x, y + dir * R * 2, PI, '#93a39b');
+    for (const x of state.plan.bridge ? [X - 35] : [edge + 35, X - 35]) chevron(x, y + dir * R * 2, PI, '#93a39b');
 
     // The arrival sheds and signal rods make both sources and linkage visible.
     rect(22, y - 37, 56, 78, 7, '#0d2023', '#101c1d', 5);
@@ -156,10 +250,20 @@ function deck() {
     for (const dy of [-26, 24]) line(28, y + dy, 43, y + dy, '#27383a', 4);
     stripes(30, y + 5, 3, '#e5b354');
     for (const x of [X - 9, X + 9]) {
-      line(x, y, x, H / 2, '#09181c', 11);
-      line(x, y, x, H / 2, '#87928c', 6);
-      line(x - 1, y, x - 1, H / 2, '#c0c7b4', 2);
+      const end = state.plan.reversed ? x - X + W / 2 : x;
+      line(x, y, end, H / 2, '#09181c', 11);
+      line(x, y, end, H / 2, '#87928c', 6);
+      line(x - 1, y, end - 1, H / 2, '#c0c7b4', 2);
     }
+  });
+  if (state.plan.bridge) {
+    ctx.lineCap = 'butt';
+    for (let i = 0; i < 2; i++) {
+      const p = returnPath(i, true);
+      shape(p, null, '#0b1d21', 39);
+      rail(p);
+    }
+    ctx.lineCap = 'round';
   }
 }
 
@@ -184,7 +288,7 @@ function carriage(mark, x, y, angle, looping) {
 
 function depot(i, mark, pulse) {
   const y = Y[i] + exits[mark], x = 938;
-  const color = colors[mark], live = state.pick === mark;
+  const color = colors[mark], live = signal(state, i) === mark;
   const trim = live ? color : '#7c8c89';
   if (live) {
     const p = exitPath(Y[i], mark);
@@ -203,7 +307,7 @@ function depot(i, mark, pulse) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, pulse * 4);
     rect(x - 47, y - 41, 94, 80, 11, null, paper, 6 * pulse);
-    at(x, y, portrait.matches ? PI / 2 : 0, () => {
+    face(x, y, () => {
       rect(-29, -22, 58, 44, 5, ink);
       label('+1', 0, 1, 27, paper);
     });
@@ -212,14 +316,14 @@ function depot(i, mark, pulse) {
 }
 
 function counter(i, count, rejected) {
-  const x = (left(i) + X) / 2, y = Y[i] + (i ? R : -R);
+  const x = state.plan.bridge ? 558 : (left(i) + X) / 2, y = Y[i] + (i ? R : -R);
   const warning = count >= LIMIT - 1;
   const accent = warning ? red : count ? gold : '#b1c5c1';
-  at(x, y, portrait.matches ? PI / 2 : 0, () => {
+  face(x, y, () => {
     const up = portrait.matches;
     const w = up ? 78 : 170, h = up ? 112 : 50;
     rect(-w / 2, -h / 2, w, h, 8, '#14282b', warning || rejected ? accent : '#476063', 2);
-    label(count === LIMIT ? 'JAM' : 'LOOP', up ? 0 : -51, up ? -32 : 2, up ? 19 : 16, accent);
+    label(count >= LIMIT ? 'JAM' : 'LOOP', up ? 0 : -51, up ? -32 : 2, up ? 19 : 16, accent);
     for (let n = 0; n < LIMIT; n++) {
       rect((up ? -23 : -18) + n * 17, -8, 12, 17, 2, count > n ? accent : '#364e51');
     }
@@ -228,15 +332,17 @@ function counter(i, count, rejected) {
 }
 
 function points(i, snap) {
-  const y = Y[i], color = colors[state.pick];
-  const sign = state.pick === 'o' ? -1 : 1;
+  const y = Y[i], mark = signal(state, i), color = colors[mark];
+  const sign = mark === 'o' ? -1 : 1;
   const offset = 7 * sign * (1 - snap * 2);
   for (const s of [-1, 1]) {
-    rect(X + 9 * s - 6, y + (i ? -52 : 41) + offset * s, 12, 12, 2, gold, ink, 2);
+    const dy = (i ? -47 : 47) + offset * s;
+    const dx = state.plan.reversed ? -136 * Math.abs(dy) / 101 : 0;
+    rect(X + dx + 9 * s - 6, y + dy - 6, 12, 12, 2, gold, ink, 2);
   }
   disk(X, y, 29 + snap * 4, ink, '#819590', 2);
   disk(X, y, 22, color, '#102226', 2);
-  symbol(state.pick, X, y, 12, ink);
+  symbol(mark, X, y, 12, ink);
   line(X + 23, y, X + 53, y + offset, color, 7);
   disk(X + 53, y + offset, 4, paper);
 }
@@ -259,7 +365,8 @@ function paint(now) {
   ctx.drawImage(background, 0, 0);
   ctx.restore();
   const snap = quiet.matches ? 0 : Math.max(0, 1 - (now - snapped) / 115);
-  for (const [i, track] of state.tracks.entries()) {
+  if (state.plan.bridge) returnSwitches();
+  state.tracks.forEach((track, i) => laneView(i, () => {
     const y = Y[i], event = track.last;
     const age = event ? beat - event.at : Infinity;
     for (const mark of ['o', 't']) {
@@ -273,15 +380,16 @@ function paint(now) {
     const travel = phase === 'done' ? Math.min(beat, state.tick + .55) : beat;
     for (const car of track.cars) {
       const remaining = car.due - travel;
-      const position = car.loop
-        ? loopPoint(i, (LAPS[i] - remaining) * PITCH)
-        : [X - remaining * PITCH, y, 0];
+      let position;
+      if (!car.loop || (car.from !== i && remaining <= 2)) position = [X - remaining * PITCH, y, 0];
+      else if (car.from !== i) position = bridgePoint(car.from, 4 - remaining);
+      else position = loopPoint(i, (state.plan.laps[i] - remaining) * PITCH);
       carriage(car.mark, ...position, car.loop);
     }
     if (!event?.sent && age < .42) {
       disk(X, y, 31 + (quiet.matches ? 0 : age * 28), null, track.loops >= 2 ? red : gold, 4 - 8 * age);
     }
-  }
+  }));
 }
 
 function resize() {
@@ -309,12 +417,44 @@ function status() {
   if (score.textContent !== pad(state.score)) score.textContent = pad(state.score);
 }
 
+function controls() {
+  const { plan } = state;
+  prev.disabled = next.disabled = phase === 'playing';
+  transfer.disabled = phase === 'done';
+  transfer.setAttribute('aria-pressed', state.swap);
+  action.textContent = phase === 'ready' ? 'Start' : phase === 'done' ? 'Retry' : plan.dual ? 'Space' : 'Flip';
+  document.querySelector('#space').hidden = plan.dual || phase === 'done';
+  hint.hidden = phase === 'done';
+  lever.dataset.pick = state.pick;
+}
+
+function select(delta) {
+  cancelAnimationFrame(frame);
+  index = (index + delta + yards.length) % yards.length;
+  state = yard(index);
+  phase = 'ready';
+  beat = 0;
+  snapped = -Infinity;
+  result.textContent = '';
+  const { plan } = state;
+  canvas.parentElement.className = plan.reversed ? 'reverse' : plan.dual ? 'dual' : '';
+  document.querySelector('#position').textContent = (index + 1) + ' / ' + yards.length;
+  document.querySelector('#title').textContent = plan.name;
+  document.querySelector('#total').textContent = '/' + plan.total;
+  transfer.hidden = !plan.dual;
+  hint.textContent = plan.hint;
+  canvas.setAttribute('aria-label', plan.name + '. ' + plan.hint);
+  controls();
+  status();
+  resize();
+}
+
 function finish() {
   phase = 'done';
-  action.textContent = 'Retry';
+  controls();
   const jam = state.jam >= 0;
   result.classList.toggle('bad', jam);
-  result.textContent = jam ? 'Yard jammed' : state.score === TOTAL ? 'All shipped!' : 'Shift over';
+  result.textContent = jam ? 'Yard jammed' : state.score === state.plan.total ? 'All shipped!' : 'Shift over';
 }
 
 function advance(now) {
@@ -323,7 +463,7 @@ function advance(now) {
   lastMs = now;
   while (phase === 'playing' && state.tick + 1 <= beat) {
     step(state);
-    if (state.jam >= 0 || state.tick >= END || state.score === TOTAL) finish();
+    if (state.jam >= 0 || state.tick >= END || state.score === state.plan.total) finish();
   }
   if (phase === 'done') beat = Math.min(beat, state.tick + 1);
   status();
@@ -343,27 +483,49 @@ function pull() {
     if (phase === 'done') return;
   } else {
     cancelAnimationFrame(frame);
-    state = yard();
+    const preset = phase === 'ready' && state.swap;
+    state = yard(index);
+    if (preset) state.swap = true;
     beat = 0;
     phase = 'playing';
     lastMs = now;
     result.textContent = '';
-    action.textContent = 'Flip';
     status();
     frame = requestAnimationFrame(animate);
   }
   state.pick = state.pick === 't' ? 'o' : 't';
-  lever.dataset.pick = state.pick;
+  controls();
   snapped = now;
   paint(now);
 }
 
+function switchReturns() {
+  if (!state.plan.dual || phase === 'done') return;
+  const now = performance.now();
+  if (phase === 'playing') advance(now);
+  if (phase === 'done') return;
+  state.swap = !state.swap;
+  transfer.setAttribute('aria-pressed', state.swap);
+  paint(now);
+}
+
 window.addEventListener('keydown', event => {
-  if (event.code !== 'Space' || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  let command;
+  if (event.code === 'Space') command = pull;
+  else if (event.key === 'Escape') command = () => select(0);
+  else if (event.key === 'Enter' && state.plan.dual &&
+    (phase === 'playing' || event.target === document.body || event.target === transfer)) command = switchReturns;
+  else if (phase !== 'playing' && event.key === 'ArrowRight') command = () => select(1);
+  else if (phase !== 'playing' && event.key === 'ArrowLeft') command = () => select(-1);
+  else return;
   event.preventDefault();
-  if (!event.repeat) pull();
+  if (!event.repeat) command();
 });
 lever.addEventListener('click', pull);
+transfer.addEventListener('click', switchReturns);
+prev.addEventListener('click', () => select(-1));
+next.addEventListener('click', () => select(1));
 document.addEventListener('visibilitychange', () => {
   cancelAnimationFrame(frame);
   if (!document.hidden && phase !== 'ready') {
@@ -372,4 +534,4 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 new ResizeObserver(resize).observe(canvas);
-resize();
+select(0);
