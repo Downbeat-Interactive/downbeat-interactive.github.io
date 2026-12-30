@@ -20,6 +20,8 @@ priv fn name(route: u32) -> str {
     if route == NARROWS { return "Narrows" }
     if route == NEEDLES { return "Needles" }
     if route == ISLANDS { return "Islands" }
+    if route == SKERRIES { return "Three Wings" }
+    if route == COAST { return "Long Coast" }
     "Breakwater"
 }
 
@@ -29,6 +31,8 @@ priv fn guide(route: u32) -> str {
     if route == NARROWS { return "Drag the outer birds inward through each bend." }
     if route == NEEDLES { return "Peel the wings away. Let the middle fly straight." }
     if route == ISLANDS { return "Drag to split, then reunite between the lights." }
+    if route == SKERRIES { return "Flick each wing past the rocks, then turn for the lights." }
+    if route == COAST { return "Swipe near each wing. Keep $MIN_FLOCK or more flying." }
     "Split early. Turn each wing in as it clears the rock."
 }
 
@@ -38,28 +42,43 @@ priv fn key(route: u32) -> str {
     if route == NARROWS { return "thirty-terns:narrows" }
     if route == NEEDLES { return "thirty-terns:needles" }
     if route == ISLANDS { return "thirty-terns:islands" }
+    if route == SKERRIES { return "thirty-terns:three-wings" }
+    if route == COAST { return "thirty-terns:long-coast" }
     "thirty-terns:breakwater"
 }
 
 priv fn best(route: u32) -> u32 needs { Page } {
     let n = Page.read(key(route))
-    if n <= COUNT { n } else { 0 }
+    if route == COAST || n <= COUNT { n } else { 0 }
 }
 
 priv fn counter(n: u32) needs { Page } {
     Page.text("count", "$n / $COUNT landed")
 }
 
+priv fn meters(f: Flight) -> u32 { (f.scroll / 10.0).to_u32() }
+
+priv fn distance_label(f: Flight) needs { Page } {
+    Page.text("count", "${meters(f)} m · ${f.aloft} flying")
+}
+
 priv fn finish(f: Flight) needs { Page } {
     let record = best(f.route)
-    if f.landed > record { record = f.landed }
+    let score = if f.route == COAST { meters(f) } else { f.landed }
+    if score > record { record = score }
     Page.write(key(f.route), record)
     Page.show("count", false)
     Page.show("restart", false)
-    Page.text("record", "${name(f.route)} · Best $record / $COUNT")
-    Page.text("result", "${f.landed} of $COUNT landed")
-    let next = if f.route == BREAKWATER { "Back to start" } else { "Next · ${name(f.route + 1)} →" }
-    Page.text("next", next)
+    if f.route == COAST {
+        Page.text("record", "${f.aloft} left · Best $record m")
+        Page.text("result", "$score m flown")
+    } else {
+        Page.text("record", "${name(f.route)} · Best $record / $COUNT")
+        Page.text("result", "${f.landed} of $COUNT landed")
+    }
+    if f.route > BREAKWATER { Page.text("next", "Choose flight") }
+    else if f.route == BREAKWATER { Page.text("next", "Back to start") }
+    else { Page.text("next", "Next · ${name(f.route + 1)} →") }
     Page.style("panel", "perfect", f.landed == COUNT)
     Page.show("panel", true)
     Page.focus("retry")
@@ -77,7 +96,9 @@ priv const CHOOSE: u32 = 4
 priv const NEXT: u32 = 5
 
 priv fn destination(route: u32, action: u32) -> u32 {
+    if action == SKERRIES || action == COAST { return action }
     if action == START || (action == NEXT && route == BREAKWATER) { return HEADLAND }
+    if route > BREAKWATER { return route }
     if action == PREVIOUS && route > HEADLAND { return route - 1 }
     if (action == FORWARD || action == NEXT) && route < BREAKWATER { return route + 1 }
     route
@@ -86,25 +107,37 @@ priv fn destination(route: u32, action: u32) -> u32 {
 @export("tern_open")
 pub fn open(mut f: Flight, action: u32) -> bool needs { Page } {
     let route = destination(f.route, action)
-    let playing = action == FLY || (action == NEXT && route != HEADLAND)
+    let playing = action == FLY || (action == NEXT && route != HEADLAND && route <= BREAKWATER)
     launch(mut f, route)
     Page.show("panel", false)
     Page.show("count", playing)
     Page.show("restart", playing)
     Page.show("route", playing)
     Page.show("browse", !playing)
+    Page.show("modes", !playing)
+    Page.show("previous", route <= BREAKWATER)
+    Page.show("forward", route <= BREAKWATER)
+    Page.style("journey", "chosen", route <= BREAKWATER)
+    Page.style("wings", "chosen", route == SKERRIES)
+    Page.style("coast", "chosen", route == COAST)
+    Page.style("chart", "sideways", route == COAST)
     Page.show("best", !playing)
     Page.style("chart", "preview", !playing)
     if playing {
-        counter(0)
-        Page.text("route", "$route · ${name(route)}")
+        if route == COAST { distance_label(f) } else { counter(0) }
+        if route > BREAKWATER { Page.text("route", name(route)) }
+        else { Page.text("route", "$route · ${name(route)}") }
         Page.text("hint", guide(route))
     } else {
         let n = best(route)
-        Page.text("best", "Best $n / $COUNT")
-        Page.text("position", "Crossing $route of $BREAKWATER")
+        if route == COAST { Page.text("best", "Best $n m") }
+        else { Page.text("best", "Best $n / $COUNT") }
+        if route == COAST { Page.text("position", "Endless flight") }
+        else if route == SKERRIES { Page.text("position", "Single crossing") }
+        else { Page.text("position", "Crossing $route of $BREAKWATER") }
         Page.text("course", name(route))
-        Page.text("hint", "Drag near the birds. Guide all 30 between the lights.")
+        if route > BREAKWATER { Page.text("hint", guide(route)) }
+        else { Page.text("hint", "Drag near the birds. Guide all 30 between the lights.") }
         Page.disable("previous", route == HEADLAND)
         Page.disable("forward", route == BREAKWATER)
         if action == CHOOSE || action == NEXT { Page.focus("fly") }
@@ -135,10 +168,13 @@ pub fn draw(f: Flight, quiet: bool) needs { Canvas } { paint(f, quiet) }
 @export("tern_frame")
 pub fn frame(mut f: Flight, now: f64, quiet: bool) -> bool needs { Page, Canvas } {
     let before = f.landed
+    let flying = f.aloft
+    let distance = meters(f)
     let delta = if f.previous < 0.0 { 0.0 } else { (now - f.previous) / 1000.0 }
     f.previous = now
     let running = advance(mut f, delta)
     paint(f, quiet)
+    if f.route == COAST && (flying != f.aloft || distance != meters(f)) { distance_label(f) }
     if f.landed != before { counter(f.landed) }
     if !running {
         f.dragging = 0

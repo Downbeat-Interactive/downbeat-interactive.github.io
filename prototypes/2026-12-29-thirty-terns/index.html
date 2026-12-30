@@ -84,9 +84,12 @@
     }
     #route::after { content: " ▾"; }
     .preview canvas { pointer-events: none; }
+    #modes { display: flex; gap: .4em; font-size: .9em; }
+    #modes button { color: #bff6e4; padding: 0 .75em; min-height: 40px; border-radius: 8px; }
+    #modes .chosen { background: #174052; color: #ffcf78; box-shadow: inset 0 0 0 1px #ffcf7859; }
     #browse { width: min(100%, 28em); gap: .5em; justify-content: center; }
     #browse button { min-width: 44px; min-height: 44px; }
-    #previous, #forward {
+    #previous:not([hidden]), #forward:not([hidden]) {
       color: #ffcf78;
       background: #174052;
       border: 1px solid #9be8d544;
@@ -133,7 +136,8 @@
     #route:hover, #restart:hover { color: #fff4d5; }
     @media (max-width: 440px) {
       #guide { font-size: .86em; }
-      header div { gap: .55em; }
+      header div { gap: .55em; font-size: .87em; }
+      #modes { font-size: min(.86em, 3.7vw); }
       #actions button { padding-inline: .9em; }
       #course { font-size: clamp(17px, 4.9vw, 22px); }
       #fly { padding-inline: 1em; }
@@ -172,6 +176,11 @@
       </div>
     </section>
     <footer>
+      <nav id="modes" aria-label="Flight type" hidden>
+        <button id="journey" type="button" value="0">Journey</button>
+        <button id="wings" type="button" value="7">Three Wings</button>
+        <button id="coast" type="button" value="8">Long Coast</button>
+      </nav>
       <nav id="browse" aria-label="Crossings" hidden>
         <button id="previous" value="2" aria-label="Previous crossing" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>

@@ -99,3 +99,44 @@ test "Retry and route preview keep the selected crossing" {
     assert key(NARROWS) == "thirty-terns:narrows"
     assert key(CROSSWIND) == "thirty-terns:crosswind"
 }
+
+test "Three Wings has three independent starts and a return channel" {
+    let f = Flight {}
+    launch(mut f, SKERRIES)
+    let far = f.birds[20]
+    begin_stroke(mut f, MID, depth(1))
+    stroke(mut f, MID - 65.0, depth(1))
+    assert f.birds[10].vx < 0.0
+    assert f.birds[0].vx == 0.0
+    assert f.birds[20].vx == far.vx
+    for (x, y, r) in REEFS {
+        assert collision(SKERRIES, x, y)
+        assert !collision(SKERRIES, x + r + 4.0, y)
+    }
+    assert !collision(SKERRIES, MID, 210.0)
+}
+
+test "Long Coast scrolls past the same world point and ends below twelve" {
+    let f = Flight {}
+    launch(mut f, COAST)
+    assert coast_hit(0.0, 10.0, 290.0)
+    assert coast_hit(275.0, 10.0, 565.0)
+    assert !coast_hit(0.0, 10.0, 565.0)
+    assert advance(mut f, 0.2)
+    assert f.scroll > 10.0
+    f.aloft = MIN_FLOCK
+    assert in_flight(f)
+    f.aloft -= 1
+    let distance = f.scroll
+    assert advance(mut f, 0.15)
+    assert !advance(mut f, 0.2)
+    assert f.scroll == distance
+    launch(mut f, COAST)
+    assert f.scroll == 0.0
+    assert f.aloft == COUNT
+    assert f.ticks == 0
+    assert key(SKERRIES) != key(COAST)
+    assert destination(SKERRIES, NEXT) == SKERRIES
+    assert destination(COAST, FLY) == COAST
+    assert destination(COAST, START) == HEADLAND
+}

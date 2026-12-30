@@ -18,6 +18,9 @@ priv const NARROWS: u32 = 3
 priv const NEEDLES: u32 = 4
 priv const ISLANDS: u32 = 5
 priv const BREAKWATER: u32 = 6
+priv const SKERRIES: u32 = 7
+priv const COAST: u32 = 8
+priv const MIN_FLOCK: u32 = 12
 priv const FLYING: u32 = 0
 priv const LANDED: u32 = 1
 priv const LOST: u32 = 2
@@ -61,6 +64,7 @@ pub struct Flight {
     aloft: u32 = COUNT
     landed: u32 = 0
     ticks: u32 = 0
+    scroll: f64 = 0.0
     carry: f64 = 0.0
     previous: f64 = -1.0
 }
@@ -123,7 +127,63 @@ priv fn width_at(profile: [(f64, f64)], y: f64) -> f64 {
     -10.0
 }
 
+// Three small skeins arrive at different depths. The leading one must
+// slip left first, then double back between two closer reefs.
+priv const SKERRY: [(f64, f64); 7] = [
+    (-59.0, 0.0), (-36.0, 0.74), (-12.0, 1.0), (7.0, 0.94),
+    (28.0, 0.65), (40.0, 0.32), (51.0, 0.0)
+]
+priv const REEFS: [(f64, f64, f64); 5] = [
+    (226.0, 351.0, 32.0), (51.0, 393.0, 37.0), (365.0, 429.0, 36.0),
+    (133.0, 213.0, 38.0), (301.0, 178.0, 33.0)
+]
+
+priv fn depth(wing: u64) -> f64 {
+    if wing == 0 { return 558.0 }
+    if wing == 1 { 500.0 } else { 609.0 }
+}
+
+priv fn reef_hit(x: f64, y: f64, cx: f64, cy: f64, radius: f64) -> bool {
+    (x - cx).abs() < radius * width_at(SKERRY, y - cy) + 3.0
+}
+
+// Long Coast is a rolling window. Neighboring channels share a shore.
+// Mix turns and rests independently of speed so no rocks pop in on retry.
+priv const SPACING: f64 = 225.0
+priv const FIRST: f64 = 322.0
+priv fn passage(row: u64, wing: u64) -> f64 {
+    let sign: f64 = if (row + wing) % 2 == 0 { 1.0 } else { -1.0 }
+    let turn = if row > 0 && (row * 3 + wing * 5) % 7 < 2 { -sign } else { sign }
+    70.0 + 140.0 * wing.to_f64() + turn * (36.0 + 4.0 * ((row + 2 * wing) % 3).to_f64())
+}
+
+priv fn shoal(row: u64, i: u64) -> (f64, f64, f64) {
+    let gap = 42.0 - (row.to_f64() * 0.75).min(10.0)
+    let y = FIRST - SPACING * row.to_f64() + 16.0 * ((row * 2 + i * 3) % 5).to_f64() - 32.0
+    if i == 0 { return (0.0, y, (passage(row, 0) - gap).max(0.0)) }
+    if i == 3 { return (W, y, (W - passage(row, 2) - gap).max(0.0)) }
+    let a = passage(row, i - 1)
+    let b = passage(row, i)
+    ((a + b) * 0.5, y, (b - a) * 0.5 - gap)
+}
+
+priv fn coast_hit(scroll: f64, x: f64, y: f64) -> bool {
+    let row = ((FIRST + scroll - y) / SPACING).round()
+    if row < 0.0 { return false }
+    for i in 0..4 {
+        let (cx, cy, r) = shoal(row.to_u64(), i)
+        if r >= 7.0 && reef_hit(x, y, cx, cy + scroll, r) { return true }
+    }
+    false
+}
+
 priv fn collision(route: u32, x: f64, y: f64) -> bool {
+    if route == SKERRIES {
+        for (cx, cy, r) in REEFS {
+            if reef_hit(x, y, cx, cy, r) { return true }
+        }
+        return false
+    }
     if route == HEADLAND { return x < width_at(CAPE, y) + 3.0 }
     if route == NEEDLES {
         return (x - SPIRE_X).abs() < width_at(SPIRE, y) + 3.0 ||
@@ -146,6 +206,17 @@ priv fn collision(route: u32, x: f64, y: f64) -> bool {
 priv fn launch(mut f: Flight, route: u32) {
     f = Flight { route }
     for i in 0..30 {
+        if route >= SKERRIES {
+            let wing = i / 10
+            let slot = i % 10
+            let side: f64 = if slot % 2 == 0 { -1.0 } else { 1.0 }
+            f.birds[i] = Bird {
+                x: 70.0 + 140.0 * wing.to_f64() + side * 12.0
+                y: depth(wing) + ((slot / 2).to_f64() - 2.0) * 19.0 + side * 4.0
+                phase: i.to_f64() * 2.4
+            }
+            continue
+        }
         let col = (i % 6).to_f64()
         let row = i / 6
         let jitter: f64 = if row % 2 == 1 { 4.0 } else { -4.0 }
@@ -167,7 +238,7 @@ priv fn front_y(side: f64, x: f64, t: f64) -> f64 {
 }
 
 priv fn begin_stroke(mut f: Flight, x: f64, y: f64) {
-    if f.aloft == 0 { return }
+    if !in_flight(f) { return }
     f.pen = (f.pen + 1) % f.trails.len()
     f.trails[f.pen].points[0] = Point { x, y }
     f.trails[f.pen].count = 1
@@ -178,7 +249,7 @@ priv fn begin_stroke(mut f: Flight, x: f64, y: f64) {
 // Sample by distance along a stroke so a fast swipe and a stream of
 // shorter moves both apply local wind with the same finite reach.
 priv fn stroke(mut f: Flight, x: f64, y: f64) {
-    if f.dragging == 0 || f.aloft == 0 { return }
+    if f.dragging == 0 || !in_flight(f) { return }
     let k = f.pen
     let n = f.trails[k].count
     let budget = f.trails[k].budget
@@ -246,9 +317,18 @@ priv fn steer(f: Flight, i: u64, t: f64) -> (f64, f64) {
             if d.abs() < 1.0 { ax += force * (1.0 - d * d) }
         }
     }
-    if b.y < 272.0 { ax -= side * 0.068 }
-    if off > 123.0 && b.y < 560.0 && b.y > 305.0 { ax -= side.signum() * (off - 123.0) * 0.8 }
-    if off > 170.0 { ax -= side.signum() * (off - 170.0) * 3.0 }
+    if f.route == COAST {
+        // Each wing settles back toward its own slipstream after a gust.
+        // Forward and backward flicks can stagger arrivals, never stop the coast.
+        ax += (70.0 + (i / 10).to_f64() * 140.0 - b.x) * 0.42
+        ay += (depth(i / 10) - b.y) * 0.65
+    } else if f.route == SKERRIES {
+        if b.y < 280.0 { ax -= side * 0.105 }
+    } else {
+        if b.y < 272.0 { ax -= side * 0.068 }
+        if off > 123.0 && b.y < 560.0 && b.y > 305.0 { ax -= side.signum() * (off - 123.0) * 0.8 }
+        if off > 170.0 { ax -= side.signum() * (off - 170.0) * 3.0 }
+    }
 
     // Match nearby headings but keep wing room.
     for j in 0..f.birds.len() {
@@ -268,6 +348,8 @@ priv fn steer(f: Flight, i: u64, t: f64) -> (f64, f64) {
 
 priv fn step(mut f: Flight) {
     f.ticks += 1
+    let endless = f.route == COAST
+    if endless { f.scroll += DT * (53.0 + (f.scroll * 0.005).min(28.0)) }
     let t = f.ticks.to_f64() * DT
     // Read every heading before moving any bird. Resolved birds stay in
     // their original slots, so each can score and emit a ripple only once.
@@ -282,10 +364,12 @@ priv fn step(mut f: Flight) {
         b.vx += b.ax * DT
         b.vy = (b.vy + b.ay * DT).min(-4.0)
         b.x = (b.x + b.vx * DT).clamp(10.0, W - 10.0)
-        b.y += b.vy * DT
+        if endless {
+            b.y = (b.y + (b.vy + 32.0) * DT).clamp(380.0, H - 12.0)
+        } else { b.y += b.vy * DT }
         b.lift = (b.lift - DT * 1.5).max(0.0)
-        let hit = collision(f.route, b.x, b.y)
-        if hit || b.y <= HOME {
+        let hit = if endless { coast_hit(f.scroll, b.x, b.y) } else { collision(f.route, b.x, b.y) }
+        if hit || (!endless && b.y <= HOME) {
             b.resolved = t
             f.aloft -= 1
             if !hit && (b.x - MID).abs() <= GATE {
@@ -298,13 +382,18 @@ priv fn step(mut f: Flight) {
     }
 }
 
+// The coast is a flock challenge. A lone ten-bird wing cannot score forever.
+priv fn in_flight(f: Flight) -> bool {
+    if f.route == COAST { f.aloft >= MIN_FLOCK } else { f.aloft > 0 }
+}
+
 priv fn advance(mut f: Flight, delta: f64) -> bool {
     f.carry += delta.clamp(0.0, 0.25)
-    while f.aloft > 0 && f.carry >= DT {
+    while in_flight(f) && f.carry >= DT {
         step(mut f)
         f.carry -= DT
     }
-    // Once every bird resolves, the same accumulator keeps the final
+    // Once the run ends, the same accumulator keeps the final
     // effect moving even though physics has stopped.
-    f.aloft > 0 || f.carry < RIPPLE
+    in_flight(f) || f.carry < RIPPLE
 }

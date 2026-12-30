@@ -26,7 +26,7 @@ sha256sum terns.wasm
 ```
 
 Expected SHA-256 for this source and toolchain is
-`c40a1b84f2c1642cc6e51d45684079735a6cfc92b7004ed95429f8172b1089d7`.
+`168e02af6a896d702b0900db370b7a856df260944ff10d1004b2a77e121f92e2`.
 Use the VM for unit tests. The manifest passes `--allow-undefined` to the
 WebAssembly linker so the browser can supply the declared imports.
 
@@ -58,3 +58,23 @@ opens its preview. Escape does the same and R retries the current flight.
 Aim for 30 on each crossing. Drag against the flock near the lights to
 test delayed arrivals. After retrying with a lower score, reload and use
 the arrows to check that each best stayed with the correct course.
+
+## Two experiments
+
+The entry still opens Journey at Headland. Select either experiment in
+the preview, then Fly. The flight name returns to preview. Each experiment
+has its own best score. Neither changes the six Journey crossings.
+
+- **Three Wings** starts with three groups of ten. Try moving the leading
+  group left, the left wing right and the right wing left on a portrait
+  chart. Wait for the birds to clear the first rocks before turning back.
+  Count landings between the lights. There is no deadline.
+- **Long Coast** always flies to the right. Keep at least twelve birds
+  airborne. The shore scrolls faster and gaps tighten gradually, both
+  with limits. The distance stops when fewer than twelve remain.
+  The rolling window reconstructs the same coast on retry. On narrow
+  screens the viewport crops the far edge, preserving local input scale.
+
+Compare helping one group repeatedly with switching between groups.
+Try both mouse and touch. Check Retry restores all thirty birds, and
+Choose flight returns to the selected preview.

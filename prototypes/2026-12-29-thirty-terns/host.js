@@ -7,7 +7,7 @@ const quiet = matchMedia('(prefers-reduced-motion: reduce)');
 const decoder = new TextDecoder();
 const colors = new Map();
 const session = new Map();
-let wasm, state, gradient, wide, pointer, frameId;
+let viewWidth, wasm, state, gradient, wide, pointer, frameId;
 
 function color(n) {
   if (!colors.has(n)) colors.set(n, '#' + (n >>> 0).toString(16).padStart(8, '0'));
@@ -41,7 +41,11 @@ const env = {
   canvas_gradient: (x, y, w, h) => { ctx.fillStyle = gradient; ctx.fillRect(x, y, w, h); },
   dom_text: (p, n, q, m) => { node(p, n).textContent = text(q, m); },
   dom_show: (p, n, show) => { node(p, n).hidden = !show; },
-  dom_class: (p, n, q, m, on) => node(p, n).classList.toggle(text(q, m), !!on),
+  dom_class(p, n, q, m, on) {
+    const element = node(p, n), name = text(q, m);
+    element.classList.toggle(name, !!on);
+    if (name === 'chosen') element.setAttribute('aria-pressed', String(!!on));
+  },
   dom_disable: (p, n, disabled) => { node(p, n).disabled = !!disabled; },
   dom_focus: (p, n) => node(p, n).focus({ preventScroll: true }),
   storage_read(p, n) {
@@ -69,8 +73,12 @@ function release() {
 function fit() {
   const free = main.clientHeight - document.querySelector('header').offsetHeight -
     document.querySelector('footer').offsetHeight - 2 * parseFloat(getComputedStyle(main).gap);
-  wide = main.clientWidth > free;
-  const [w, h] = wide ? [H, W] : [W, H];
+  // Show less of the distant coast on narrow phones so the birds stay legible.
+  // The same view width maps touches back to chart coordinates.
+  const sideways = canvas.parentElement.classList.contains('sideways');
+  wide = sideways || main.clientWidth > free;
+  const [w, h] = wide ? [sideways && main.clientWidth < 500 ? 490 : H, W] : [W, H];
+  viewWidth = w;
   const scale = Math.min(main.clientWidth / w, Math.max(1, free) / h);
   main.style.setProperty('--w', scale * w + 'px');
   main.style.setProperty('--h', scale * h + 'px');
@@ -87,7 +95,7 @@ function fit() {
 function point(event, handler) {
   const r = canvas.getBoundingClientRect();
   const u = (event.clientX - r.left) / r.width, v = (event.clientY - r.top) / r.height;
-  if (wide) handler(state, v * W, (1 - u) * H);
+  if (wide) handler(state, v * W, H - u * viewWidth);
   else handler(state, u * W, v * H);
 }
 
