@@ -23,6 +23,7 @@ let daily, survival, single, variant, touchCue, rules, duration, paused = true;
 const R = 10, STAR = 25, SPEED = 222;
 const DANGER = 20, PATROL = 40, BONUS = 3, COST = 2, CAP = 40;
 const START_SPEED = 12, MAX_SPEED = 60, EASE_SECONDS = 3;
+const GLIDE_TIME = 2, GLIDE_LENGTH = 64;
 const hazards = [];
 const PICKUP_TIME = .56, BURST_LIMIT = 8;
 const mint = '#56ffdb', gold = '#fff364';
@@ -32,7 +33,7 @@ let width = 360, height = 552;
 let ball, target, points, remaining, running, bar, drag, aim;
 const BOOST = .54, REBOUND = .18;
 let boostUntil, boostLimit, power, nextEntry;
-let arena, incoming, warningAt, changedAt;
+let arena, incoming, warningAt, changedAt, nextGlideScore;
 const sessionBests = new Map();
 let frameId, runs = 0;
 let activeSeconds, hazardHits, input, day, bankUntil, banked;
@@ -121,6 +122,7 @@ function reset() {
   arena = incoming = null;
   warningAt = changedAt = 0;
   nextEntry = 0;
+  nextGlideScore = 22;
   boostUntil = boostLimit = -1;
   power = pressure = 0;
   points = activeSeconds = hazardHits = 0;
@@ -251,7 +253,7 @@ function changeTime(seconds, where, combo = false) {
     for (const [u, v] of [[vx, vy], [-vx, -vy], [-vy, vx], [vy, -vx]]) {
       const p = { x: clamp(where.x + u * 66, 35, width - 35),
         y: clamp(where.y + v * 66, 20, height - 20) };
-      const room = Math.min(gap(p, target) - 67, gap(p, ball) - 44,
+      const room = Math.min(gap(p, starAt()) - 67, gap(p, ball) - 44,
         ...hazards.map(h => gap(p, at(h)) - 55));
       if (room > best) { best = room; vx = u; vy = v; }
       if (room >= 0) break;
@@ -295,14 +297,14 @@ function advance(h, distance, goal) {
     // Reverse the whole formation together when one member would cover the star.
     // Everyone advances at the same pace, including copies used by shot prediction.
     if (!h.join) for (let i = 0; i < 3; i++) {
-      if (gap(dance(h.round, i, h.phase + pos), goal) < 65) {
+      if (trackGap(dance(h.round, i, h.phase + pos), goal) < 65) {
         h.direction *= -1;
         return;
       }
     }
     h.pos = pos;
     if (pos >= 0) h.join = null;
-  } else if (gap(at(h, pos), goal) < 65) {
+  } else if (trackGap(at(h, pos), goal) < 65) {
     if (!h.join) h.direction *= -1;
   } else {
     h.pos = pos;
@@ -329,8 +331,8 @@ function moveHazard(h, step) {
 
 function clearJoin(h, goal) {
   if (!h.join) return true;
-  for (let s = h.pos; s <= 0; s += 5) if (gap(at(h, s), goal) < 71) return false;
-  return gap(at(h, 0), goal) >= 71;
+  for (let s = h.pos; s <= 0; s += 5) if (trackGap(at(h, s), goal) < 71) return false;
+  return trackGap(at(h, 0), goal) >= 71;
 }
 
 // An active tap can earn up to two full extensions. Preserve the speed cap
@@ -453,9 +455,11 @@ function stageCourt() {
   changedAt = clock;
 }
 
+const patrolRound = () => points >= 24 ? 1 + Math.floor((points - 24) / 8) : 0;
+
 function stagePatrols() {
   nextEntry = clock + (warningAt ? .12 : .25);
-  const round = points >= 24 ? 1 + Math.floor((points - 24) / 8) : 0;
+  const round = patrolRound();
   stageCourt();
   // A stale reflector can pin a corner. Give a due patrol its turn, then
   // announce the bank again once that hand-off finishes.
@@ -516,6 +520,77 @@ function riskyShot(turn, goal, leg) {
   });
 }
 
+// The landing spot stays fixed. The collectible glides on the same clock as
+// patrols, then waits at the original, reachable spot.
+function starAt(ahead = 0, goal = target) {
+  const g = goal.glide;
+  if (!g || ahead >= g.left) return goal;
+  const t = (g.left - ahead) / GLIDE_TIME, f = t * t * (3 - 2 * t);
+  return court(along(goal) + g.u * f, across(goal) + g.v * f);
+}
+
+// Reserve the whole segment for the existing patrol turn-back rule. A rotor
+// can't cut across the next part of the route, even mid-drag or after a bank.
+function trackGap(p, goal) {
+  const g = goal.glide;
+  if (!g) return gap(p, goal);
+  const u = along(p) - along(goal), v = across(p) - across(goal);
+  const t = clamp((u * g.u + v * g.v) / (GLIDE_LENGTH * GLIDE_LENGTH), 0, 1);
+  return Math.hypot(u - t * g.u, v - t * g.v);
+}
+
+// Try one ordinary, unboosted shot at the predicted intercept. Use the real
+// clipped reflector and copied patrols so both legs of the bank must be clear.
+function canIntercept(goal, turn) {
+  const lead = starAt((turn.moved + gap(turn, goal) - STAR - R) / SPEED, goal);
+  const leg = gap(turn, lead);
+  if (leg <= STAR + R) return false;
+  // The normal bisects the incoming direction and the reversed outgoing one.
+  const dx = turn.vx - (lead.x - turn.x) / leg, dy = turn.vy - (lead.y - turn.y) / leg;
+  const n = Math.hypot(dx, dy);
+  if (n < .15) return false;
+  const line = trim(arena, { x: turn.x + (R + 3) * dx / n, y: turn.y + (R + 3) * dy / n,
+    vx: -dy / n, vy: dx / n, half: 32 });
+  if (!line || line.half < 16) return false;
+  const copies = hazards.map(h => ({ ...h }));
+  let reflected = false, caught = false;
+  travel({ ...ball }, SPEED * GLIDE_TIME, line, (p, hit, moved, step) => {
+    if (hit === 'line') reflected = true;
+    for (const h of copies) {
+      advance(h, patrolDistance(h, step / SPEED, true), goal);
+      if (gap(p, at(h)) < R + DANGER + 9) return false;
+    }
+    caught = reflected && gap(p, starAt(moved / SPEED, goal)) < STAR + R - 3;
+    return !caught;
+  });
+  return caught;
+}
+
+function maybeGlide(goal, turn, coast) {
+  // Wait out tight clocks and pending route changes. A skipped opportunity
+  // keeps the same star and random stream, and can be retried next pickup.
+  if (!survival || daily || points < nextGlideScore || remaining < 6 || warningAt ||
+      hazards.length !== 3 || hazards.some(h => !h.pattern || (h.round || 0) !== patrolRound())) return goal;
+  const approach = Math.atan2(across(turn) - across(goal), along(turn) - along(goal));
+  // Prefer crossing the shot, then try 30 degrees to either side.
+  for (const tilt of [3, -3, 2, -2, 4, -4]) {
+    const angle = approach + tilt * Math.PI / 6;
+    const glide = { u: GLIDE_LENGTH * Math.cos(angle), v: GLIDE_LENGTH * Math.sin(angle), left: GLIDE_TIME };
+    const moving = { ...goal, glide };
+    const start = starAt(0, moving), distance = gap(start, ball);
+    // Both ends fit, so the full segment fits the convex banks, even on resize.
+    if (Math.min(start.x, start.y, width - start.x, height - start.y) < 40 ||
+        (arena && clearance(arena, start) < STAR + 12) ||
+        (incoming && clearance(incoming, start) < STAR + 12) ||
+        distance < 100 || distance > 310 ||
+        coast.some(p => trackGap(p, moving) < STAR + R + 6) ||
+        hazards.some(h => trackGap(at(h), moving) < 80 || !clearJoin(h, moving))) continue;
+
+    if (canIntercept(moving, turn)) return moving;
+  }
+  return goal;
+}
+
 function nextGoal() {
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   // Allow time for a stroke. The approach can bank off a wall before the turn.
@@ -528,7 +603,7 @@ function nextGoal() {
     // A diagonal can open another safe return between two of the usual turns.
     const angled = bounds && (moved === 40 || moved === 126 || moved === 220);
     if (moved === 92 || moved === 150 || extra || angled) {
-      turns.push({ x: p.x, y: p.y, moved });
+      turns.push({ ...p, moved });
     }
   });
   const sample = daily ? dailyStream(points) : Math.random;
@@ -550,22 +625,22 @@ function nextGoal() {
       const miss = Math.max(0, needed - budget, d - 310, Math.min(160, budget * .58) - d);
       if (miss >= cost) continue;
       const penalty = miss + (riskyShot(turn, goal, leg) ? 150 : 0);
-      if (!penalty) return goal;
+      if (!penalty) return maybeGlide(goal, turn, coast);
       if (penalty < cost) { cost = penalty; best = goal; }
     }
   }
   return best;
 }
 
-function hitStar() {
-  effects.push({ ...target, color: gold, age: 0, size: 51, kind: 'star', life: variant ? PICKUP_TIME : .4 });
-  if (variant) play('star', target.x / width);
+function hitStar(star) {
+  effects.push({ ...star, color: gold, age: 0, size: 51, kind: 'star', life: variant ? PICKUP_TIME : .4 });
+  if (variant) play('star', star.x / width);
   score.textContent = digits(++points);
   score.parentElement.classList.add('pop');
   if (single && points === 1) hazards.push(patrol(138, 180));
   if (survival && points > 1) {
     const combo = banked && clock <= bankUntil;
-    changeTime(BONUS + (combo ? 1 : 0), target, combo);
+    changeTime(BONUS + (combo ? 1 : 0), star, combo);
     nextEntry = 0;
   }
 
@@ -578,6 +653,7 @@ function hitStar() {
       else if (arena?.level === 1 && points >= 28) incoming = makeCourt(2, width, height);
     }
     target = nextGoal();
+    if (target.glide) nextGlideScore = points + 4;
     for (const h of hazards) if (!h.pattern) Object.assign(h, rail(h, target));
   } else {
     // Preserve the original 45-second game's placement rule.
@@ -654,7 +730,12 @@ function onStep(p, contact, moved, step) {
     if (bank) banked = true;
     effects.push({ x: p.x, y: p.y, color: bank ? mint : '#bdbaff', age: 0, size: 18 });
   }
-  if (running && Math.hypot(target.x - p.x, target.y - p.y) <= STAR + R) hitStar();
+  if (target.glide) {
+    target.glide.left -= step / (1 + power) / SPEED;
+    if (target.glide.left <= 0) target.glide = null;
+  }
+  const star = starAt();
+  if (running && gap(star, p) <= STAR + R) hitStar(star);
   const tip = trail.at(-1);
   if (!tip || Math.hypot(tip.x - p.x, tip.y - p.y) >= 2) {
     trail.push({ x: p.x, y: p.y });
@@ -1011,7 +1092,21 @@ function starPath(x, y, radius, angle = 0) {
 }
 
 function paintTarget(pickup) {
-  const { x, y } = target;
+  const { x, y } = starAt();
+  if (target.glide) {
+    // The gold track ends at the resting point, never at a second collectible.
+    const g = target.glide, d = court(g.u / GLIDE_LENGTH, g.v / GLIDE_LENGTH);
+    const left = gap(target, { x, y });
+    if (left > 35) {
+      segment(x - d.x * 34, y - d.y * 34, target.x, target.y, '#ffde70be', 2);
+      disk(target.x, target.y, 3, '#ffec8c');
+    }
+    if (!quiet.matches) for (const s of [-1, 1]) {
+      const a = x + d.x * 29 - s * d.y * 8, b = y + d.y * 29 + s * d.x * 8;
+      const tail = 19 * Math.sin(Math.PI * g.left / GLIDE_TIME);
+      segment(a, b, a + d.x * tail, b + d.y * tail, '#fff499cb', 2.4);
+    }
+  }
   const t = quiet.matches ? 0 : clock;
   const pulse = Math.sin(t * 4.5);
   glow(x, y, 60 + 5 * pulse, '#ffc840');
@@ -1045,10 +1140,15 @@ function paintBar(line) {
 }
 
 function paintGuide(line) {
-  let bounce = 0;
-  travel({ ...ball }, line ? 420 : 164, line, (p, contact, moved) => {
+  let bounce = 0, flight = 0, until = boostUntil;
+  travel({ ...ball }, line ? 420 : 164, line, (p, contact, moved, step) => {
     if (!bounce && moved > 190) return false;
-    if (Math.hypot(target.x - p.x, target.y - p.y) <= STAR + R) return false;
+    if (target.glide) {
+      const now = clock + flight;
+      flight += step / SPEED / (1 + 1.25 * clamp((until - now) / .26, 0, 1));
+      if (contact === 'line') until = reflectedBoost(until, now);
+    }
+    if (gap(starAt(flight), p) <= STAR + R) return false;
     if (contact === 'line') {
       bounce = moved;
       ring(p.x, p.y, R, '#bafff4aa', 1.3);
