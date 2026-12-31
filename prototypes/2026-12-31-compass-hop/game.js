@@ -65,8 +65,14 @@ function resumePlay() {
 }
 document.querySelector('#play').addEventListener('click', () => openMap(false));
 document.querySelector('#menu').addEventListener('click', title);
-document.querySelector('#retry').addEventListener('click', () => choose(selected,'retry'));
-document.querySelector('#toMap').addEventListener('click', () => openMap(false));
+// A phone may send the winning tap's click to a newly revealed button.
+let winPress;
+win.addEventListener('pointerdown', event => { winPress = event.target; });
+win.addEventListener('click', event => {
+  if (event.detail && event.target !== winPress) return;
+  if (event.target.id === 'retry') choose(selected, 'retry');
+  if (event.target.id === 'toMap') openMap(false);
+});
 route.addEventListener('click', () => openMap(true));
 resume.addEventListener('click', resumePlay);
 menu.addEventListener('cancel', event => event.preventDefault());
@@ -162,6 +168,7 @@ function press(pointer = false) {
       const shortest = run.hops === run.course.first.minimum;
       const award = run.perfects === run.hops && shortest ? 'Flawless crossing' : shortest ? 'Shortest route' : '';
       record.textContent = (award ? award + ' · ' : '') + 'Best ' + best[index] + ' hops';
+      winPress = null;
       win.showModal();
     } else {
       details.textContent = run.hops ? stats : run.near ? 'Just off the rim' : 'Wait for a lit stone';
