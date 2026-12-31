@@ -172,7 +172,6 @@ footer:has(#landing:not([hidden])) > :is(#keyboard, #or, #tap, #cue) { display: 
   font-weight: bold;
   font-style: italic;
 }
-#record { display: block; font-size: max(.46em, 14px); color: #b1e6e9; margin-top: .4em }
 @media (max-width: 760px) {
   #route { font-size: 14px }
 }
@@ -191,105 +190,6 @@ footer:has(#landing:not([hidden])) > :is(#keyboard, #or, #tap, #cue) { display: 
 @media (max-height: 520px) {
   header { --tab-height: 29px }
   nav button:not(#route) { font-size: 21px }
-}
-/* A single chart for direct jumps. No locked routes. */
-#map {
-  width: min(460px, 94vw);
-  max-height: calc(100dvh - 14px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  padding: 7px;
-  border: 1px solid #fee3a677;
-  border-radius: 20px;
-  background: var(--navy);
-  color: var(--paper);
-  box-shadow: 0 15px 60px #051b30bb;
-  cursor: default;
-}
-#map::backdrop { background: #001524ad }
-#map div, #map section { display: flex; align-items: center; justify-content: space-between }
-#map h2 { margin: 0 0 0 10px; font: italic 900 22px Arial, sans-serif; letter-spacing: -.04em }
-#map a {
-  margin-left: auto;
-  padding: 8px;
-  color: #c5e6ee;
-  font-size: 13px;
-  text-underline-offset: .2em;
-}
-#map button { border: 0; padding: 0; background: transparent; color: inherit; cursor: pointer }
-#map button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; border-radius: 8px }
-#close { width: 38px; height: 38px; font-size: 28px }
-#map section {
-  height: clamp(66px, calc((100dvh - 96px)/3), 122px);
-  position: relative;
-  margin-top: 5px;
-  padding-top: 19px;
-  border-radius: 12px;
-  overflow: hidden;
-  background: repeating-radial-gradient(ellipse at 0% 110%, transparent 0 15px, #25d6d334 16px 17px), linear-gradient(25deg,#005178,#0b838e);
-}
-#map section:nth-of-type(2) {
-  background: repeating-linear-gradient(158deg,transparent 4px 24px,#ec732532 26px 29px),linear-gradient(20deg,#702035,#ae402e);
-}
-#map section:nth-of-type(3) {
-  background: radial-gradient(ellipse at 74% 130%,#ece2ff40 0 36%,transparent 37%),radial-gradient(ellipse at 8% 90%,#f7eaff33 0 26%,transparent 27%),linear-gradient(25deg,#3a498e,#785aab);
-}
-#map h3 {
-  position: absolute;
-  top: 6px;
-  left: 12px;
-  font-size: 11px;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  margin: 0;
-}
-#map section::before {
-  content: '';
-  position: absolute;
-  width: 66%;
-  left: 17%;
-  bottom: 30%;
-  height: 27%;
-  border-top: 2px dashed #fff2ccae;
-  border-radius: 50%;
-}
-#map section button {
-  position: relative;
-  width: 33.33%;
-  height: 100%;
-  font: 700 clamp(13px, 3.9vw, 16px) Arial, sans-serif;
-  text-shadow: 0 1px 4px #03182e;
-}
-#map section button:nth-of-type(2) { bottom: 12% }
-#map b {
-  display: grid;
-  place-items: center;
-  position: relative;
-  margin: 0 auto .45em;
-  width: clamp(24px, 8dvh, 37px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--paper);
-  box-shadow: 0 3px #bd9c69, 0 5px 0 2px #09243b9c;
-  text-shadow: none;
-  color: var(--navy);
-}
-#map button[aria-pressed=true] b { background: var(--gold); outline: 2px solid white; outline-offset: 3px }
-#map .cleared b::after {
-  content: '✓';
-  position: absolute;
-  right: -.45em;
-  top: -.3em;
-  width: 1.3em;
-  line-height: 1.3;
-  border-radius: 50%;
-  background: #89ffbf;
-}
-@media (max-height: 410px) {
-  #map section { padding-top: 12px }
-  #map h3 { font-size: 9px; top: 4px }
-  #map b { margin-bottom: 5px; width: 23px }
-  #map section button { font-size: 13px }
-  #map section button:nth-of-type(2) { bottom: 5% }
-  #close { height: 28px }
 }
 footer { position: relative; padding-inline: 38px; text-align: center }
 #sound {
@@ -311,6 +211,202 @@ footer { position: relative; padding-inline: 38px; text-align: center }
 #sound[aria-pressed=true] .off, #sound[aria-pressed=false] .on { display: none }
 @media (max-width: 430px) {
   footer { padding-left: 4px; font-size: 13px }
+}
+/* Full-screen sheets leave the arena's layout and input bounds intact. */
+dialog {
+  color: var(--paper);
+  background: var(--navy);
+  border: 0;
+  padding: 0;
+  font: inherit;
+}
+dialog::backdrop { background: #041a2da6 }
+dialog :is(button,a):focus-visible { outline: 3px solid white; outline-offset: 3px }
+dialog button {
+  border: 0;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  color: inherit;
+  padding: 0;
+  background: none;
+  border-radius: 20px;
+  touch-action: manipulation;
+}
+.sheet {
+  margin: 0;
+  width: 100%;
+  height: var(--visible-height,100dvh);
+  max-width: none;
+  max-height: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overflow: hidden;
+}
+#start { background: #123763 }
+#start .scene { width:100%; height:100%; position:relative; container-type:size; isolation:isolate }
+.sky, #land, #trail { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.sun {
+  position:absolute;
+  left:50%;
+  transform:translateX(-50%);
+  bottom:30%;
+  width:min(74cqw,53cqh);
+  aspect-ratio:1;
+  border-radius:50% 50% 0 0 / 100% 100% 0 0;
+  height:min(37cqw,26.5cqh);
+  background:linear-gradient(#ffe6a4,#fff9cf);
+  box-shadow:0 0 0 2cqh #ffe39a30,0 0 0 5cqh #ffe39a26;
+}
+#start h2 {
+  position:absolute;
+  top:21%;
+  left:50%;
+  margin:0;
+  transform:translate(-50%,-50%) rotate(-5deg);
+  white-space:nowrap;
+  font:italic 1000 min(13cqw,16cqh)/.87 Arial,sans-serif;
+  letter-spacing:-.048em;
+  -webkit-text-stroke:.066em #0a304a;
+  paint-order:stroke fill;
+  text-shadow:0 .072em #11324d,0 .095em #08253e;
+}
+#start h2 em { color: var(--gold) }
+.pilot { position:absolute; width:min(80cqw,54cqh); bottom:23%; left:50%; transform:translateX(-50%) }
+.palms, .tower { position:absolute; width:min(24cqw,35cqh); left:4%; bottom:15% }
+.tower { left:auto; right:7%; width:min(17cqw,21cqh); bottom:25% }
+.action {
+  color:var(--navy);
+  background:var(--gold);
+  border:2px solid #ffeaad;
+  box-shadow:0 4px #c97b30,0 7px 0 2px #092f47;
+  padding:.58em 1.25em;
+  border-radius:2em;
+  line-height:1;
+  font-weight:900;
+}
+#play {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:.42em;
+  position:absolute;
+  left:50%; top:84%;
+  transform:translate(-50%,-50%);
+  min-width:min(70cqw,7em);
+  font-size:clamp(21px,min(8cqw,5cqh),38px);
+  font-style:italic;
+}
+#play::before { content:''; border:.33em solid transparent; border-left:.52em solid; border-right:0 }
+.action:active { translate:0 3px; box-shadow:0 2px #c97b30,0 4px #092f47 }
+#start #sound { right:12px; top:12px; width:44px; height:44px; background:#05284480; border-radius:50%; color:white }
+@media (max-aspect-ratio:1/1) {
+  #start h2 { font-size:min(20cqw,12cqh); top:24%; text-align:center }
+  #start h2 em { display:block; font-size:1.25em }
+  .palms { left:-11%; bottom:17%; width:42cqw }
+  .tower { right:-3%; bottom:28%; width:22cqw }
+  .pilot { bottom:25% }
+}
+#map[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto }
+.rail {
+  min-height:clamp(46px,8dvh,64px);
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  align-items:center;
+  padding:0 clamp(10px,3vw,45px);
+  gap:6px;
+}
+#map h2 { margin:0; font:italic 900 clamp(20px,3.6vh,32px) Arial,sans-serif; letter-spacing:-.045em }
+#map .rail button { min-height:42px; padding-inline:6px; justify-self:start }
+#map .rail b { display:flex; gap:.4em; align-items:center; justify-self:end; color:var(--gold) }
+#map .rail b::before { content:'✓'; color:#87efc5 }
+#map .bottom { display:flex; justify-content:space-between; min-height:clamp(44px,7dvh,52px); font-size:14px }
+#map a { color:#bbd8e2; text-underline-offset:.22em; padding:10px 3px }
+#map #close { color:var(--gold); font-size:16px }
+#world { position:relative; container-type:size; isolation:isolate; overflow:hidden; background:#208da8 }
+#trail { z-index:1; overflow:visible }
+#trail path { fill:none; stroke:#13294188; stroke-width:8px; stroke-linecap:round; vector-effect:non-scaling-stroke }
+#trail path:nth-child(even) { stroke:#fff7d9; stroke-width:3.5px; stroke-dasharray:4 9 }
+#trail .lit:nth-child(even) { stroke:#ffcf53; stroke-width:5px; stroke-dasharray:none }
+.landmark, #world h3, .pin { position:absolute; transform:translate(-50%,-50%) }
+.landmark { aspect-ratio:1; pointer-events:none }
+#world h3 {
+  z-index:2;
+  margin:0;
+  font:italic 1000 clamp(16px,min(3.9cqh,2.6cqw),35px) Arial,sans-serif;
+  letter-spacing:-.055em;
+  white-space:nowrap;
+  text-shadow:0 .12em #09243c;
+  -webkit-text-stroke:.18em #09243c;
+  paint-order:stroke fill;
+}
+#world h3.earned { color:var(--gold) }
+.pin {
+  --disc:clamp(33px,min(5.4cqw,10cqh),68px);
+  z-index:3;
+  width:clamp(66px,10cqw,122px);
+  height:var(--disc);
+  font-size:clamp(12px,min(1.6cqw,2.95cqh),18px);
+  white-space:nowrap;
+}
+.pin b {
+  width:var(--disc);height:var(--disc);
+  margin:auto;
+  display:grid;
+  place-items:center;
+  position:relative;
+  border-radius:50%;
+  color:#112e46;
+  font:italic 1000 calc(var(--disc)*.54) Arial,sans-serif;
+  background:linear-gradient(#fff9d3,#ffdc99);
+  border:3px solid var(--navy);
+  box-shadow:inset 0 3px #fffce7,0 3px #c87c44,0 6px 0 1px #11364b,0 10px 12px #08173366;
+}
+.pin[aria-current=true] b { outline:3px solid #fff6ba; outline-offset:4px; background:var(--gold) }
+.pin.cleared b::after {
+  content:'✓';
+  position:absolute;right:-.45em;top:-.42em;
+  width:1.55em;line-height:1.55;
+  border-radius:50%;
+  background:#82f9c2;
+  border:2px solid var(--navy);
+  font-size:.6em;
+}
+.pin span, .pin small { display:table; margin:6px auto 0; border-radius:1em; padding:.17em .56em; background:#09253df5 }
+.pin small { margin-top:1px; color:#94f3cc; font-weight:700; font-size:max(11px,.82em) }
+.pin small:empty { display:none }
+.pin:focus-visible { outline:none }
+.pin:focus-visible span { background:#fff5c7; color:var(--navy); box-shadow:0 0 0 2px #102b49 }
+.pin:active b { translate:0 3px }
+@media (hover:hover) { .pin:hover b, .action:hover { filter:brightness(1.1); translate:0 -2px } }
+@media (max-aspect-ratio:1/1) {
+  #land g { transform:matrix(0,-.5,2,0,0,600) }
+  #world h3 { font-size:clamp(16px,min(5.6cqw,3.2cqh),28px) }
+  .pin { --disc:clamp(33px,min(13cqw,7cqh),60px); width:27cqw; font-size:clamp(12px,3.6cqw,17px) }
+}
+@media (max-height:630px) and (max-aspect-ratio:1/1), (max-height:440px) {
+  .pin span { margin-top:3px }
+  .pin small { padding:0 .5em }
+  #map .rail { min-height:40px }
+}
+#win {
+  width:min(335px,92vw);
+  max-height:94dvh;
+  padding:clamp(12px,3vh,25px);
+  border:2px solid #ffdf8f;
+  border-radius:24px;
+  text-align:center;
+  box-shadow:0 10px 50px #05162ca8;
+}
+#win h2 { font:italic 1000 clamp(28px,6vh,40px) Arial,sans-serif; margin:0; letter-spacing:-.06em; color:var(--gold) }
+#finish { margin:.3em 0 .7em; font-weight:700 }
+#score { font-weight:700; white-space:pre; margin:.5em 0; line-height:1.5 }
+#record { color:#9cf2ce; font-weight:bold; margin-bottom:1.15em; font-size:15px }
+#win div { display:flex; gap:12px; padding:0 1px 7px }
+#win button { flex:1; min-height:44px }
+#toMap { background:#21506a; border-radius:30px }
+@media (prefers-reduced-motion:no-preference) {
+  #win[open] { animation:land .18s ease-out }
+  @keyframes land { from { opacity:0; transform:translateY(9px) scale(.96) } }
 }
 </style>
 </head>
@@ -340,7 +436,7 @@ footer { position: relative; padding-inline: 38px; text-align: center }
   </header>
   <button type="button" id="bay" aria-keyshortcuts="Space" aria-describedby="tap cue">
     <canvas aria-hidden="true"></canvas>
-    <span id="result" role="status" hidden><strong id="outcome"></strong><span id="details"></span><span id="record" hidden></span></span>
+    <span id="result" role="status" hidden><strong id="outcome"></strong><span id="details"></span></span>
   </button>
   <footer id="hint"><span id="landing" hidden>✦ Perfect!</span><kbd id="keyboard">Space</kbd><span id="or">or</span><span id="tap">tap</span><span id="cue">when the red tip is over a stone</span>
     <button type="button" id="sound" aria-label="Sound" aria-keyshortcuts="M" title="Toggle sound · M">
@@ -352,15 +448,39 @@ footer { position: relative; padding-inline: 38px; text-align: center }
     </button>
   </footer>
 </main>
-<dialog id="map" aria-labelledby="mapTitle">
-  <div>
-    <h2 id="mapTitle">Crossings</h2>
-    <a href="https://downbeat-feedback.jackson-dean.chatgpt.site/?game=2026-12-31-compass-hop" target="_blank" rel="noopener noreferrer">Send feedback</a>
-    <button id="close" aria-label="Close map">×</button>
+<dialog id="start" class="sheet" aria-labelledby="title">
+  <div class="scene">
+    <svg class="sky" viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true"><use href="./art.svg#sunset"/></svg>
+    <div class="sun"></div>
+    <svg class="tower" viewBox="0 0 120 120" aria-hidden="true"><use href="./art.svg#beacon"/></svg>
+    <svg class="palms" viewBox="0 0 120 120" aria-hidden="true"><use href="./art.svg#islet"/></svg>
+    <svg class="pilot" viewBox="0 0 340 280" aria-hidden="true"><use href="./art.svg#pilot"/></svg>
+    <h2 id="title">Compass <em>Hop</em></h2>
+    <button id="play" class="action" autofocus>Play</button>
   </div>
-  <section><h3>Sunlit Shoals</h3></section>
-  <section><h3>Ember River</h3></section>
-  <section><h3>Cloudbank</h3></section>
+</dialog>
+<dialog id="map" class="sheet" aria-labelledby="mapTitle">
+  <div class="rail">
+    <button id="menu">‹ Menu</button>
+    <h2 id="mapTitle">Crossings</h2>
+    <b id="progress" aria-label="Crossings cleared"></b>
+  </div>
+  <div id="world">
+    <svg id="land" viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true"><g><use href="./art.svg#terrain"/></g></svg>
+    <svg id="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+  </div>
+  <div class="rail bottom">
+    <a href="https://downbeat-feedback.jackson-dean.chatgpt.site/?game=2026-12-31-compass-hop" target="_blank" rel="noopener noreferrer">Send feedback</a>
+    <span id="pick">Choose a crossing</span>
+    <button id="close">Resume ›</button>
+  </div>
+</dialog>
+<dialog id="win" aria-labelledby="success" aria-describedby="finish score record">
+  <h2 id="success">Across!</h2>
+  <p id="finish"></p>
+  <p id="score"></p>
+  <p id="record"></p>
+  <div><button id="retry" class="action" autofocus>Retry</button><button id="toMap">Map</button></div>
 </dialog>
 <script type="module" src="game.js"></script>
 </body>

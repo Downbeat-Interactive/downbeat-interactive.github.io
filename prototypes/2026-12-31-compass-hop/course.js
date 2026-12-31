@@ -119,39 +119,46 @@ export const courses = [
     zigzag(4);
     stride(0, .43);
     stride(0, .42);
-    zigzag(6);
-    stride(0, .43);
+    // Break the steady bounce with a longer arc and a tight pair.
+    zigzag(2, 42, .35);
+    zigzag(2, 22, .325);
+    zigzag(2, 47, .32);
+    stride(0, .40);
   }, 2.05, .33),
   crossing('Riptide', 55, 'Catch the moving pairs', ({ stride, fork }) => {
     stride(0, .44);
-    stride(0, .405, .22);
-    stride(0, .405, -.215);
-    stride(0, .39);
-    fork(1, 1.68, .32, .14);
-    stride(0, .405);
-    stride(0, .405, -.22);
-    stride(0, .405, .215);
-    stride(0, .405, -.21);
-    stride(0, .39);
-    stride(0, .42);
+    stride(0, .35, .25);
+    stride(0, .32, -.26);
+    stride(0, .35);
+    fork(1, 1.68, .235, .155);
+    stride(0, .33);
+    stride(0, .30, -.27);
+    stride(0, .30, .265);
+    stride(0, .30, -.24);
+    stride(0, .31);
+    stride(0, .38);
   }, 2.12, .26, 2.65),
   crossing('Ladder', 45, 'Zigzag or skip a rung', ({ stride, zigzag }) => {
     // Each straight jump only grazes the edge. The diagonal arrives first.
     stride(0, .45);
-    zigzag(6, 55, .37);
+    zigzag(6, 55, .305);
     // Offset the second flight. A straight skim must pause at this bend.
     stride(24, .41);
-    zigzag(8, 55, .355);
+    zigzag(8, 54, .26);
     stride(0, .43);
   }, 2.20, .28),
   crossing('Flash', 65, 'Two fast runs · One fork', ({ stride, fork, zigzag }) => {
     stride(0, .46);
-    zigzag(6, 42, .42);
-    stride(0, .42);
-    fork(-1, 1.8, .35);
-    stride(0, .42);
-    zigzag(8, 44, .425);
-    stride(0, .435);
+    zigzag(2, 42, .36);
+    zigzag(2, 23, .31);
+    zigzag(2, 46, .33);
+    stride(0, .36);
+    fork(-1, 1.8, .255);
+    stride(0, .335);
+    zigzag(2, 44, .32);
+    zigzag(2, 18, .30);
+    zigzag(4, 46, .32);
+    stride(0, .39);
   }, 1.68, .44),
 ];
 

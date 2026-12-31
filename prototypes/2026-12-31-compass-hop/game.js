@@ -1,3 +1,4 @@
+import { buildMap } from './map.js';
 import { start, pose, plant, courses } from './course.js';
 import { draw, resize } from './paint.js';
 import { play, toggleSound } from './sound.js';
@@ -12,7 +13,11 @@ const record = document.querySelector('#record');
 const landing = document.querySelector('#landing');
 const route = document.querySelector('#route');
 const chart = document.querySelector('#map');
-const regions = chart.querySelectorAll('section');
+const menu = document.querySelector('#start');
+const win = document.querySelector('#win');
+const resume = document.querySelector('#close');
+const speaker = document.querySelector('#sound');
+let landingTime = -Infinity;
 let selected = 0;
 
 let run = start(), shown, last = performance.now(), water = 0, splash = 0;
@@ -22,39 +27,60 @@ let streak = 0, longest = 0;
 // Save just the shortest clear of each crossing, in hops.
 const keyFor = course => 'compass-hop:best:' + course.name;
 const best = courses.map((course, i) => {
-  const region = Math.floor(i/3);
-  course.region = region;
-  const option = document.createElement('button');
-  const number = document.createElement('b');
-  number.textContent = i+1;
-  option.append(number, course.name);
-  option.setAttribute('aria-keyshortcuts', i+1);
-  option.addEventListener('click', () => choose(i));
-  regions[region].append(option);
+  course.region = Math.floor(i/3);
   let hops;
   try { hops = Number(localStorage.getItem(keyFor(course))); } catch { /* private browsing */ }
   if (Number.isInteger(hops) && hops >= course.first.minimum && hops <= course.end.id) {
-    option.classList.add('cleared');
     return hops;
   }
   return Infinity;
 });
 
-const choices = chart.querySelectorAll('section button');
-route.addEventListener('click', () => {
+const showNodes = buildMap(courses, best, choose);
+const locationKey = 'compass-hop:location';
+try {
+  const saved = Number(localStorage.getItem(locationKey));
+  if (courses[saved]) selected = saved;
+} catch { /* storage optional */ }
+
+function title() {
+  chart.close();
+  document.querySelector('.scene').append(speaker);
+  menu.showModal();
+}
+function openMap(canResume) {
+  menu.close();
+  win.close();
+  document.querySelector('#hint').append(speaker);
+  resume.hidden = !canResume;
+  document.querySelector('#pick').hidden = canResume;
   play('select');
   chart.showModal();
-  choices[selected].focus();
-});
+  showNodes(selected);
+}
 function resumePlay() {
   chart.close();
-  bay.focus({ preventScroll: true });
+  last = performance.now();
+  bay.focus({ preventScroll:true });
 }
-document.querySelector('#close').addEventListener('click', resumePlay);
-chart.addEventListener('cancel', resumePlay);
-// A pointer toggle should leave Space ready to play. Keep keyboard focus for Tab users.
-document.querySelector('#sound').addEventListener('click', event => {
-  if (event.detail) bay.focus({ preventScroll: true });
+document.querySelector('#play').addEventListener('click', () => openMap(false));
+document.querySelector('#menu').addEventListener('click', title);
+document.querySelector('#retry').addEventListener('click', () => choose(selected,'retry'));
+document.querySelector('#toMap').addEventListener('click', () => openMap(false));
+route.addEventListener('click', () => openMap(true));
+resume.addEventListener('click', resumePlay);
+menu.addEventListener('cancel', event => event.preventDefault());
+chart.addEventListener('cancel', event => {
+  event.preventDefault();
+  if (resume.hidden) title();
+  else resumePlay();
+});
+win.addEventListener('cancel', event => {
+  event.preventDefault();
+  openMap(false);
+});
+speaker.addEventListener('click', event => {
+  if (event.detail) (menu.open ? document.querySelector('#play') : bay).focus({ preventScroll:true });
 });
 document.querySelector('#prev').addEventListener('click', () => step(-1));
 document.querySelector('#next').addEventListener('click', () => step(1));
@@ -67,7 +93,9 @@ function render() {
   const label = run.mode !== 'swing' ? outcome.textContent + ' Retry'
     : !shown.hit ? ['Over water', 'Over lava', 'Above clouds'][run.course.region]
     : shown.hit.gold ? 'Plant on shortcut' : 'Plant on stone';
-  if (bay.getAttribute('aria-label') !== label) bay.setAttribute('aria-label', label);
+  const action = shown.hit && run.mode === 'swing' && shown.hit.turn !== run.pivot.turn
+    ? label + (shown.hit.turn < 0 ? ', reverse anticlockwise' : ', reverse clockwise') : label;
+  if (bay.getAttribute('aria-label') !== action) bay.setAttribute('aria-label', action);
   landing.hidden = run.mode !== 'swing' || !run.contact?.perfect ||
     run.age >= Math.min(.68, run.period*.21);
   if (dpi) draw(run, shown, water, splash, streak);
@@ -75,7 +103,9 @@ function render() {
 
 function choose(index, sound = 'select') {
   if (!courses[index]) return;
-  if (chart.open) chart.close();
+  chart.close();
+  win.close();
+  landingTime = -Infinity;
   if (sound) bay.focus({ preventScroll: true });
   play(sound);
   selected = index;
@@ -86,18 +116,22 @@ function choose(index, sound = 'select') {
   document.querySelector('#limit').textContent = '/ ' + run.course.length + ' m';
   route.querySelector('span').textContent = (index+1) + '. ' + run.course.name;
   route.setAttribute('aria-label', 'Map · ' + run.course.name);
-  choices.forEach((b, i) => b.setAttribute('aria-pressed', i === index));
+  try { localStorage.setItem(locationKey, String(index)); } catch { /* session only */ }
   metres.textContent = 0;
   result.hidden = true;
   cue.textContent = 'when the red tip is over a stone';
   render();
 }
 
-function press() {
-  if (document.hidden) return;
+function press(pointer = false) {
+  if (document.hidden || menu.open || chart.open || win.open) return;
   const index = selected;
   if (run.mode !== 'swing') return choose(index, 'retry');
-  run = plant(run, shown);
+  const next = plant(run, shown);
+  // Reject only a duplicate pointer miss. A legal catch, including grace, always wins.
+  if (pointer && next.mode === 'miss' && performance.now()-landingTime < 80) return;
+  landingTime = pointer && next.mode === 'swing' ? performance.now() : -Infinity;
+  run = next;
   streak = run.mode !== 'miss' && run.contact.perfect ? streak + 1 : 0;
   longest = Math.max(longest, streak);
   if (run.mode !== 'miss') {
@@ -116,22 +150,24 @@ function press() {
     play(clear ? 'clear' : (run.near ? 'rim' : 'miss') + run.course.region);
     outcome.textContent = clear ? 'Across!' : run.near ? run.reason :
       ['Splash!', 'Sizzle!', 'Whoosh!'][run.course.region];
-    details.textContent = run.hops ? run.hops + (run.hops === 1 ? ' hop' : ' hops') +
-      ' · ' + run.perfects + ' perfect' : run.near ? 'Aim for the gold mark' : 'Wait for a lit stone';
-    if (longest >= 2) details.textContent += '\nBest streak ×' + longest;
-    record.hidden = !clear;
+    const stats = run.hops + (run.hops === 1 ? ' hop' : ' hops') + ' · ' + run.perfects + ' perfect';
     if (clear) {
       if (run.hops < best[index]) {
-        choices[index].classList.add('cleared');
         best[index] = run.hops;
         try { localStorage.setItem(keyFor(run.course), run.hops); } catch { /* session only */ }
       }
-      const minimum = run.course.first.minimum;
-      record.textContent = run.hops === minimum
-        ? (run.perfects === run.hops ? '✦ Flawless crossing' : '✦ Shortest route')
-        : 'Best ' + best[index];
+      result.hidden = true;
+      document.querySelector('#finish').textContent = run.course.name + ' · ' + run.pivot.metres + ' m';
+      document.querySelector('#score').textContent = stats + '\nBest streak ' + (longest ? '×'+longest : '0');
+      const shortest = run.hops === run.course.first.minimum;
+      const award = run.perfects === run.hops && shortest ? 'Flawless crossing' : shortest ? 'Shortest route' : '';
+      record.textContent = (award ? award + ' · ' : '') + 'Best ' + best[index] + ' hops';
+      win.showModal();
+    } else {
+      details.textContent = run.hops ? stats : run.near ? 'Just off the rim' : 'Wait for a lit stone';
+      if (longest >= 2) details.textContent += '\nBest streak ×' + longest;
+      cue.textContent = 'to try again';
     }
-    cue.textContent = 'to try again';
   }
   render();
 }
@@ -146,6 +182,7 @@ function key(event) {
     event.preventDefault();
     return;
   }
+  if (menu.open || win.open) return;
   if (chart.open) {
     if (!event.repeat && /^[1-9]$/.test(event.key)) choose(Number(event.key)-1);
     return;
@@ -176,7 +213,7 @@ window.addEventListener('keyup', event => { if (event.code === 'Space' || event.
 window.addEventListener('blur', () => { held = false; });
 // Only a press starting inside the playfield may plant or retry.
 bay.addEventListener('pointerdown', event => {
-  if (!chart.open && event.isPrimary && event.button === 0) press();
+  if (!chart.open && event.isPrimary && event.button === 0) press(true);
 });
 // Keyboard and assistive activations have no preceding pointer press.
 bay.addEventListener('click', event => { if (!event.pointerType && event.detail === 0 && !held && !chart.open) press(); });
@@ -216,12 +253,12 @@ window.visualViewport?.addEventListener('resize', scheduleFit);
 bay.querySelector('canvas').addEventListener('contextrestored', restore);
 new ResizeObserver(scheduleFit).observe(bay);
 fit();
-choose(0, null);
+title();
 function animate(now) {
   if (!document.hidden) {
     if (dpi !== devicePixelRatio) fit();
     const dt = Math.min(.06, Math.max(0, now - last) / 1000);
-    if (chart.open) {
+    if (menu.open || chart.open || (win.open && run.age >= .82)) {
       last = now;
       requestAnimationFrame(animate);
       return;

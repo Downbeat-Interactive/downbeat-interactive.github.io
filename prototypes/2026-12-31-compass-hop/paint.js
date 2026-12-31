@@ -212,6 +212,15 @@ function forecast(run, sample, x, y, turn) {
       arc(x, y, 100, a, z, 5, '#61401677');
       arc(x, y, 100, a, z, 2.3, sample.hit === b ? mint : '#fff9d8');
     }
+    if (b.turn !== run.pivot.turn) {
+      // Show the outgoing spin for this approach, including skipped ladder rungs.
+      at(x + 123*Math.cos(target), y + 123*Math.sin(target), 0, () => {
+        ctx.scale(b.turn, 1);
+        dot(0, 0, 13, '#57249a', white, 2);
+        arc(0, 0, 7, 1.7, 6, 3, white);
+        poly([[1,-3],[12,-3],[7,5]], white);
+      });
+    }
     if (!gap) {
       // Mark the middle 40% of the actual timing window.
       const centre = span*.4;
