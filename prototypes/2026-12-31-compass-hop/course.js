@@ -187,9 +187,22 @@ export function pose(run) {
   return { x, y, heading, tip, hit, perfect, level, gap, arcFor };
 }
 
-// Judge the exact frame shown. A close miss gives advice, never a free hop.
+// A press up to 20 ms either side of a real crossing can catch its rim.
+// Sample the same orbit and tide. The drawn pose and perfect arc stay exact.
 export function plant(run, sample) {
-  const { hit, tip, heading, perfect, level, gap } = sample;
+  const { tip, heading, perfect, level, gap } = sample;
+  let hit = sample.hit;
+  if (!hit) {
+    for (const offset of [-.020, .020]) {
+      const age = run.age + offset;
+      if (age < 0) continue;
+      const pad = pose({ ...run, age }).hit;
+      if (pad && gap(pad) <= .12) {
+        hit = pad;
+        break;
+      }
+    }
+  }
   if (!hit) {
     let near;
     for (const b of run.pivot.next) {

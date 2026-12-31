@@ -10,7 +10,6 @@ const outcome = document.querySelector('#outcome');
 const details = document.querySelector('#details');
 const record = document.querySelector('#record');
 const landing = document.querySelector('#landing');
-const nav = document.querySelector('nav');
 const route = document.querySelector('#route');
 const chart = document.querySelector('#map');
 const regions = chart.querySelectorAll('section');
@@ -46,7 +45,16 @@ route.addEventListener('click', () => {
   chart.showModal();
   choices[selected].focus();
 });
-document.querySelector('#close').addEventListener('click', () => chart.close());
+function resumePlay() {
+  chart.close();
+  bay.focus({ preventScroll: true });
+}
+document.querySelector('#close').addEventListener('click', resumePlay);
+chart.addEventListener('cancel', resumePlay);
+// A pointer toggle should leave Space ready to play. Keep keyboard focus for Tab users.
+document.querySelector('#sound').addEventListener('click', event => {
+  if (event.detail) bay.focus({ preventScroll: true });
+});
 document.querySelector('#prev').addEventListener('click', () => step(-1));
 document.querySelector('#next').addEventListener('click', () => step(1));
 function step(by) {
@@ -59,16 +67,15 @@ function render() {
     : !shown.hit ? ['Over water', 'Over lava', 'Above clouds'][run.course.region]
     : shown.hit.gold ? 'Plant on shortcut' : 'Plant on stone';
   if (bay.getAttribute('aria-label') !== label) bay.setAttribute('aria-label', label);
-  if (run.contact?.perfect && run.age >= Math.min(.68, run.period*.21) && landing.classList.contains('perfect')) {
-    landing.classList.remove('perfect');
-    landing.textContent = run.course.name;
-  }
-  draw(run, shown, water, splash);
+  landing.hidden = run.mode !== 'swing' || !run.contact?.perfect ||
+    run.age >= Math.min(.68, run.period*.21);
+  if (dpi) draw(run, shown, water, splash);
 }
 
 function choose(index, sound = 'select') {
-  if (nav.hidden || !courses[index]) return;
+  if (!courses[index]) return;
   if (chart.open) chart.close();
+  if (sound) bay.focus({ preventScroll: true });
   play(sound);
   selected = index;
   run = start(courses[index]);
@@ -89,18 +96,15 @@ function press() {
   const index = selected;
   if (run.mode !== 'swing') return choose(index, 'retry');
   run = plant(run, shown);
-  if (shown.hit) {
-    run.contact.edge = Math.abs(run.contact.error) > .8*shown.arcFor(shown.hit).span;
+  if (run.mode !== 'miss') {
+    run.contact.edge = !shown.hit || Math.abs(run.contact.error) > .8*shown.arcFor(shown.hit).span;
   }
   splash = 0;
   last = performance.now();
   metres.textContent = run.pivot.metres;
-  result.hidden = nav.hidden = run.mode === 'swing';
-  landing.hidden = !nav.hidden;
+  result.hidden = run.mode === 'swing';
   if (result.hidden) {
     play(run.contact.perfect ? 'perfect' : run.contact.edge ? 'edge' : 'plant');
-    landing.classList.toggle('perfect', run.contact.perfect);
-    landing.textContent = run.contact.perfect ? '✦ Perfect!' : run.course.name;
     cue.textContent = 'to plant · ' + run.course.hint;
   } else {
     const clear = run.mode === 'clear';
@@ -132,11 +136,15 @@ function key(event) {
     toggleSound();
     return;
   }
-  if (chart.open) {
-    if (/^[1-9]$/.test(event.key)) choose(Number(event.key)-1);
+  if (event.repeat && (event.code === 'Space' || event.key === 'Enter')) {
+    event.preventDefault();
     return;
   }
-  if (!nav.hidden && !event.repeat) {
+  if (chart.open) {
+    if (!event.repeat && /^[1-9]$/.test(event.key)) choose(Number(event.key)-1);
+    return;
+  }
+  if (!event.repeat) {
     if (/^[1-9]$/.test(event.key)) {
       event.preventDefault();
       choose(Number(event.key)-1);
@@ -148,6 +156,8 @@ function key(event) {
       return;
     }
   }
+  // Focused controls own Space and Enter, including keyboard clicks.
+  if (event.target.closest?.('nav, #sound')) return;
   if (event.code !== 'Space' && !(event.key === 'Enter' && event.target === bay)) return;
   event.preventDefault();
   if (!event.repeat && !held) {
@@ -158,21 +168,52 @@ function key(event) {
 window.addEventListener('keydown', key);
 window.addEventListener('keyup', event => { if (event.code === 'Space' || event.key === 'Enter') held = false; });
 window.addEventListener('blur', () => { held = false; });
-window.addEventListener('pointerdown', event => {
-  if (!chart.open && event.isPrimary && event.button === 0 && !event.target.closest('nav, #sound')) press();
+// Only a press starting inside the playfield may plant or retry.
+bay.addEventListener('pointerdown', event => {
+  if (!chart.open && event.isPrimary && event.button === 0) press();
 });
 // Keyboard and assistive activations have no preceding pointer press.
-bay.addEventListener('click', event => { if (event.detail === 0 && !held) press(); });
-document.addEventListener('visibilitychange', () => { last = performance.now(); });
+bay.addEventListener('click', event => { if (!event.pointerType && event.detail === 0 && !held && !chart.open) press(); });
+// Re-measure after the browser restores its viewport. A backing store can
+// be lost while hidden even if the CSS box and DPR have not changed.
+let dpi, pending;
 function fit() {
-  resize();
-  render();
+  if (document.hidden) return;
+  const viewport = window.visualViewport;
+  const height = viewport?.scale === 1 && viewport.height ? viewport.height : innerHeight;
+  if (height > 0) document.documentElement.style.setProperty('--visible-height', height + 'px');
+  if (!resize()) {
+    dpi = 0;
+    return;
+  }
+  dpi = devicePixelRatio;
+  if (shown) render();
 }
-resize();
+function scheduleFit() {
+  cancelAnimationFrame(pending);
+  pending = requestAnimationFrame(fit);
+}
+function restore() {
+  held = false;
+  last = performance.now();
+  if (!document.hidden) {
+    fit();
+    scheduleFit();
+  }
+}
+window.addEventListener('pageshow', restore);
+window.addEventListener('focus', restore);
+document.addEventListener('visibilitychange', restore);
+window.addEventListener('resize', scheduleFit);
+window.addEventListener('orientationchange', scheduleFit);
+window.visualViewport?.addEventListener('resize', scheduleFit);
+bay.querySelector('canvas').addEventListener('contextrestored', restore);
+new ResizeObserver(scheduleFit).observe(bay);
+fit();
 choose(0, null);
-new ResizeObserver(fit).observe(bay);
 function animate(now) {
   if (!document.hidden) {
+    if (dpi !== devicePixelRatio) fit();
     const dt = Math.min(.06, Math.max(0, now - last) / 1000);
     if (chart.open) {
       last = now;

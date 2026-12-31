@@ -8,6 +8,8 @@ const ink = '#172e3b', white = '#fff8db', mint = '#8affcf';
 
 export function resize() {
   const { width, height } = canvas.getBoundingClientRect();
+  // Background tabs and rotating phones can report an empty box temporarily.
+  if (!width || !height) return false;
   const dpr = Math.min(devicePixelRatio, 2);
   canvas.width = Math.round(width*dpr);
   canvas.height = Math.round(height*dpr);
@@ -23,6 +25,7 @@ export function resize() {
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.lineCap = ctx.lineJoin = 'round';
   region = -1;
+  return true;
 }
 
 function shade(x, y, u, v, ...colors) {
