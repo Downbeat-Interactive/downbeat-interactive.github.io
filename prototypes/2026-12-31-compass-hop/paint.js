@@ -3,7 +3,7 @@ import { TAU } from './course.js';
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
 const quiet = matchMedia('(prefers-reduced-motion: reduce)');
-let w, h, scale, vertical, sea;
+let w, h, scale, vertical, closeView, sea;
 const ink = '#172e3b', white = '#fff8db', mint = '#8affcf';
 
 export function resize() {
@@ -13,7 +13,11 @@ export function resize() {
   canvas.height = Math.round(height*dpr);
   vertical = matchMedia('(max-aspect-ratio: 1/1)').matches;
   // Work in 100 units per span. Turn the course, not the light or the UI.
-  scale = Math.min(Math.min(width, height)/364, Math.max(width, height)/470) * dpr;
+  closeView = getComputedStyle(canvas).getPropertyValue('--close-view') === '1';
+  const across = vertical ? width : height, along = vertical ? height : width;
+  scale = dpr * (closeView
+    ? Math.min(across/298, along/425)
+    : Math.min(Math.min(width, height)/364, Math.max(width, height)/470));
   w = canvas.width/scale;
   h = canvas.height/scale;
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -188,7 +192,24 @@ export function draw(run, sample, time, fallTime) {
   const { pivot, previous, age, mode } = run;
   const ease = previous && !quiet.matches ? Math.max(0,1-age/.34)**3 : 0;
   const cx = pivot.x + (previous ? previous.x-pivot.x : 0)*ease;
-  const cy = pivot.y + (previous ? previous.y-pivot.y : 0)*ease;
+  let cy = pivot.y + (previous ? previous.y-pivot.y : 0)*ease;
+  if (closeView) {
+    const half = (vertical ? w : h)/200;
+    const frame = (centre, b) => {
+      const room = half - b.r - .11;
+      return Math.max(b.y-room, Math.min(b.y+room, centre));
+    };
+    // Look a little into bends, leaving room for a complete swing.
+    const look = a => {
+      let centre = a.y;
+      for (const b of a.next) for (const c of b.next) centre = frame(centre, c);
+      return Math.max(a.y-.30, Math.min(a.y+.30, centre));
+    };
+    cy = look(pivot);
+    if (ease) cy += (look(previous)-cy)*ease;
+    // Keep both choices and their lit rims inside the frame even mid-pan.
+    for (const b of pivot.next) cy = frame(cy, b);
+  }
   const turn = vertical ? -Math.PI/2 : 0;
   const sx = a => vertical ? w/2 + 100*(a.y-cy) : 145 + 100*(a.x-cx);
   const sy = a => vertical ? h-145 - 100*(a.x-cx) : h/2 + 100*(a.y-cy);
@@ -198,7 +219,15 @@ export function draw(run, sample, time, fallTime) {
   for (const rock of pivot.ahead) {
     const u = sx(rock), v = sy(rock);
     if (u < -60 || u > w+60 || v < -60 || v > h+60) continue;
-    stone(rock, u, v, mode === 'swing' && sample.hit === rock, pivot.next.includes(rock), now);
+    const near = pivot.next.includes(rock);
+    if (closeView && !near) {
+      // Let distant stones emerge whole from the water at the edge.
+      const edge = Math.min(u, w-u, v, h-v) - 100*rock.r;
+      if (edge <= 2) continue;
+      ctx.globalAlpha = Math.min(1, (edge-2)/3);
+    }
+    stone(rock, u, v, mode === 'swing' && sample.hit === rock, near, now);
+    ctx.globalAlpha = 1;
   }
   if (previous && mode === 'clear') stone(previous, sx(previous), sy(previous), false, false, now);
   stone(pivot, sx(pivot), sy(pivot), false, false, now);
@@ -207,7 +236,15 @@ export function draw(run, sample, time, fallTime) {
     dot(sx(pivot), sy(pivot), pivot.r*100+22*f, null, '#fff1bf', 4*(1-f));
     if (mode !== 'clear') dot(sx(previous), sy(previous), previous.r*100+20*f, null, '#9eefff', 3*(1-f));
   }
-  if (mode === 'swing') forecast(run, sample, x, y, angle, turn);
+  if (mode === 'swing') {
+    // Reveal the new orbit as the pin seats and the camera catches up.
+    if (closeView) {
+      const edge = Math.min(x, w-x, y, h-y);
+      ctx.globalAlpha = Math.min(1, Math.max(0, (edge-106)/12));
+    }
+    forecast(run, sample, x, y, angle, turn);
+    ctx.globalAlpha = 1;
+  }
   compass(x, y, angle, run.hops % 2 ? 1 : -1, !!sample.hit && mode === 'swing');
   if (mode === 'miss') splash(sx(sample.tip), sy(sample.tip), fallTime);
 }
