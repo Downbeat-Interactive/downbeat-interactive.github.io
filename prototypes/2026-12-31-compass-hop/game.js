@@ -129,7 +129,7 @@ function press() {
       const minimum = run.course.first.minimum;
       record.textContent = run.hops === minimum
         ? (run.perfects === run.hops ? '✦ Flawless crossing' : '✦ Shortest route')
-        : 'Best ' + best[index] + ' · Aim for ' + minimum;
+        : 'Best ' + best[index];
     }
     cue.textContent = 'to try again';
   }
