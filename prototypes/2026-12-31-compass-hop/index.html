@@ -45,7 +45,7 @@ h1 span { color: var(--gold); margin-left: .18em }
 }
 .distance b { font-size: 1.26em; color: var(--paper) }
 .distance svg { width: 1em; color: var(--gold) }
-button {
+#bay {
   display: block;
   position: relative;
   border: 0;
@@ -60,7 +60,7 @@ button {
   color: inherit;
   cursor: inherit;
 }
-button:focus-visible { outline: 3px solid var(--gold); outline-offset: 5px }
+#bay:focus-visible { outline: 3px solid var(--gold); outline-offset: 5px }
 canvas { display: block; width: 100%; height: 100% }
 #result {
   position: absolute;
@@ -98,7 +98,7 @@ kbd {
 }
 @media (max-aspect-ratio: 1/1) {
   main { width: min(93vw, 630px) }
-  button { height: min(910px, 100svh - 132px) }
+  #bay { height: min(910px, 100svh - 132px) }
   #result { top: 23%; left: 50%; font-size: clamp(26px, 6.5vw, 40px) }
   header { padding: 0 0 13px }
 }
@@ -107,7 +107,7 @@ kbd {
   h1 { font-size: 23px }
   header { padding-bottom: 9px }
   .distance { font-size: 15px }
-  button { height: calc(100svh - 90px); border-radius: 16px }
+  #bay { height: calc(100svh - 90px); border-radius: 16px }
   footer { height: 40px; font-size: 14px }
   #result { font-size: 23px }
 }
@@ -135,9 +135,183 @@ kbd {
     grid-template-rows: clamp(32px, 6dvh, 40px) minmax(0, 1fr) clamp(34px, 6dvh, 42px);
   }
   header { padding: 0 9px 5px }
-  button { --close-view: 1; height: 100%; min-height: 0; border-radius: 14px }
-  button:focus-visible { outline-offset: 1px }
+  #bay { --close-view: 1; height: 100%; min-height: 0; border-radius: 14px }
+  #bay:focus-visible { outline-offset: 1px }
   footer { height: auto }
+}
+/* Course choice takes the place of the landing callout between runs. */
+header { --tab-height: 40px; gap: 6px; white-space: nowrap }
+nav { display: flex; gap: 3px; align-items: center }
+nav button {
+  height: var(--tab-height);
+  border: none;
+  border-radius: 1em;
+  font: bold 16px Arial, sans-serif;
+  background: #16495e;
+  color: var(--paper);
+  cursor: pointer;
+}
+nav button:not(#route) { width: var(--tab-height); padding: 0 0 3px; font-size: 26px }
+#route {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4em;
+  min-width: 8.4em;
+  padding: 0 .45em;
+  background: var(--gold);
+  color: var(--navy);
+}
+#route svg { width: 1.12em }
+nav :focus-visible { outline: 2px solid white; outline-offset: 1px }
+#landing {
+  line-height: var(--tab-height);
+  color: #d5e9ec;
+  font-size: clamp(15px, 2vw, 23px);
+  font-weight: bold;
+  font-style: italic;
+}
+#landing.perfect { color: var(--gold) }
+#record { display: block; font-size: max(.46em, 14px); color: #b1e6e9; margin-top: .4em }
+@media (max-width: 760px) {
+  #route { font-size: 14px }
+}
+@media (max-width: 640px) {
+  header:has(nav:not([hidden])) h1 { font-size: 0 }
+  header:has(nav:not([hidden])) h1 svg { width: 28px; margin: 0 }
+  header { --tab-height: 35px }
+  #route { padding: 0 .28em }
+  h1 { font-size: clamp(17px, 5.4vw, 24px) }
+  .distance { font-size: clamp(13px, 3.9vw, 16px) }
+  #landing { font-size: clamp(14px, 4.3vw, 18px) }
+}
+@media (max-width: 355px) {
+  #route { font-size: 13px; min-width: 7.8em }
+  .distance svg { display: none }
+}
+@media (max-height: 520px) {
+  header { --tab-height: 29px }
+  nav button:not(#route) { font-size: 21px }
+}
+/* A single chart for direct jumps. No locked routes. */
+#map {
+  width: min(460px, 94vw);
+  max-height: calc(100dvh - 14px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: 7px;
+  border: 1px solid #fee3a677;
+  border-radius: 20px;
+  background: var(--navy);
+  color: var(--paper);
+  box-shadow: 0 15px 60px #051b30bb;
+  cursor: default;
+}
+#map::backdrop { background: #001524ad }
+#map div, #map section { display: flex; align-items: center; justify-content: space-between }
+#map h2 { margin: 0 0 0 10px; font: italic 900 22px Arial, sans-serif; letter-spacing: -.04em }
+#map a {
+  margin-left: auto;
+  padding: 8px;
+  color: #c5e6ee;
+  font-size: 13px;
+  text-underline-offset: .2em;
+}
+#map button { border: 0; padding: 0; background: transparent; color: inherit; cursor: pointer }
+#map button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; border-radius: 8px }
+#close { width: 38px; height: 38px; font-size: 28px }
+#map section {
+  height: clamp(66px, calc((100dvh - 96px)/3), 122px);
+  position: relative;
+  margin-top: 5px;
+  padding-top: 19px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: repeating-radial-gradient(ellipse at 0% 110%, transparent 0 15px, #25d6d334 16px 17px), linear-gradient(25deg,#005178,#0b838e);
+}
+#map section:nth-of-type(2) {
+  background: repeating-linear-gradient(158deg,transparent 4px 24px,#ec732532 26px 29px),linear-gradient(20deg,#702035,#ae402e);
+}
+#map section:nth-of-type(3) {
+  background: radial-gradient(ellipse at 74% 130%,#ece2ff40 0 36%,transparent 37%),radial-gradient(ellipse at 8% 90%,#f7eaff33 0 26%,transparent 27%),linear-gradient(25deg,#3a498e,#785aab);
+}
+#map h3 {
+  position: absolute;
+  top: 6px;
+  left: 12px;
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  margin: 0;
+}
+#map section::before {
+  content: '';
+  position: absolute;
+  width: 66%;
+  left: 17%;
+  bottom: 30%;
+  height: 27%;
+  border-top: 2px dashed #fff2ccae;
+  border-radius: 50%;
+}
+#map section button {
+  position: relative;
+  width: 33.33%;
+  height: 100%;
+  font: 700 clamp(13px, 3.9vw, 16px) Arial, sans-serif;
+  text-shadow: 0 1px 4px #03182e;
+}
+#map section button:nth-of-type(2) { bottom: 12% }
+#map b {
+  display: grid;
+  place-items: center;
+  position: relative;
+  margin: 0 auto .45em;
+  width: clamp(24px, 8dvh, 37px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 3px #bd9c69, 0 5px 0 2px #09243b9c;
+  text-shadow: none;
+  color: var(--navy);
+}
+#map button[aria-pressed=true] b { background: var(--gold); outline: 2px solid white; outline-offset: 3px }
+#map .cleared b::after {
+  content: '✓';
+  position: absolute;
+  right: -.45em;
+  top: -.3em;
+  width: 1.3em;
+  line-height: 1.3;
+  border-radius: 50%;
+  background: #89ffbf;
+}
+@media (max-height: 410px) {
+  #map section { padding-top: 12px }
+  #map h3 { font-size: 9px; top: 4px }
+  #map b { margin-bottom: 5px; width: 23px }
+  #map section button { font-size: 13px }
+  #map section button:nth-of-type(2) { bottom: 5% }
+  #close { height: 28px }
+}
+footer { position: relative; padding-inline: 38px; text-align: center }
+#sound {
+  position: absolute;
+  right: 0;
+  width: 38px;
+  height: min(100%, 42px);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  color: #c5e6ee;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+}
+#sound:focus-visible { outline: 2px solid var(--gold) }
+#sound svg { width: 22px; pointer-events: none }
+#sound[aria-pressed=true] .off, #sound[aria-pressed=false] .on { display: none }
+@media (max-width: 430px) {
+  footer { padding-left: 4px; font-size: 13px }
 }
 </style>
 </head>
@@ -153,16 +327,43 @@ kbd {
       </svg>
       Compass <span>Hop</span>
     </h1>
+    <nav aria-label="Crossings">
+      <button type="button" id="prev" aria-label="Previous crossing" aria-keyshortcuts="ArrowLeft">‹</button>
+      <button type="button" id="route" aria-haspopup="dialog" title="Map · Keys 1–9">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22Z M9 2V19M15 5V22"/></svg>
+        <span></span>
+      </button>
+      <button type="button" id="next" aria-label="Next crossing" aria-keyshortcuts="ArrowRight">›</button>
+    </nav>
+    <span id="landing" hidden></span>
     <div class="distance"><b id="metres">0</b><span id="limit"></span>
       <svg viewBox="0 0 20 22" aria-hidden="true"><path fill="currentColor" d="M2 1h2v1h14l-4 5 4 5H4v9H2z"/></svg>
     </div>
   </header>
-  <button type="button" id="bay" aria-keyshortcuts="Space" aria-describedby="hint">
+  <button type="button" id="bay" aria-keyshortcuts="Space" aria-describedby="tap cue">
     <canvas aria-hidden="true"></canvas>
-    <span id="result" role="status" hidden><strong id="outcome"></strong><span id="details"></span></span>
+    <span id="result" role="status" hidden><strong id="outcome"></strong><span id="details"></span><span id="record" hidden></span></span>
   </button>
-  <footer id="hint"><kbd id="keyboard">Space</kbd><span id="or">or</span><span id="tap">tap</span><span id="cue">when the red tip is over a stone</span></footer>
+  <footer id="hint"><kbd id="keyboard">Space</kbd><span id="or">or</span><span id="tap">tap</span><span id="cue">when the red tip is over a stone</span>
+    <button type="button" id="sound" aria-label="Sound" aria-keyshortcuts="M" title="Toggle sound · M">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 9 H7 L12 5 V19 L7 15 H3 Z" fill="currentColor"/>
+        <path class="on" d="M16 9 Q19 12 16 15 M19 6 Q25 12 19 18"/>
+        <path class="off" d="M16 9 22 15 M22 9 16 15"/>
+      </svg>
+    </button>
+  </footer>
 </main>
+<dialog id="map" aria-labelledby="mapTitle">
+  <div>
+    <h2 id="mapTitle">Crossings</h2>
+    <a href="https://downbeat-feedback.jackson-dean.chatgpt.site/?game=2026-12-31-compass-hop" target="_blank" rel="noopener noreferrer">Send feedback</a>
+    <button id="close" aria-label="Close map">×</button>
+  </div>
+  <section><h3>Sunlit Shoals</h3></section>
+  <section><h3>Ember River</h3></section>
+  <section><h3>Cloudbank</h3></section>
+</dialog>
 <script type="module" src="game.js"></script>
 </body>
 </html>

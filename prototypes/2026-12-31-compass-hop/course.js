@@ -1,83 +1,215 @@
 // Coordinates are in compass spans. X is along the crossing.
 export const TAU = Math.PI * 2;
-export const LENGTH = 80;
 const unit = Math.PI / 180;
-const stones = [];
-function stone(x, y, r, gold = false) {
-  const rock = { x, y, r, gold, id: stones.length };
-  stones.push(rock);
-  return rock;
-}
-const first = stone(0, 0, .433);
-let end = first;
-function stride(angle, radius) {
-  end = stone(end.x + Math.cos(angle*unit), end.y + Math.sin(angle*unit), radius);
+
+function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.1) {
+  const stones = [];
+  function stone(x, y, r, gold = false, drift = 0) {
+    const rock = { x, y, r, gold, drift, turn: 1, id: stones.length };
+    stones.push(rock);
+    return rock;
+  }
+  const first = stone(0, 0, .433);
+  let end = first;
+  function stride(angle, radius, drift = 0, reach = 1) {
+    end = stone(end.x + reach*Math.cos(angle*unit), end.y + reach*Math.sin(angle*unit), radius, false, drift);
+  }
+  // Bend back towards the next rung. Wide pads keep the early catch forgiving.
+  function zigzag(count, angle = 42, radius = .40) {
+    // Use the centre line to avoid whipping the camera from side to side.
+    const track = end.y - Math.sin(angle*unit)/2;
+    end.track = track;
+    for (let i=0; i<count; i++) {
+      const side = i%2 ? 1 : -1;
+      stride(side*angle, radius);
+      end.turn = side;
+      end.track = track;
+    }
+  }
+  // The outer line takes one extra hop. On Drift the inside line moves.
+  function fork(side, width, radius, drift = 0, extra = 0) {
+    const { x, y } = end;
+    const a = (width - 1) / 2, b = width / 2;
+    const offset = side * Math.sqrt(1 - a*a);
+    stone(x + a, y + offset, .35);
+    for (let i = 0; i <= extra; i++) {
+      stone(x + b + i, y - side * Math.sqrt(1 - b*b), radius, true, i ? -drift : drift);
+      stone(x + a + 1 + i, y + offset, .34);
+    }
+    end = stone(x + width + extra, y, .36);
+  }
+  layout({ stride, fork, stone, zigzag });
+  end = stones.at(-1);
+  // Join only stones crossed by the free tip. Drift is bounded so that
+  // each of these edges stays reachable throughout the tide.
+  for (const a of stones.slice().sort((a, b) => b.x-a.x)) {
+    a.metres = Math.round(length * a.x / end.x);
+    a.next = stones.filter(b => b.x > a.x && Math.abs(Math.hypot(b.x-a.x, b.y-a.y) - 1) <= b.r);
+    a.minimum = a === end ? 0 : 1 + Math.min(...a.next.map(b => b.minimum));
+    a.ahead = new Set(a.next.flatMap(b => [b, ...b.ahead]));
+  }
+  return { name, length, first, end, hint, pace, gain, wave };
 }
 
-// Both branches use the same span. Two hops across the chord or three
-// around the outside, with a common exit that works from either direction.
-function fork(side, width, radius) {
-  const { x, y } = end;
-  const a = (width - 1) / 2, b = width / 2;
-  const offset = side * Math.sqrt(1 - a*a);
-  stone(x + a, y + offset, .35);
-  stone(x + b, y - side * Math.sqrt(1 - b*b), radius, true);
-  stone(x + a + 1, y + offset, .34);
-  end = stone(x + width, y, .36);
-}
+export const courses = [
+  crossing('Cove', 80, 'Gold skips a hop', ({ stride, fork }) => {
+    stride(-8, .51);
+    stride(22, .415);
+    stride(-14, .38);
+    fork(-1, 1.8, .236);
+    stride(27, .37);
+    stride(-21, .355);
+    stride(10, .34);
+    fork(1, 1.84, .213);
+    stride(-24, .33);
+    stride(5, .345);
+    fork(-1, 1.76, .2);
+    stride(29, .335);
+    stride(-23, .32);
+    stride(2, .415);
+  }),
+  crossing('Pearls', 50, 'Aim for the brass marks', ({ stride, fork }) => {
+    // The orbit grazes alternating inside and outside edges of the disks.
+    stride(-15, .44);
+    stride(-26, .31, 0, 1.20);
+    stride(18, .29, 0, .82);
+    stride(28, .32, 0, 1.20);
+    stride(0, .36);
+    fork(1, 1.78, .225);
+    stride(-5, .285, 0, .82);
+    stride(-31, .305, 0, 1.21);
+    stride(32, .285, 0, .82);
+    stride(6, .405);
+  }, 3.15, .40),
+  crossing('Weave', 60, 'Find the shortest line', ({ stride, stone }) => {
+    stride(0, .46);
+    // A triangular lattice. Breaks in the two rails force a change of line.
+    // Stagger the rails so even a switch two steps ahead fits on a phone.
+    const rail = .69, along = x => 1 + (x-1)*1.09;
+    for (const x of [1.5, 2.5, 4.5, 5.5, 6.5, 8.5, 9.5, 10.5]) stone(along(x), -rail, .33);
+    for (const x of [2.5, 3.5, 4.5, 7.5, 8.5, 9.5, 10.5]) stone(along(x), rail, .33);
+    for (const x of [2, 4, 8]) stone(along(x), 0, .235, true);
+    for (const x of [3, 5, 7, 9, 11]) stone(along(x), 0, .345);
+    // Finish from the last rail junction.
+    stone(along(11)+1, 0, .405);
+  }),
+  crossing('Drift', 70, 'Watch the current', ({ stride, fork }) => {
+    stride(0, .45);
+    stride(0, .35, .29);
+    stride(0, .36);
+    fork(-1, 1.68, .245, .15);
+    stride(0, .335);
+    stride(0, .315, .215);
+    stride(0, .31, -.215);
+    stride(0, .35);
+    fork(1, 1.68, .23, -.145, 1);
+    stride(0, .34);
+    stride(0, .30, -.28);
+    stride(0, .41);
+  }),
+  crossing('Quickstep', 55, 'Catch the pairs', ({ stride, fork }) => {
+    // With a clockwise swing, every right-to-left cut is a quick second beat.
+    stride(0, .45);
+    for (const a of [33, -33, 39, -39, 0]) stride(a, .41);
+    fork(-1, 1.8, .315);
+    for (const a of [0, 42, -42, 37, -37, 4]) stride(a, .415);
+  }, 1.97, .35),
+  crossing('Bounce', 50, 'Swing flips on the bends', ({ stride, zigzag }) => {
+    stride(0, .45);
+    zigzag(4);
+    stride(0, .43);
+    stride(0, .42);
+    zigzag(6);
+    stride(0, .43);
+  }, 2.05, .33),
+  crossing('Riptide', 55, 'Catch the moving pairs', ({ stride, fork }) => {
+    stride(0, .44);
+    stride(0, .405, .22);
+    stride(0, .405, -.215);
+    stride(0, .39);
+    fork(1, 1.68, .32, .14);
+    stride(0, .405);
+    stride(0, .405, -.22);
+    stride(0, .405, .215);
+    stride(0, .405, -.21);
+    stride(0, .39);
+    stride(0, .42);
+  }, 2.12, .26, 2.65),
+  crossing('Ladder', 45, 'Zigzag or skip a rung', ({ stride, zigzag }) => {
+    // Each straight jump only grazes the edge. The diagonal arrives first.
+    stride(0, .45);
+    zigzag(6, 55, .37);
+    // Offset the second flight. A straight skim must pause at this bend.
+    stride(24, .41);
+    zigzag(8, 55, .355);
+    stride(0, .43);
+  }, 2.20, .28),
+  crossing('Flash', 65, 'Two fast runs · One fork', ({ stride, fork, zigzag }) => {
+    stride(0, .46);
+    zigzag(6, 42, .42);
+    stride(0, .42);
+    fork(-1, 1.8, .35);
+    stride(0, .42);
+    zigzag(8, 44, .425);
+    stride(0, .435);
+  }, 1.68, .44),
+];
 
-stride(-8, .51);
-stride(22, .415);
-stride(-14, .38);
-fork(-1, 1.8, .236);
-stride(27, .37);
-stride(-21, .355);
-stride(10, .34);
-fork(1, 1.84, .213);
-stride(-24, .33);
-stride(5, .345);
-fork(-1, 1.76, .2);
-stride(29, .335);
-stride(-23, .32);
-stride(2, .415);
-
-// Keep only stones that can still be reached. Behind the new pivot, the
-// previous stone and the unused side of a fork sink out of play.
-for (const a of stones.slice().reverse()) {
-  a.metres = Math.round(LENGTH * a.x / end.x);
-  a.next = stones.filter(b => b.x > a.x && Math.abs(Math.hypot(b.x-a.x, b.y-a.y) - 1) <= b.r);
-  a.ahead = new Set(a.next.flatMap(b => [b, ...b.ahead]));
-}
-
-export function start() {
-  return { pivot: first, angle: -1.69, period: 3.35, hops: 0, age: 0, mode: 'swing' };
+export function start(course = courses[0]) {
+  return { course, pivot: course.first, angle: -1.69, period: 3.35, hops: 0,
+    perfects: 0, age: 0, elapsed: 0, mode: 'swing' };
 }
 
 export function pose(run) {
   const { pivot, angle, period, age, contact } = run;
+  const tide = Math.sin((run.elapsed + (run.mode === 'clear' ? 0 : age))*TAU/run.course.wave);
+  const level = b => b.y + b.drift*tide;
   // Seat the new pin at the centre, freeing the other foot immediately.
   const settle = contact ? Math.max(0, 1 - age/.15)**2 : 0;
   const x = pivot.x + (contact ? contact.x - pivot.x : 0) * settle;
-  const y = pivot.y + (contact ? contact.y - pivot.y : 0) * settle;
+  const y = level(pivot) + (contact ? contact.dy : 0) * settle;
   // Blend the small angular offset slowly enough to keep turning clockwise
   // even after catching the trailing edge of the widest stone.
   const turn = Math.max(0, 1 - age/.39);
-  const spin = run.mode === 'clear' ? 0 : TAU * age / period;
+  const spin = run.mode === 'clear' ? 0 : pivot.turn * TAU * age / period;
   const heading = angle + spin + (contact ? contact.error * turn*turn * (3-2*turn) : 0);
   const tip = { x: x + Math.cos(heading), y: y + Math.sin(heading) };
-  const hit = pivot.next.find(b => Math.hypot(b.x-tip.x, b.y-tip.y) <= b.r);
-  return { x, y, heading, tip, hit };
+  const gap = b => Math.hypot(b.x-tip.x, level(b)-tip.y) - b.r;
+  const hit = pivot.next.find(b => gap(b) <= 0);
+  // Judge timing within the usable arc, including an off-centre pass.
+  function arcFor(b, fromX = x, fromY = y) {
+    const dx = b.x-fromX, dy = level(b)-fromY, d = Math.hypot(dx, dy);
+    const span = Math.acos(Math.min(1, (1 + d*d - b.r*b.r)/(2*d)));
+    return { bearing: Math.atan2(dy, dx), span };
+  }
+  const arc = hit && arcFor(hit);
+  const perfect = !!arc && Math.cos(heading-arc.bearing) >= Math.cos(.4*arc.span);
+  return { x, y, heading, tip, hit, perfect, level, gap, arcFor };
 }
 
-// Judge the very pose shown on screen, including the edge of each stone.
-export function plant(run, { hit, tip, heading }) {
-  if (!hit) return { ...run, mode: 'miss' };
-  const dx = hit.x - run.pivot.x, dy = hit.y - run.pivot.y;
-  const bearing = Math.atan2(dy, dx);
+// Judge the exact frame shown. A close miss gives advice, never a free hop.
+export function plant(run, sample) {
+  const { hit, tip, heading, perfect, level, gap } = sample;
+  if (!hit) {
+    let near;
+    for (const b of run.pivot.next) {
+      if (gap(b) <= .17 && (!near || gap(b) < gap(near))) near = b;
+    }
+    let reason = 'Splash!';
+    if (near) {
+      const target = Math.atan2(level(near)-sample.y, near.x-sample.x);
+      reason = run.pivot.turn*Math.sin(target-heading) > 0 ? 'Too early!' : 'Too late!';
+    }
+    return { ...run, mode: 'miss', near, reason };
+  }
+  const { course } = run;
+  const bearing = Math.atan2(level(hit)-level(run.pivot), hit.x-run.pivot.x);
   return {
-    pivot: hit, previous: run.pivot, angle: bearing + Math.PI,
-    contact: { ...tip, error: Math.atan2(Math.sin(heading-bearing), Math.cos(heading-bearing)) },
-    period: 2.98 - .55 * hit.metres / LENGTH, age: 0, hops: run.hops + 1,
-    mode: hit === end ? 'clear' : 'swing',
+    course, pivot: hit, previous: run.pivot, angle: bearing + Math.PI,
+    contact: { x: tip.x, dy: tip.y-level(hit), perfect,
+      error: Math.atan2(Math.sin(heading-bearing), Math.cos(heading-bearing)) },
+    period: course.pace - course.gain * hit.metres / course.length, age: 0, elapsed: run.elapsed+run.age,
+    hops: run.hops + 1, perfects: run.perfects + Number(perfect),
+    mode: hit === course.end ? 'clear' : 'swing',
   };
 }
