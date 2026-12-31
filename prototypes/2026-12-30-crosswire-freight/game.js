@@ -7,6 +7,7 @@ const action = document.querySelector('#action');
 const score = document.querySelector('#score');
 const time = document.querySelector('#time');
 const result = document.querySelector('#result');
+const recap = document.querySelector('#recap');
 const transfer = document.querySelector('#transfer');
 const prev = document.querySelector('#prev');
 const next = document.querySelector('#next');
@@ -28,10 +29,10 @@ let predict = true, risk = [null, null];
 
 const routes = new Map();
 
-// One beat to either set of points. Only the upcoming decision is shown.
+// Give the tagged rescue car its route for the full two-beat lead.
 function nextRoute(state, lane, car) {
   const remaining = car.due - state.tick;
-  if (remaining === 1) {
+  if (remaining === 1 || state.rescue?.active?.car === car) {
     return car.mark === signal(state, lane) ? { exit: car.mark } : { loop: lane };
   }
   if (state.plan.bridge && car.loop && remaining === state.plan.laps[lane] - FORK + 1) {
@@ -44,6 +45,7 @@ function readLoops() {
   risk = predict && phase === 'playing' ? nextJams(state) : [null, null];
   const counts = state.tracks.map((t, i) =>
     'Loop ' + loops[i] + ' ' + t.loops + '/' + LIMIT + (risk[i] ? ' will jam next beat.' : '.'));
+  if (state.rescue && phase === 'playing') updateDispatch();
   routes.clear();
   const turns = [];
   if (phase === 'playing') state.tracks.forEach((track, lane) => {
@@ -53,7 +55,9 @@ function readLoops() {
       routes.set(car, route);
       const where = route.fork ? 'return' : 'exit';
       const dest = route.exit ? 'depot' : 'loop ' + loops[route.loop];
-      turns.push(loops[lane] + ' ' + where + ' to ' + dest + '.');
+      const tagged = state.rescue?.active?.car === car;
+      const lead = tagged ? (car.due - state.tick === 1 ? ' in 1 beat' : ' in 2 beats') : '';
+      turns.push(loops[lane] + ' ' + where + ' to ' + dest + lead + '.');
     }
   });
   canvas.setAttribute('aria-label', [state.plan.name + '.', state.plan.hint, ...counts, ...turns].join(' '));
@@ -449,6 +453,122 @@ function routeArrow(i, car, x, y) {
   }
 }
 
+// Three waiting-room portraits double as the rescue record. The person
+// on the line leaves a countdown in their seat until the switch samples.
+const rose = '#ff8db0', mint = '#91ffbf';
+const people = [
+  { name: 'Chef Gus', skin: '#edac73', coat: paper, cheer: 'Pie’s on me!' },
+  { name: 'Mina', skin: '#a95f41', coat: '#6eead8', cheer: 'I can fix that!' },
+  { name: 'King Leo', skin: '#ffcca0', coat: '#bc9cff', cheer: 'I knight thee!' },
+];
+function portraitOf(slot, waving, saved) {
+  const { skin, coat } = people[slot];
+  const hair = ['#452e2e', '#271f35', '#f9e1bd'][slot];
+  if (waving) for (const s of [-1, 1]) {
+    const lift = quiet.matches ? 0 : s * Math.sin(beat * TAU) * 5;
+    line(s * 15, 20, s * 30, lift, ink, 13);
+    line(s * 15, 20, s * 30, lift, coat, 8);
+    disk(s * 30, lift, 5, skin, ink, 2);
+  }
+  rect(-21, 12, 42, 19, 9, coat, ink, 3);
+  if (!slot) rect(-8, 18, 16, 7, 3, '#bd423f');
+  if (slot === 1) for (const s of [-1, 1]) {
+    disk(s * 17, -17, 11, hair, ink, 3);
+    disk(s * 14, -13, 6, gold);
+    line(s * 12, 18, s * 9, 29, '#155066', 6);
+  }
+  disk(0, 0, 22, hair, ink, 3);
+  rect(-18, -12, 36, 30, 12, skin);
+  if (slot === 0) {
+    for (const s of [-1, 1]) disk(10 * s, -20, 10, '#fffdf2', ink, 2);
+    disk(0, -25, 11, '#fffdf2', ink, 2);
+    rect(-16, -24, 32, 14, 4, '#fffdf2');
+    line(-15, -12, 15, -12, '#b1c9cc', 3);
+    for (const s of [-1, 1]) line(3 * s, 6, 10 * s, 8, hair, 6);
+  } else if (slot === 1) {
+    for (const s of [-1, 1]) disk(s * 8, -1, 7, '#ffeabe', ink, 3);
+    line(-16, -12, 16, -12, gold, 4);
+  } else {
+    shape(new Path2D('M-17 -11 L-22 -30 L-9 -22 L0 -35 L9 -22 L22 -30 L17 -11 Z'), gold, ink, 3);
+    disk(0, -20, 4.5, '#cf3154');
+    for (const s of [-1, 1]) disk(11 * s, 12, 8, hair);
+  }
+  for (const s of [-1, 1]) {
+    if (saved) line(6 * s, -1, 10 * s, -2, ink, 3);
+    else disk(8 * s, -1, 2.8, ink);
+  }
+  const y = slot ? 9 : 12;
+  if (waving) disk(0, y, 4.5, ink);
+  else {
+    line(-4, y, 0, y + 2, ink, 2.5);
+    line(0, y + 2, 4, y, ink, 2.5);
+  }
+}
+
+function rescueBoard({ active, outcomes }) {
+  line(144, 276, 388, 276, ink, 13);
+  line(144, 276, 388, 276, '#556b6c', 5);
+  people.forEach((person, slot) => face(144 + 122 * slot, 276, () => {
+    const outcome = outcomes[slot], away = active?.slot === slot;
+    const color = away ? rose : !outcome ? '#6c8583' : outcome.saved ? mint : red;
+    disk(0, 0, 45, ink);
+    disk(0, 0, 40, away ? '#4a2138' : '#14282b', color, away || outcome ? 4 : 2);
+    if (away) {
+      const left = active.due - state.tick;
+      label(left, 0, -8, 43, paper);
+      label(left === 1 ? 'BEAT' : 'BEATS', 0, 20, 16, rose);
+      return;
+    }
+    if (outcome && !outcome.saved) ctx.globalAlpha = .48;
+    portraitOf(slot, false, outcome?.saved);
+    ctx.globalAlpha = 1;
+    if (outcome) {
+      disk(30, 24, 17, color, ink, 3);
+      shape(new Path2D(outcome.saved ? 'M22 23L28 29L38 18' : 'M24 18L36 30M24 30L36 18'), null, ink, 5);
+    }
+  }));
+  if (active) {
+    const { lane, slot, car } = active;
+    face(841, Y[lane] + exits[car.mark], () => {
+      disk(0, 0, 43, '#4a2138', ink, 9);
+      disk(0, 0, 42, null, rose, 5);
+      portraitOf(slot, true, false);
+    });
+  }
+}
+
+function trainName(lane, car) {
+  return loops[lane] + (car.mark === 'o' ? ' circle' : ' triangle');
+}
+
+function updateDispatch() {
+  const { active, outcomes } = state.rescue;
+  let message = state.plan.hint, color = '';
+  if (active) {
+    const { car, lane, due, slot } = active;
+    const left = due - state.tick, danger = car.mark === signal(state, lane);
+    const paired = state.tracks[1 - lane].cars.some(c => c.due === due && c.mark === car.mark);
+    message = people[slot].name + ' · ' + left + (left === 1 ? ' beat' : ' beats') + ' · ' +
+      trainName(lane, car) + (danger ? ' → occupied exit!' : paired ? ' → both cars loop' : ' → loop ' + loops[lane]);
+    color = danger ? rose : mint;
+  } else {
+    outcomes.forEach(({ at, saved, lane, car }, slot) => {
+      const person = people[slot], age = state.tick - at;
+      if (age < 2) {
+        message = person.name + (saved ? ' saved! “' + person.cheer + '”' : ' jumped clear. Rescue missed.');
+        color = saved ? mint : red;
+      } else if (saved && age === state.plan.laps[lane] - 1) {
+        message = person.name + ' safe · ' + trainName(lane, car) + ' coming back';
+      } else if (saved && age === state.plan.laps[lane] && state.tracks[lane].last.recovered) {
+        message = trainName(lane, car) + ' shipped · loop slot freed';
+        color = mint;
+      }
+    });
+  }
+  if (message !== hint.textContent) hint.textContent = message;
+  hint.style.color = color;
+}
+
 function paint(now) {
   ctx.save();
   ctx.resetTransform();
@@ -474,6 +594,11 @@ function paint(now) {
       if (!car.loop || (car.from !== i && remaining <= 2)) position = [X - remaining * PITCH, y, 0];
       else if (car.from !== i) position = bridgePoint(car.from, 4 - remaining);
       else position = loopPoint(i, (state.plan.laps[i] - remaining) * PITCH);
+      if (state.rescue?.active?.car === car) {
+        at(...position, () => rect(-36, -29, 72, 58, 9, null, rose, 5));
+      } else if (state.rescue?.outcomes.some(r => r.car === car && state.tick < r.at + state.plan.laps[i])) {
+        at(...position, () => rect(-35, -27, 70, 54, 9, null, mint, 3));
+      }
       carriage(car.mark, ...position, car.loop ? i : null, risk.some(cars => cars?.includes(car)));
       routeArrow(i, car, position[0], position[1]);
     }
@@ -481,6 +606,7 @@ function paint(now) {
       disk(X, y, 31 + (quiet.matches ? 0 : age * 28), null, track.loops >= LIMIT ? red : gold, 4 - 8 * age);
     }
   }));
+  if (state.rescue) rescueBoard(state.rescue);
 }
 
 function resize() {
@@ -517,6 +643,7 @@ function controls() {
   action.textContent = phase === 'ready' ? 'Start' : phase === 'done' ? 'Retry' : plan.dual ? 'Space' : 'Flip';
   document.querySelector('#space').hidden = plan.dual || phase === 'done';
   hint.hidden = phase === 'done';
+  recap.hidden = phase !== 'done';
   lever.dataset.pick = state.pick;
 }
 
@@ -535,6 +662,8 @@ function select(delta) {
   document.querySelector('#total').textContent = '/' + plan.total;
   transfer.hidden = !plan.dual;
   hint.textContent = plan.hint;
+  hint.style.color = '';
+  hint.setAttribute('aria-live', state.rescue ? 'polite' : 'off');
   readLoops();
   controls();
   status();
@@ -545,6 +674,15 @@ function finish() {
   phase = 'done';
   controls();
   const jam = state.jam >= 0;
+  if (state.rescue) {
+    const calls = state.rescue.outcomes.filter(Boolean);
+    const saved = calls.filter(call => call.saved).length, missed = calls.length - saved;
+    const shipped = state.score === state.plan.total;
+    result.classList.toggle('bad', jam || !!missed);
+    const title = jam ? 'Jammed' : !shipped ? 'Shift over' : saved === people.length ? 'Perfect shift!' : 'All shipped';
+    result.textContent = title + ' · ' + saved + '\u00a0saved' + (missed ? ' · ' + missed + '\u00a0missed' : '');
+    return;
+  }
   result.classList.toggle('bad', jam);
   result.textContent = jam ? 'Yard jammed' : state.score === state.plan.total ? 'All shipped!' : 'Shift over';
 }
@@ -631,4 +769,4 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 new ResizeObserver(resize).observe(canvas);
-select(0);
+select(-1);

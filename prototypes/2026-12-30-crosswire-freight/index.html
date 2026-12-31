@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Crosswire Freight | Downbeat Interactive</title>
+<title>Trolly Problem | Downbeat Interactive</title>
 <link rel="icon" href="data:,">
 <style>
 * { box-sizing: border-box }
@@ -111,7 +111,16 @@ kbd {
 #warnings:hover { background:#30474b }
 #warnings:focus-visible { outline-offset: 2px }
 #result { color: var(--gold); font-size: 1.2em; font-weight: 900; text-transform: uppercase }
-#result:empty { display:none }
+#recap, #hint { text-align: center; text-wrap: balance }
+#feedback {
+  display: block; width: fit-content; margin: 0 auto; padding: 3px 5px; white-space: nowrap;
+  color: #bcd5d2; font-size: 14px; line-height: 18px; text-underline-offset: 3px;
+}
+@media (min-width: 551px) and (min-aspect-ratio: 4/5) {
+  #recap:not([hidden]) { display:flex; align-items:center; gap: 12px }
+}
+#feedback:hover { color: var(--paper) }
+#feedback:focus-visible { outline-offset: 1px }
 #result.bad { color: #ff9072 }
 #hint[hidden], [hidden] { display:none }
 nav { display:flex; align-items:center; gap: 6px; font-size: clamp(14px, 1.45vw, 22px) }
@@ -147,7 +156,7 @@ nav button:disabled { visibility:hidden }
   nav { font-size:13px }
   .readout { font-size:16px }
 }
-@media (max-width: 510px) and (min-aspect-ratio: 4/5), (max-height: 375px) and (min-aspect-ratio: 4/5) {
+@media (max-width: 510px) and (min-aspect-ratio: 4/5), (max-height: 340px) and (min-aspect-ratio: 4/5) {
   header .logo { display:none }
   nav { margin-right:auto }
 }
@@ -178,8 +187,11 @@ nav button:disabled { visibility:hidden }
   nav button { height:32px; width:44px }
   #position { display:inline; font-size:.85em; margin-right: 7px; letter-spacing:0 }
   #name { min-width:9.7em }
-  footer { gap: 9px; font-size: clamp(13px, 3.6vw, 17px); margin-top: 17px }
+  footer { gap: 9px; font-size: clamp(13px, 3.6vw, 15px); margin-top: 17px }
   kbd { padding: 4px 7px }
+}
+@media (max-aspect-ratio: 4/5) and (min-width: 600px) {
+  :root { --unit: min((100vw - 22px) / 552, (100svh - 206px) / 1024) }
 }
 @media (max-height: 690px) and (max-aspect-ratio: 4/5) {
   .logo svg { display: none }
@@ -188,6 +200,7 @@ nav button:disabled { visibility:hidden }
   small { font-size: 9px }
   header .logo { display: none }
   header { display:flex; gap:8px; margin: 0 0 10px }
+  header, footer { margin-inline: min(0px, (var(--width) - min(100vw - 16px, 244px)) / 2) }
   nav { gap:1px; font-size: 12px; margin-right:auto }
   #name { min-width:6.6em }
   #position { display:block; margin:0 }
@@ -210,9 +223,14 @@ nav button:disabled { visibility:hidden }
   #warnings { flex-direction:column; gap:2px; padding: 3px 6px; font-size:12px }
   #warnings svg { display: none }
   footer { font-size: 12px; gap: 7px; min-height: 38px }
+  #feedback { font-size: 12px }
 }
 @media (max-width: 355px) and (max-aspect-ratio: 4/5) {
   footer { min-height: 47px }
+  #result { font-size: 1em }
+  kbd { display: none }
+  header { gap: 4px }
+  .readout { font-size: 16px }
 }
 @media (pointer: coarse) {
   kbd { display:none }
@@ -226,11 +244,11 @@ nav button:disabled { visibility:hidden }
 <body>
 <main>
   <header>
-    <a class="logo" href="../" aria-label="Crosswire Freight · Back to Daily Prototypes">
+    <a class="logo" href="../" aria-label="Trolly Problem · Back to Daily Prototypes">
       <svg viewBox="0 0 48 40" fill="none" stroke="currentColor" stroke-width="5" aria-hidden="true">
         <path d="M1 8h9c12 0 13 24 26 24h7m-8-8 8 8-8 7M1 32h8c12 0 14-24 27-24h7m-8-7 8 7-8 8"/>
       </svg>
-      <h1>Crosswire <span>Freight</span></h1>
+      <h1>Trolly <span>Problem</span></h1>
     </a>
     <nav aria-label="Yard selection" title="Choose a yard with the arrow keys. Esc returns here.">
       <button id="prev" aria-label="Previous yard" aria-keyshortcuts="ArrowLeft">←</button>
@@ -256,7 +274,11 @@ nav button:disabled { visibility:hidden }
   </div>
   <footer>
     <kbd id="space">SPACE</kbd><span id="hint"></span>
-    <span id="result" role="status"></span>
+    <div id="recap" hidden>
+      <span id="result" role="status"></span>
+      <a id="feedback" href="https://downbeat-feedback.jackson-dean.chatgpt.site/?game=2026-12-30-crosswire-freight"
+        target="_blank" rel="noopener noreferrer">Send feedback</a>
+    </div>
     <button id="warnings" type="button" aria-pressed="true" aria-keyshortcuts="W"
       aria-label="Warnings for jams on the next beat" title="W toggles next-beat jam warnings between shifts">
       <svg aria-hidden="true" viewBox="0 0 24 22"><path d="M10.3 2a2 2 0 0 1 3.4 0L23 18a2 2 0 0 1-1.7 3H2.7A2 2 0 0 1 1 18Z"/>

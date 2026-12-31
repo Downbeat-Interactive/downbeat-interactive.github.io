@@ -37,6 +37,14 @@ export const yards = [
       tt tt ot to o- ot t- ot t- to
       to to to t- o- to -o`,
   },
+  {
+    name: 'Rescue Shift', laps: [5, 6], rescue: true,
+    hint: 'Match to ship. Loop pink-marked cars to rescue. Three cars jam a loop.',
+    rows: `-o -- -t to -t -o -- o- oo to
+      t- -- o- oo t- -- -- -t ot --
+      -o to -o -o t- -- -- oo -- ot
+      o- -t to -o`,
+  },
 ];
 for (const plan of yards) {
   plan.rows = plan.rows.split(/\s+/);
@@ -51,6 +59,7 @@ export function yard(index = 0) {
     state.tracks.push({ cars: [], waiting: [], loops: 0, last: null });
     for (let at = 1; at <= 3; at++) release(state, i, at);
   }
+  if (plan.rescue) state.rescue = { active: null, outcomes: [] };
   return state;
 }
 
@@ -69,7 +78,7 @@ function release(state, lane, at) {
   track.cars.push({ mark: track.waiting.shift(), due: at, loop: false });
 }
 
-export function step(state) {
+function moveCars(state) {
   const now = ++state.tick;
   const { plan, tracks } = state;
   tracks.forEach((track, lane) => {
@@ -107,6 +116,66 @@ export function step(state) {
   });
 }
 
+// Try an ordinary switch position without issuing another rescue or
+// changing the cars that the player is watching.
+function tryPick(state, pick) {
+  const copy = { ...state, pick, tracks: structuredClone(state.tracks) };
+  moveCars(copy);
+  return copy.jam < 0 ? copy : null;
+}
+
+// A diverted car owns its return slot. Check both tracks for jams up
+// to and including shipping that car on its first lap (at most six beats).
+function canReturn(state, at, mark) {
+  if (!state) return false;
+  if (state.tick + 1 === at) return !!tryPick(state, mark);
+  return canReturn(tryPick(state, 'o'), at, mark) || canReturn(tryPick(state, 't'), at, mark);
+}
+
+function opportunity(state, lane, due) {
+  const track = state.tracks[lane];
+  const car = track.cars.find(c => c.due === due && !c.loop);
+  if (!car) return;
+  // A previous departure must not cross the occupied exit during the alert.
+  if (track.last?.at === state.tick && track.last.sent && track.last.mark === car.mark) return;
+  if (track.cars.some(c => c.due === due - 1 && c.mark === car.mark)) return;
+
+  // Flipping immediately or waiting for the last beat must both be safe,
+  // even if there is other freight due on either of the linked tracks.
+  const before = ['o', 't'].map(pick => tryPick(state, pick));
+  const divert = car.mark === 'o' ? 't' : 'o';
+  const back = due + state.plan.laps[lane];
+  if (back <= END && before.every(s =>
+    s && tryPick(s, car.mark) && canReturn(tryPick(s, divert), back, car.mark))) return car;
+}
+
+export function step(state) {
+  moveCars(state);
+  const rescue = state.rescue;
+  if (!rescue || state.jam >= 0) return;
+  const call = rescue.active;
+  if (call) {
+    if (state.tick < call.due) return;
+    const saved = call.car.loop;
+    rescue.outcomes[call.slot] = { saved, at: state.tick, lane: call.lane, car: saved ? call.car : null };
+    rescue.active = null;
+    return;
+  }
+
+  // Fixed windows, one call each. Returns can displace scheduled freight,
+  // so bind the warning to a real approaching car, never to a row number.
+  const due = state.tick + 2;
+  const slot = [[8], [17, 18, 19], [27, 28, 29]].findIndex(times => times.includes(due));
+  if (slot < 0 || rescue.outcomes[slot]) return;
+  for (const lane of slot === 1 ? [1, 0] : [0, 1]) {
+    const car = opportunity(state, lane, due);
+    if (car) {
+      rescue.active = { slot, lane, due, car };
+      break;
+    }
+  }
+}
+
 // Run exactly one decision on a copy. Keep references to the real cars
 // that would add to each jammed loop, including transfers at the blue points.
 export function nextJams(state) {
@@ -115,7 +184,7 @@ export function nextJams(state) {
   trial.tracks.forEach((track, lane) => {
     track.cars.forEach((copy, j) => origins.set(copy, { lane, car: state.tracks[lane].cars[j] }));
   });
-  step(trial);
+  moveCars(trial);
   return trial.tracks.map((track, lane) => {
     if (track.loops < LIMIT) return null;
     const arrivals = [];
