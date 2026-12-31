@@ -43,6 +43,8 @@ styles.textContent = `
       font-weight: 650; font-size: 16px; padding: .4em .8em; text-decoration: underline;
       text-underline-offset: .23em;
     }
+    .app-links { display: flex; justify-content: center; }
+    .app-links .app-quiet { width: auto; font-size: 15px; padding-inline: .7em; }
     #app-best { margin: -6px 0 0; font-size: 14px; color: #cbc6f9; }
     #app-best strong { color: #fff364; }
     .app-settings-panel { text-align: left; }
@@ -79,7 +81,7 @@ styles.textContent = `
       #app-best { grid-column: 2; grid-row: 2; }
       #app-daily { grid-column: 2; grid-row: 3; }
       #app-scroll { grid-column: 1; grid-row: 4; }
-      #app-open-settings { grid-column: 2; grid-row: 4; }
+      .app-links { grid-column: 2; grid-row: 4; }
       .app-settings-panel { gap: 5px; }
       .app-settings-panel .app-quiet { min-height: 36px; }
       .app-settings-panel button { min-height: 44px; }
@@ -96,7 +98,10 @@ document.body.insertAdjacentHTML('beforeend', `
       <p id="app-best" hidden>Personal best <strong></strong></p>
       <button type="button" class="app-secondary" id="app-daily">Daily run</button>
       <a class="app-quiet" id="app-scroll" href="./scroll/">Endless Scroll · Experimental</a>
-      <button type="button" class="app-quiet" id="app-open-settings">Settings</button>
+      <div class="app-links">
+        <button type="button" class="app-quiet" id="app-open-settings">Settings</button>
+        <a class="app-quiet" href="https://downbeat-feedback.jackson-dean.chatgpt.site/?game=2026-12-29-ricochet-relay" target="_blank" rel="noopener noreferrer">Send feedback</a>
+      </div>
     </div>
   </section>
   <section id="app-settings" class="app-screen" aria-labelledby="app-settings-title" hidden>
