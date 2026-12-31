@@ -224,7 +224,16 @@ function shape(rock, r, near, active, radius, closed) {
   ctx.stroke(hull);
   ctx.fill(hull);
   ctx.save();
-  ctx.clip(hull);
+  if (region===1 || region===2) {
+    // The scallops and facets are shadowed supports. Clip the bright
+    // material and all its highlights to the actual landing circle.
+    ctx.fillStyle = region===1 ? '#261b347d' : '#2d407ba6';
+    ctx.fill(hull);
+    const top = region===1 && !rock.gold ? ['#f6cfaa','#b07863'] : face;
+    dot(0,0,100,null,ink,7);
+    dot(0,0,100,shade(-35,-95,25,100,...top));
+    ctx.clip();
+  } else ctx.clip(hull);
   if (region===1) {
     for (let k=0; k<9; k++) {
       at(0,0,(k+.5)*TAU/9,()=>{
@@ -270,10 +279,10 @@ function shape(rock, r, near, active, radius, closed) {
       poly([[.28*s,-s],[-.55*s,.15*s],[-.03*s,.15*s],[-.28*s,s],[.63*s,-.23*s],[.09*s,-.23*s]],'#364885');
     }
   }
-  if (near) {
+  if (near && (region>2 || active)) {
     if (active) dot(0,0,radius,null,ink,7);
     else if (region!==5) ctx.setLineDash([3,3]);
-    dot(0,0,radius,null,active?mint:region===1?'#ffe1ac':'#183957a8',active?4:1.4);
+    dot(0,0,radius,null,active?mint:'#183957a8',active?4:1.4);
     ctx.setLineDash([]);
   }
 }
