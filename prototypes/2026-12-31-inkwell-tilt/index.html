@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inkwell Tilt | Downbeat Interactive</title>
+<link rel="icon" href="data:,">
+<style>
+* { box-sizing: border-box }
+:root {
+  --cream: #fff6e3;
+  --ink: #182f32;
+  --width: min(92vw, (100svh - 202px) * 1.1587, 716px);
+  --key: clamp(50px, 10vw, 64px);
+}
+body {
+  margin: 0;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 42% 25%, #375655, #1b3537 62%, #102529);
+  color: var(--cream);
+  font: 16px/1.3 Arial, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+main { display: grid; width: var(--width); gap: 18px }
+header, h1, .keys, .actions { display: flex; align-items: center }
+header { gap: clamp(10px, 2.2vw, 22px); padding: 0 2px }
+h1 {
+  margin: 0 auto 0 0;
+  font: 700 clamp(26px, 7.4vw, 43px)/1.04 Georgia, "Times New Roman", serif;
+  letter-spacing: -.05em;
+  white-space: nowrap;
+}
+em { margin-left: .19em; font-weight: 400 }
+h1 svg { width: 1.04em; margin-right: .24em }
+#number {
+  color: #d8e2d7;
+  text-transform: uppercase;
+  font: 700 clamp(11px, 1.7vw, 14px) monospace;
+  letter-spacing: .07em;
+  white-space: nowrap;
+}
+button {
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  background: none;
+  touch-action: manipulation;
+  display: grid;
+  place-items: center;
+}
+button:focus-visible { outline: solid 3px #ffdd87; outline-offset: 5px }
+#reset {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid #e6f2e052;
+}
+#reset:active { transform: rotate(-25deg) }
+#reset svg { width: 22px }
+.tray { perspective: 1100px }
+canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 584 / 504;
+  border-radius: 9% / 10.4%;
+  box-shadow: 0 5px #a8a693, 0 9px 1px #74786d, 0 14px 10px #071c2190, 0 26px 35px #06171999;
+  transition: transform .24s cubic-bezier(.22,.8,.25,1);
+}
+footer { text-align: center; padding-top: 10px }
+p { margin: 0 0 13px; color: #f8f3e7; font-size: clamp(14px, 2vw, 17px); font-weight: 500 }
+#cue { color: #cedbd4 }
+#cue::after { content: "  •  "; white-space: pre; color: #efb184 }
+.actions { justify-content: center; min-height: 52px }
+.keys { gap: clamp(9px, 1.5vw, 14px); justify-content: center }
+.keys button, #advance {
+  height: 48px;
+  border-radius: 15px;
+  background: linear-gradient(#fffbed, #e9e3d4);
+  box-shadow: inset 0 1px #fff, 0 4px #b6b5a6, 0 8px 6px #081f2599;
+  color: var(--ink);
+}
+.keys button { width: var(--key) }
+.keys svg { width: 26px }
+.keys [aria-pressed="true"], .keys button:active, #advance:active {
+  background: #ffce80;
+  transform: translateY(3px);
+  box-shadow: inset 0 1px 2px #d9a562, 0 2px #a77844;
+}
+#advance { display: flex; gap: 12px; padding: 0 24px; font-weight: 700 }
+@media (pointer: fine) {
+  #advance::after { content: "↵"; font: bold 21px Arial; opacity: .72 }
+}
+@media (hover: hover) { button:hover { filter: brightness(1.08) } }
+[hidden] { display: none !important }
+@media (pointer: fine) { #touch { display: none } }
+@media (pointer: coarse), (pointer: none) { #keyboard { display: none } }
+@media (max-width: 375px) { header { gap: 8px } }
+@media (max-width: 315px) { h1 svg { display: none } }
+@media (max-height: 499px) and (max-width: 459px) {
+  main { width: 92vw; gap: 9px; justify-items: center }
+  header { width: 100% }
+  .tray { width: min(92vw, (100svh - 170px) * 1.1587) }
+  footer { padding-top: 5px }
+  p { margin-bottom: 6px }
+}
+@media (max-height: 520px) and (min-width: 460px) {
+  main { width: auto; grid-template-columns: min(100vw - 208px, (100svh - 46px) * 1.1587) 166px; gap: 10px 20px }
+  .tray { grid-area: 1 / 1 / 3 / 2; align-self: center }
+  header { flex-wrap: wrap; justify-content: center; align-self: end; gap: 7px }
+  h1 { font-size: 25px; justify-content: center; width: 100% }
+  footer { align-self: start; padding: 0 }
+  #cue { display: block }
+  #cue::after { content: none }
+  .keys { display: grid; grid-template-columns: repeat(3, 46px); gap: 10px 8px }
+  .keys button { width: 46px; height: 44px; grid-row: 2 }
+  .keys [data-dir="up"] { grid-column: 2; grid-row: 1 }
+  .actions { min-height: 98px }
+  #hint { min-height: 2.6em }
+  #advance { padding: 0 13px }
+}
+@media (prefers-reduced-motion: reduce) { canvas { transition: none; transform: none !important } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>
+      <svg viewBox="0 0 44 40" aria-hidden="true">
+        <path fill="#54c6ed" d="M17 1C15 10 2 17 2 26a12 12 0 0 0 24 0C26 19 17 9 17 1Z"/>
+        <path fill="#ff754c" d="M33 10C32 18 24 22 24 29a9 9 0 0 0 18 0C42 22 34 16 33 10Z"/>
+      </svg>
+      Inkwell <em>Tilt</em>
+    </h1>
+    <span id="number"></span>
+    <button id="reset" title="Retry this tray (R)" aria-label="Retry this tray" aria-keyshortcuts="r">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 10a8.2 8.2 0 1 1 1.6 7M4 4v6h6"/>
+      </svg>
+    </button>
+  </header>
+  <div class="tray"><canvas width="1168" height="1008" role="img" aria-describedby="hint"></canvas></div>
+  <footer>
+    <p id="hint" aria-live="polite"><span id="cue"><span id="keyboard">Arrow keys to tilt</span><span id="touch">Tap arrows to tilt</span></span><span id="goal">Fill both wells</span></p>
+    <div class="actions">
+      <div class="keys" role="group" aria-label="Tilt the tray">
+        <button data-dir="left" aria-label="Tilt left" aria-keyshortcuts="ArrowLeft a"></button>
+        <button data-dir="up" aria-label="Tilt up" aria-keyshortcuts="ArrowUp w"></button>
+        <button data-dir="down" aria-label="Tilt down" aria-keyshortcuts="ArrowDown s"></button>
+        <button data-dir="right" aria-label="Tilt right" aria-keyshortcuts="ArrowRight d"></button>
+      </div>
+      <button id="advance" hidden aria-keyshortcuts="Enter Space"></button>
+    </div>
+  </footer>
+</main>
+<script type="module" src="game.js"></script>
+</body>
+</html>
