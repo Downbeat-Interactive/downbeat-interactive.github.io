@@ -76,6 +76,9 @@ function landscape(place, time, dx, dy) {
       ['#18aaae', '#087fa4', '#075283'],
       ['#702039', '#c34c25', '#661730'],
       ['#9776b2', '#5665ae', '#233c7b'],
+      ['#13999e', '#16567f', '#0e285c'],
+      ['#437f62', '#23534c', '#122f3f'],
+      ['#514588', '#2a376d', '#171636'],
     ];
     sea = shade(0, 0, w*.48, h, ...sky[region]);
   }
@@ -105,6 +108,48 @@ function landscape(place, time, dx, dy) {
     for (let i=0;i<36;i++) {
       const x = wrap(i*69.1-dx*.6,w), y = wrap(i*34.76-dy*.6-time*12,h);
       dot(x, y, 1.3+.8*Math.sin(i+time*2), '#ffd674b0');
+    }
+    return;
+  }
+  if (region === 3) {
+    // Glacial cracks and drifting snow, well below the moving rails.
+    for (let i=0; i<18; i++) {
+      const x = wrap(i*193.7-dx*.45,w+260)-130, y = wrap(i*81.2-dy*.45,h+200)-100;
+      const s = i%2 ? -1 : 1;
+      poly([[x-108,y-43],[x-31,y-17],[x+81,y-60*s],[x+65,y-36*s],[x-29,y-10]],'#c4fbff17');
+      line(x-31,y-17,x+81,y-60*s,1.5,'#adf5ff32');
+      line(x-31,y-17,x-48,y+21,1,'#a9f0ff47');
+    }
+    for (let i=0;i<53;i++) {
+      dot(wrap(i*36.1-dx*.55+time*5,w),wrap(i*75.1-dy*.55+time*10,h),i%3*.5+.55,'#d6ffff94');
+    }
+    return;
+  }
+  if (region === 4) {
+    const tile = 88, ox=wrap(-dx*.33,tile), oy=wrap(-dy*.33,tile);
+    for (let x=ox-tile;x<w+tile;x+=tile) for(let y=oy-tile;y<h+tile;y+=tile) {
+      poly([[x-42,y],[x,y-42],[x+42,y],[x,y+42]], '#143d3840', '#a1bd6d24',1.5);
+      poly([[x-11,y],[x,y-11],[x+11,y],[x,y+11]], null, '#cede9326',3);
+    }
+    for (let i=0;i<13;i++) {
+      const x=wrap(i*129.6-dx*.4,w+90)-45, y=wrap(i*61.3-dy*.4,h+90)-45;
+      at(x,y,i*.7,()=>{
+        poly([[-5,0],[6,-12],[27,-21],[18,-5],[8,1]],'#93c74d4d');
+        poly([[-5,0],[0,13],[14,23],[10,10]],'#68984273');
+      });
+    }
+    return;
+  }
+  if (region === 5) {
+    for (let i=0; i<20; i++) {
+      const x=wrap(i*136.7-dx*.3+time*8,w+240)-120, y=wrap(i*89.5-dy*.3,h+150)-75;
+      dot(x,y,43+(i%4)*6,'#1116373b');
+      dot(x+51,y+17,38,'#1116373b');
+    }
+    for (let i=0;i<79;i++) {
+      const x=wrap(i*31.94-dx*.5-time*28,w+35)-10;
+      const y=wrap(i*139.8-dy*.5+time*61,h+35)-15;
+      line(x,y,x-5,y+11,1.4,i%3?'#bde6ff35':'#ffdff050');
     }
     return;
   }
@@ -139,45 +184,155 @@ function landscape(place, time, dx, dy) {
   }
 }
 
-function stone(rock, x, y, active, near, time) {
-  const r = rock.r * 100;
-  const pulse = 2*Math.sin(time*2+rock.id);
+// The irregular outer shapes support the landing face. The inset rim is
+// the exact catch radius, and only the solid rail meets the red tip.
+const cloud = new Path2D('M-112 -22 C-141 -65 -89 -103 -62 -87 C-40 -139 38 -137 57 -88 C102 -104 134 -54 112 -30 C154 -3 134 65 89 62 C84 110 32 119 3 100 C-32 130 -84 111 -86 68 C-140 71 -156 2 -112 -22Z');
+const surfaces = [
+  null,
+  ['#493b54','#8f7475','#2b263e'],
+  ['#f9fbff','#bcd9ff','#677ec0'],
+  ['#dffff8','#80def3','#18638b'],
+  ['#ffebb1','#c59859','#5e4539'],
+  ['#4f5484','#1f2549','#121631']
+];
+function shape(rock, r, near, active, radius, closed) {
+  const [light, dark, base] = surfaces[region];
+  const side = rock.gold ? '#ac571c' : base;
+  const face = rock.gold && region!==5 ? ['#fff4a5','#ffb027'] : [light,dark];
+  ctx.save();
+  ctx.scale(r/100,r/100);
+  let hull = cloud;
+  if (region !== 2) {
+    const count = [0,9,0,6,8,12][region];
+    hull = new Path2D();
+    for (let k=0; k<count; k++) {
+      const angle = (k+.5)*TAU/count;
+      const j = region===1 ? 116+10*Math.sin(rock.id*3+k*4)
+        : region===5 ? (k%2 ? 127 : 105) : 101/Math.cos(Math.PI/count);
+      hull.lineTo(Math.cos(angle)*j,Math.sin(angle)*j);
+    }
+    hull.closePath();
+  }
+  ctx.lineWidth = 7;
+  ctx.fillStyle = ctx.strokeStyle = side;
+  ctx.translate(0,15);
+  ctx.fill(hull);
+  ctx.stroke(hull);
+  ctx.translate(0,-15);
+  ctx.fillStyle = shade(-52,-95,65,86,...face);
+  ctx.strokeStyle = side;
+  ctx.stroke(hull);
+  ctx.fill(hull);
+  ctx.save();
+  ctx.clip(hull);
+  if (region===1) {
+    for (let k=0; k<9; k++) {
+      at(0,0,(k+.5)*TAU/9,()=>{
+        poly([[82,2],[133,-23],[136,70]], k%2?'#ffe1ba44':'#28192d60');
+      });
+    }
+    line(-89,60,-50,45,6,'#ffb161');
+    line(-50,45,-41,19,4,'#ffb161');
+    line(71,-85,43,-58,5,'#ffc584');
+    line(43,-58,74,-45,4,'#f38b46');
+  } else if (region===2) {
+    for(const [u,v,d] of [[-92,29,47],[-65,-44,57],[0,-58,58],[66,-43,48],[85,20,51],[-35,72,41]]) {
+      dot(u,v,d,rock.gold?'#fff8d036':'#ffffff86');
+      arc(u,v,d-7,3.6,4.98,5,'#fffffaab');
+    }
+  } else if (region===3) {
+    poly([[-97,-66],[-17,-116],[64,-87],[-88,22]],'#fffffff0');
+    poly([[15,87],[115,-16],[99,56]],'#7aaade');
+    line(-91,20,-55,37,5,'#ffffffbc');
+    line(-55,37,-88,73,5,'#ffffffbc');
+  } else if (region===4) {
+    if (rock.split) at(0,0,rock.axis-(vertical?Math.PI/2:0),()=>{
+      poly([[-120,-120],[120,-120],[120,0],[-120,0]],'#86ebce');
+      poly([[-120,0],[120,0],[120,120],[-120,120]],'#ffc27c');
+      line(-108,0,108,0,6,ink);
+    });
+    for (let k=0;k<8;k++) at(0,0,k*Math.PI/4,()=>{
+      poly([[78,-6],[91,-6],[91,6],[78,6]],'#71513873');
+    });
+  } else {
+    for (let k=0;k<6;k++) at(0,0,k*Math.PI/3,()=>{
+      line(88,0,123,31,5,'#9bb8ff80');
+    });
+  }
+  ctx.restore();
+  ctx.restore();
+  if (region===5) {
+    const core = closed ? ['#bb9254','#724841'] :
+      rock.gold ? ['#fff9b4','#ffac25'] : ['#f9ffff','#8ab2fc'];
+    dot(0,0,radius,shade(0,-radius,0,radius,...core),closed?'#dfb16f':'#ecf7ff',1.6);
+    if (rock.phase!==undefined && !rock.gold) {
+      const s=radius*.57;
+      poly([[.28*s,-s],[-.55*s,.15*s],[-.03*s,.15*s],[-.28*s,s],[.63*s,-.23*s],[.09*s,-.23*s]],'#364885');
+    }
+  }
+  if (near) {
+    if (active) dot(0,0,radius,null,ink,7);
+    else if (region!==5) ctx.setLineDash([3,3]);
+    dot(0,0,radius,null,active?mint:region===1?'#ffe1ac':'#183957a8',active?4:1.4);
+    ctx.setLineDash([]);
+  }
+}
+
+function spinBadge(x,y,direction,size=1) {
+  at(x,y,0,()=>{
+    ctx.scale(direction*size,size);
+    dot(0,0,13,'#57249a',white,2);
+    arc(0,0,7,1.7,6,3,white);
+    poly([[1,-3],[12,-3],[7,5]],white);
+  });
+}
+
+function iceRail(rock,x,y) {
+  at(x,y,vertical ? 0 : Math.PI/2,()=>{
+    const d = 100*rock.slide;
+    line(0,0,d,0,12,'#09385b');
+    line(0,0,d,0,6,'#82f1ff');
+    dot(d,0,8,white,'#094366',2);
+    const s = Math.sign(d);
+    poly([[d-2*s,-5],[d+5*s,0],[d-2*s,5]],'#155081');
+  });
+}
+
+function stone(rock, x, y, active, near, time, sample) {
+  const r = rock.r*100;
   const gold = rock.gold;
-  // Small curls on both sides mark stones riding the current.
-  if (rock.drift) at(x, y, vertical ? 0 : Math.PI/2, () => {
-    for (const a of [0, Math.PI]) {
-      for (let i = 0; i < 2; i++) {
-        arc(0, 0, r+10+i*6+pulse, a-.37, a+.37, 2.2, i ? '#a0efff99' : white);
-      }
+  const closed = near && gold && rock.phase!==undefined && !sample.arcFor(rock).span;
+  if (region>0) at(x,y,0,()=>shape(rock,r,near,active,sample.radius(rock)*100,closed));
+  else {
+    dot(x+2,y+10,r+4,'#00234065');
+    arc(x,y+5,r+8+2*Math.sin(time*2+rock.id),.36,2.63,1.8,'#c1ffff9e');
+    arc(x,y+3,r+7-2*Math.sin(time*2+rock.id),3.36,4.65,1.6,'#b0fff980');
+    if (active) {
+      dot(x,y,r+8,mint);
+      dot(x,y,r+4,ink);
+    }
+    dot(x,y+5,r+.6,gold?'#ac6221':'#a77347','#143443b5',2);
+    dot(x,y+2,r,gold?'#ffad2d':'#d4a975');
+    const face = gold ? ['#ffec8b','#ffb127'] : ['#fff5d3','#e7c693'];
+    dot(x,y,r,shade(x-r,y-r,x+r*.4,y+r,...face));
+    arc(x,y,r-1.6,3.06,5.84,2.3,'#fffbe3dc');
+    for (let k=1;k<=12;k++) {
+      const t = rock.id*4 + k*2.4;
+      const d = r*(.47 + k*.033);
+      dot(x + Math.cos(t)*d,y + Math.sin(t)*d,.6 + k%3*.34,'#865a3026');
+    }
+    if (near) dot(x,y,r,null,active?white:'#fff5bc',2.5);
+  }
+  if (rock.drift) at(x,y,vertical ? 0 : Math.PI/2,()=>{
+    for (const a of [0,Math.PI]) for (const d of [13,18]) {
+      arc(0,0,r+d,a-.37,a+.37,2.2,d===18?'#a0efff99':white);
     }
   });
-  dot(x+2, y+10, r+4, region===1 ? '#41133199' : '#00234065');
-  if (region===2) {
-    for (const t of [.18,.62,1.14,1.7,2.28,2.85])
-      dot(x+Math.cos(t)*r*.74, y+5+Math.sin(t)*r*.78, r*.37, '#b6cdea');
-  } else {
-    arc(x, y+5, r+8+pulse, .36, 2.63, 1.8, region ? '#ffac57' : '#c1ffff9e');
-    arc(x, y+3, r+7-pulse, 3.36, 4.65, 1.6, region ? '#ffdfa4' : '#b0fff980');
-  }
-  if (active) {
-    dot(x, y, r+8, mint);
-    dot(x, y, r+4, ink);
-  }
-  dot(x, y+5, r+.6, gold ? '#ac6221' : ['#a77347','#403044','#536996'][region], '#143443b5', 2);
-  dot(x, y+2, r, gold ? '#ffad2d' : ['#d4a975','#917078','#b6d2ec'][region]);
-  const face = gold ? ['#ffec8b', '#ffb127'] :
-    [['#fff5d3', '#e7c693'], ['#ffe8cc','#c89c8d'], ['#ffffff','#cddfff']][region];
-  dot(x, y, r, shade(x-r, y-r, x+r*.4, y+r, ...face));
-  arc(x, y, r-1.6, 3.06, 5.84, 2.3, '#fffbe3dc');
-  for (let k = 1; k <= 12; k++) {
-    const t = rock.id*4 + k*2.4;
-    const d = r*(.47 + k*.033);
-    dot(x + Math.cos(t)*d, y + Math.sin(t)*d, .6 + k%3*.34, '#865a3026');
-  }
   if (gold) at(x, y, vertical ? -Math.PI/2 : 0, () => {
+    const mark = closed ? '#f6d890' : '#814413';
     for (const p of [-6,2]) {
-      line(p-2, -6, p+4, 0, 3, '#814413');
-      line(p+4, 0, p-2, 6, 3, '#814413');
+      line(p-2, -6, p+4, 0, 3, mark);
+      line(p+4, 0, p-2, 6, 3, mark);
     }
   });
   if (!rock.next.length) {
@@ -185,7 +340,6 @@ function stone(rock, x, y, active, near, time) {
     poly([[x-6,y-20],[x+17,y-13],[x-6,y-5]], '#ff5636', ink, 1.8);
     line(x-14, y+17, x+2, y+17, 3.5, ink);
   }
-  if (near) dot(x, y, r, null, active ? white : '#fff5bc', 2.5);
 }
 
 function forecast(run, sample, x, y, turn) {
@@ -204,7 +358,7 @@ function forecast(run, sample, x, y, turn) {
     const target = bearing + turn;
     if (!span) continue;
     // Leave the shortcut chevrons and finish flag legible.
-    const gap = b.gold ? .11 : b.next.length ? 0 : .24;
+    const gap = b.gold ? Math.min(.11,span*.45) : b.next.length ? 0 : .24;
     for (const side of [-1, 1]) {
       const a = target + (side < 0 ? -span : gap);
       const z = target + (side < 0 ? -gap : span);
@@ -212,20 +366,33 @@ function forecast(run, sample, x, y, turn) {
       arc(x, y, 100, a, z, 5, '#61401677');
       arc(x, y, 100, a, z, 2.3, sample.hit === b ? mint : '#fff9d8');
     }
-    if (b.turn !== run.pivot.turn) {
-      // Show the outgoing spin for this approach, including skipped ladder rungs.
-      at(x + 123*Math.cos(target), y + 123*Math.sin(target), 0, () => {
-        ctx.scale(b.turn, 1);
-        dot(0, 0, 13, '#57249a', white, 2);
-        arc(0, 0, 7, 1.7, 6, 3, white);
-        poly([[1,-3],[12,-3],[7,5]], white);
-      });
+    // Each wing of a split dial has its own arrow and centre window.
+    if (b.split) {
+      const u=x+100*Math.cos(target), v=y+100*Math.sin(target);
+      for (const side of [-1,1]) {
+        const tx=u + 23*Math.cos(target) - side*21*Math.sin(target);
+        const ty=v + 23*Math.sin(target) + side*21*Math.cos(target);
+        spinBadge(tx,ty,side,.92);
+        const middle = target+side*span/2;
+        arc(x,y,100,middle-span*.2,middle+span*.2,7.5,'#633910');
+        arc(x,y,100,middle-span*.2,middle+span*.2,4.5,'#ffdc58');
+      }
+    } else {
+      if (sample.turnFor(b)!==run.pivot.turn) {
+        spinBadge(x+123*Math.cos(target),y+123*Math.sin(target),b.turn);
+      }
+      if (!gap) {
+        // Mark the middle 40% of the actual timing window.
+        const centre = span*.4;
+        arc(x, y, 100, target-centre, target+centre, 7.5, '#91591f');
+        arc(x, y, 100, target-centre, target+centre, 4.5, '#ffcd4e');
+      }
     }
-    if (!gap) {
-      // Mark the middle 40% of the actual timing window.
-      const centre = span*.4;
-      arc(x, y, 100, target-centre, target+centre, 7.5, '#91591f');
-      arc(x, y, 100, target-centre, target+centre, 4.5, '#ffcd4e');
+    if (region>0) {
+      for (const end of [target-span,target+span]) {
+        const u=x+100*Math.cos(end), v=y+100*Math.sin(end);
+        dot(u,v,2.7,white,ink,1.15);
+      }
     }
   }
 }
@@ -354,10 +521,43 @@ function stamp(x, y, age, streak, below) {
   ctx.restore();
 }
 
+// Copy the last world positions of only those pads that just left play.
+// The released pin and any bypassed branch lose their catch graphics now.
+const fadeTime = .21;
+export function departure(run, shown, next) {
+  const wake = (run.wake || []).filter(p => next.elapsed-p.time < fadeTime);
+  for (const rock of [run.pivot, ...run.pivot.ahead]) {
+    if (rock.id===next.pivot.id || next.pivot.ahead.has(rock)) continue;
+    wake.push({x:rock.x, y:shown.level(rock), r:shown.radius(rock), time:next.elapsed});
+  }
+  return wake;
+}
+
+function dissolve(x,y,r,age) {
+  if (age>=fadeTime) return;
+  const f = age/fadeTime, motion = quiet.matches ? 0 : f;
+  const color = ['#ffe2b5','#aa8276','#f6fbff','#b8faff','#f5ce8d','#bcd3ff'][region];
+  ctx.save();
+  ctx.globalAlpha = .8*(1-f);
+  const mist = region===2 || region===5;
+  for (let i=0;i<7;i++) {
+    const t = i*TAU/7+.15;
+    const distance = r*(.63 + motion*(mist ? .52 : .33));
+    const size = r*(i%2 ? .32 : .45)*(1-motion*.72);
+    const u = x+Math.cos(t)*distance;
+    const v = y+Math.sin(t)*distance+motion*(mist ? -11 : 14);
+    if (mist) dot(u,v,size,color);
+    else at(u,v,t+motion,()=>{
+      poly([[-size,-size*.52],[0,-size],[size,size*.4],[-size*.6,size]],color);
+    });
+  }
+  ctx.restore();
+}
+
 function splash(x, y, time) {
   const f = Math.min(1, time * 1.9);
   if (!quiet.matches && f < 1) {
-    const rim = ['#d6ffff', '#ffcb42', '#dddaff'][region];
+    const rim = ['#d6ffff', '#ffcb42', '#dddaff', '#8ffff8', '#e3cc99', '#ccccff'][region];
     dot(x, y, 17+f*41, null, rim, 4*(1-f));
     for (let j = 0; j < 12; j++) {
       const d = (25+4*(j%4))*f + 11;
@@ -375,7 +575,7 @@ function splash(x, y, time) {
 // Frame the next two choices at rest. No clamps to a newly selected lane
 // mid-flight: the view must start at the exact location last drawn.
 function focus(a) {
-  let centre = a.track ?? a.y;
+  let centre = a.track ?? (a.y + (a.slide || 0)*.55);
   if (!closeView) return centre;
   const half = (vertical ? w : h)/200;
   function include(b) {
@@ -384,6 +584,7 @@ function focus(a) {
   }
   for (const b of a.next) for (const c of b.next) include(c);
   centre = Math.max(a.y-.30, Math.min(a.y+.30, centre));
+  if (a.slide) centre = a.y + a.slide*.55;
   for (const b of a.next) include(b);
   return centre;
 }
@@ -433,7 +634,7 @@ export function draw(run, pose, time, fallTime, streak) {
   const { x: cx, y: cy } = follow(run, age + fallTime);
   const turn = vertical ? -Math.PI/2 : 0;
   // Keep the camera steady as the drifting pin and free foot move together.
-  const cross = a => 100*((a.drift ? sample.level(a) : a.y)-cy);
+  const cross = a => 100*((a.drift || a.slide ? sample.level(a) : a.y)-cy);
   const sx = a => vertical ? w/2 + cross(a) : 145 + 100*(a.x-cx);
   const sy = a => vertical ? h-145 - 100*(a.x-cx) : h/2 + cross(a);
   const x = sx(sample), y = sy(sample), angle = sample.heading + turn;
@@ -441,24 +642,29 @@ export function draw(run, pose, time, fallTime, streak) {
   // Reduced motion keeps only the essential, continuous follow. No parallax.
   const scroll = quiet.matches ? 0 : 100;
   landscape(run.course.region, now, scroll*(vertical?cy:cx), scroll*(vertical?-cx:cy));
+  for (const p of run.wake || []) {
+    dissolve(sx(p),sy(p),p.r*100,run.elapsed+age+fallTime-p.time);
+  }
+  if (region===3) {
+    for (const a of [pivot,...pivot.ahead]) {
+      if (!a.slide) continue;
+      const track = { x:a.x, y:a.y };
+      iceRail(a,sx(track),sy(track));
+    }
+  }
   // Even the brightest plant effects go underneath every upcoming pad.
   const impact = mode !== 'clear' && run.period < 2.25 ? age*1.42 : age;
   if (previous && mode !== 'miss' && impact < (mode === 'clear' ? .82 : .38)) {
     landing(sx(pivot), sy(pivot), pivot.r*100, impact, run.contact, mode === 'clear');
-    if (mode !== 'clear' && !quiet.matches) {
-      const f = impact/.38;
-      dot(sx(previous), sy(previous), previous.r*100+20*f, null, ['#9eefff','#ffbc69','#e0ebff'][region], 3*(1-f));
-    }
   }
   for (const rock of pivot.ahead) {
     const u = sx(rock), v = sy(rock);
     // Let the canvas clip partial pads. Include the shadow and outer drift curls.
-    const extent = rock.r*100 + 20;
+    const extent = rock.r*142 + 20;
     if (u < -extent || u > w+extent || v < -extent || v > h+extent) continue;
-    stone(rock, u, v, mode === 'swing' && sample.hit === rock, pivot.next.includes(rock), now);
+    stone(rock, u, v, mode === 'swing' && sample.hit === rock, pivot.next.includes(rock), now, sample);
   }
-  if (previous && mode === 'clear') stone(previous, sx(previous), sy(previous), false, false, now);
-  stone(pivot, sx(pivot), sy(pivot), false, false, now);
+  stone(pivot, sx(pivot), sy(pivot), false, false, now, sample);
   if (mode === 'swing') {
     forecast(run, sample, sx(pivot), sy(pivot), turn);
     trail(pivot.turn, x, y, angle);
@@ -480,8 +686,8 @@ export function draw(run, pose, time, fallTime, streak) {
     if (run.near) {
       const u = sx(run.near), v = sy(run.near);
       const a = Math.atan2(sy(sample.tip)-v, sx(sample.tip)-u);
-      arc(u, v, run.near.r*100, a-.85, a+.85, 6, '#8f372b');
-      arc(u, v, run.near.r*100, a-.85, a+.85, 3, '#ff8660');
+      arc(u, v, sample.radius(run.near)*100, a-.85, a+.85, 6, '#8f372b');
+      arc(u, v, sample.radius(run.near)*100, a-.85, a+.85, 3, '#ff8660');
     }
     splash(sx(sample.tip), sy(sample.tip), fallTime);
   }

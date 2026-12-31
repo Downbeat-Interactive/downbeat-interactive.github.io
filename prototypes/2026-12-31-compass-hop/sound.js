@@ -44,6 +44,16 @@ function make(kind, accent) {
     } else if (kind.endsWith('1')) {
       layer(.03, .51, .27, 7400, 3700, true);
       for (let i=0; i<9; i++) layer(.047+i*i*.0055, .045, .21, 2000, 650, true);
+    } else if (kind.endsWith('3')) {
+      layer(0, .09, .34, 7900, 2700, true);
+      layer(.035, .21, .14, 2630, 1140);
+      layer(.085, .31, .25, 1200, 3700, true);
+    } else if (kind.endsWith('4')) {
+      for (let i=0; i<4; i++) layer(.04+i*.08, .19, .32-i*.045, 1750, 180, true);
+      layer(.05, .29, .22, 132, 65);
+    } else if (kind.endsWith('5')) {
+      layer(.015, .19, .3, 3400, 110);
+      layer(.025, .38, .43, 8600, 720, true);
     } else {
       layer(.04, .49, .4, 3100, 180, true);
       layer(.09, .43, .12, 1150, 100);

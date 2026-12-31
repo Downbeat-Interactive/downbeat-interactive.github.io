@@ -1,14 +1,17 @@
 // Two compositions of the same coastline. Coordinates are percentages.
 const wide = [[8,62],[17,29],[27,56],[39,70],[48,33],[60,60],[72,39],[84,69],[92,28]];
 const tall = [[17,86],[50,80],[82,86],[82,54],[50,47],[17,55],[17,21],[50,14],[82,21]];
+// The route snakes back across the northern half of the chart.
 const landmarks = [
   // drawing, size, wide x/y, portrait x/y
   ['beacon',16,7,25,72,74], ['islet',20,24,83,16,73], ['boat',10,15,52,34,93],
   ['islet',14,28,23,62,94], ['vent',23,59,26,27,40], ['vent',13,38,36,72,62],
   ['cloud',24,70,81,97,31], ['cloud',21,88,49,3,7], ['cloud',15,95,80,53,28],
-  ['cloud',17,77,19,82,12], ['balloon',19,94,61,19,9]
+  ['cloud',17,77,19,82,12], ['balloon',19,94,61,19,9],
+  ['iceberg',24,92,25,21,75], ['iceberg',14,78,81,86,75], ['seal',16,85,54,68,92],
+  ['temple',24,40,25,80,41], ['pillar',14,62,32,26,62], ['pillar',15,48,82,13,43],
+  ['thunder',20,6,62,84,10], ['thunder',15,24,17,50,29], ['stormEye',18,29,82,18,12]
 ];
-const places = ['Sunlit Shoals', 'Ember River', 'Cloudbank'];
 const ns = 'http://www.w3.org/2000/svg';
 const el = tag => document.createElement(tag);
 const svg = tag => document.createElementNS(ns, tag);
@@ -17,25 +20,20 @@ const position = (item, [x,y]) => {
   item.style.top = y + '%';
 };
 
-export function buildMap(courses, best, choose) {
+export function buildMap(courses, records, choose) {
   const world = document.querySelector('#world');
+  const atlas = document.querySelector('#atlas');
   const portrait = matchMedia('(max-aspect-ratio: 1/1)');
   const art = landmarks.map(([name, size]) => {
     const icon = svg('svg'), use = svg('use');
     icon.setAttribute('viewBox', '0 0 120 120');
     icon.setAttribute('aria-hidden', 'true');
     icon.setAttribute('class', 'landmark');
-    icon.style.width = 'min(' + size + 'cqh,' + size + 'cqw)';
+    icon.style.width = 'min(' + size/2 + 'cqh,' + size + 'cqw)';
     use.setAttribute('href', './art.svg#' + name);
     icon.append(use);
-    world.append(icon);
+    atlas.append(icon);
     return icon;
-  });
-  const titles = places.map(name => {
-    const title = el('h3');
-    title.textContent = name;
-    world.append(title);
-    return title;
   });
   const path = document.querySelector('#trail');
   const links = courses.slice(1).map(() => {
@@ -43,23 +41,38 @@ export function buildMap(courses, best, choose) {
     path.append(line, dots);
     return [line, dots];
   });
+  const pick = document.querySelector('#pick');
+  function showBest(i) {
+    const { perfects, streak } = records[i];
+    pick.firstChild.textContent = courses[i].name + ' · Best';
+    pick.lastChild.textContent = 'Perfects ' + (perfects ?? '—') + ' · Streak ' + (streak === null ? '—' : '×'+streak);
+  }
   const nodes = courses.map((course,i) => {
     const pin = el('button'), number = el('b'), label = el('span');
     pin.className = 'pin';
     number.textContent = i+1;
     label.textContent = course.name;
-    pin.setAttribute('aria-keyshortcuts', String(i+1));
+    if (i<9) pin.setAttribute('aria-keyshortcuts', String(i+1));
     pin.append(number, label, el('small'));
+    pin.addEventListener('focus', () => showBest(i));
+    pin.addEventListener('mouseenter', () => showBest(i));
+    pin.addEventListener('mouseleave', () => {
+      const index = nodes.indexOf(world.querySelector('.pin:focus') || world.querySelector('.pin[aria-current=true]'));
+      if (index >= 0) showBest(index);
+    });
     pin.addEventListener('click', () => choose(i));
-    world.append(pin);
+    atlas.append(pin);
     return pin;
   });
 
   function layout() {
     const vertical = portrait.matches;
-    const coords = vertical ? tall : wide;
-    landmarks.forEach(([, ,x,y,u,v], i) => position(art[i],vertical ? [u,v] : [x,y]));
-    titles.forEach((title,i) => position(title, vertical ? [50,71-i*33.33] : [16.7+i*33.33,9]));
+    const half = vertical ? tall : wide;
+    const coords = half.map(([x,y])=>[x,50+y/2]).concat(half.map(([x,y])=>[100-x,y/2]));
+    landmarks.forEach(([, ,x,y,u,v], i) => {
+      const from = i<11 ? 50 : 0;
+      position(art[i],vertical ? [u,from+v/2] : [x,from+y/2]);
+    });
     nodes.forEach((node,i) => {
       position(node, coords[i]);
       if (!i) return;
@@ -72,34 +85,49 @@ export function buildMap(courses, best, choose) {
   layout();
   portrait.addEventListener('change', layout);
 
+  function reveal(pin) {
+    if (!pin) return;
+    // Frame a complete half of the route where it fits. On very short
+    // screens keep the active pin and its label in the visible strip.
+    const top = world.scrollHeight - world.clientHeight;
+    world.scrollTop = top > world.clientHeight + 24 ? pin.offsetTop - world.clientHeight/2 :
+      nodes.indexOf(pin) < 9 ? top : 0;
+  }
+  new ResizeObserver(() => {
+    if (world.clientHeight) reveal(world.querySelector('.pin:focus') || world.querySelector('.pin[aria-current=true]'));
+  }).observe(world);
+
   function open(index) {
+    const best = records.map(record => record.hops);
     const progress = document.querySelector('#progress');
-    progress.textContent = best.filter(Number.isFinite).length + ' / 9';
+    progress.textContent = best.filter(Number.isFinite).length + ' / ' + courses.length;
     progress.setAttribute('aria-label', progress.textContent + ' crossings cleared');
-    titles.forEach((title,i) => {
-      const earned = best.slice(3*i,3*i+3).every(Number.isFinite);
-      title.textContent = (earned ? '⚑ ' : '') + places[i];
-      title.classList.toggle('earned', earned);
-    });
     nodes.forEach((pin,i) => {
       const done = Number.isFinite(best[i]);
       pin.classList.toggle('cleared', done);
       pin.lastChild.textContent = done ? best[i] + ' hops' : '';
       pin.setAttribute('aria-current', String(i===index));
-      pin.setAttribute('aria-label', (i+1)+'. '+courses[i].name+', '+places[Math.floor(i/3)]+
-        (done ? ', cleared, best '+best[i]+' hops' : ', '+courses[i].length+' metres'));
+      pin.setAttribute('aria-label', (i+1)+'. '+courses[i].name+
+        (done ? ', cleared, best '+best[i]+' hops' : ', '+courses[i].length+' metres')+
+        (records[i].perfects === null ? '' : ', best '+records[i].perfects+' perfects, streak '+records[i].streak));
       if (links[i]) links[i][1].classList.toggle('lit', done);
     });
+    showBest(index);
     nodes[index].focus({ preventScroll:true });
+    reveal(nodes[index]);
   }
 
   world.addEventListener('keydown', event => {
     const i = nodes.indexOf(event.target);
     if (i<0) return;
     const delta = {ArrowRight:1, ArrowLeft:-1, ArrowUp:1, ArrowDown:-1}[event.key];
-    if (!delta) return;
+    const jump = { Home:0, End:nodes.length-1, PageUp:Math.min(i+9,nodes.length-1), PageDown:Math.max(i-9,0) };
+    if (!delta && jump[event.key] === undefined) return;
     event.preventDefault();
-    nodes[(i+delta+nodes.length)%nodes.length].focus({ preventScroll:true });
+    const target = nodes[jump[event.key] ?? (i+delta+nodes.length)%nodes.length];
+    target.focus({ preventScroll:true });
+    const y=target.offsetTop-world.scrollTop;
+    if (!delta || y<50 || y>world.clientHeight-84) reveal(target);
   });
   return open;
 }

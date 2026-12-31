@@ -1,6 +1,6 @@
 import { buildMap } from './map.js';
 import { start, pose, plant, courses } from './course.js';
-import { draw, resize } from './paint.js';
+import { draw, resize, departure } from './paint.js';
 import { play, toggleSound } from './sound.js';
 
 const bay = document.querySelector('#bay');
@@ -24,19 +24,48 @@ let run = start(), shown, last = performance.now(), water = 0, splash = 0;
 let held = false;
 let streak = 0, longest = 0;
 
-// Save just the shortest clear of each crossing, in hops.
+// Keep existing shortest-clear saves. Perfect records count completed attempts,
+// including misses. No stored value means unknown, distinct from a real zero.
 const keyFor = course => 'compass-hop:best:' + course.name;
-const best = courses.map((course, i) => {
+const perfectKey = course => 'compass-hop:perfect:' + course.name;
+const sky = ['Over water', 'Over lava', 'Above clouds', 'Over ice', 'Above the ruins', 'In the storm'];
+const miss = ['Splash!', 'Sizzle!', 'Whoosh!', 'Crack!', 'Tumble!', 'Zap!'];
+const records = courses.map((course, i) => {
   course.region = Math.floor(i/3);
-  let hops;
-  try { hops = Number(localStorage.getItem(keyFor(course))); } catch { /* private browsing */ }
-  if (Number.isInteger(hops) && hops >= course.first.minimum && hops <= course.end.id) {
-    return hops;
-  }
-  return Infinity;
+  const record = { hops: Infinity, perfects: null, streak: null };
+  try {
+    const hops = Number(localStorage.getItem(keyFor(course)));
+    if (Number.isInteger(hops) && hops >= course.first.minimum && hops <= course.end.id) {
+      record.hops = hops;
+    }
+    const saved = JSON.parse(localStorage.getItem(perfectKey(course)));
+    if (Number.isInteger(saved?.perfects) && Number.isInteger(saved.streak) &&
+        saved.streak >= 0 && saved.streak <= saved.perfects && saved.perfects <= course.end.id) {
+      record.perfects = saved.perfects;
+      record.streak = saved.streak;
+    }
+  } catch { /* storage optional */ }
+  return record;
 });
 
-const showNodes = buildMap(courses, best, choose);
+function finish(clear) {
+  const best = records[selected];
+  if (clear && run.hops < best.hops) {
+    best.hops = run.hops;
+    try { localStorage.setItem(keyFor(run.course), best.hops); } catch { /* session only */ }
+  }
+  if (best.perfects === null || run.perfects > best.perfects || longest > best.streak) {
+    best.perfects = Math.max(run.perfects, best.perfects ?? 0);
+    best.streak = Math.max(longest, best.streak ?? 0);
+    const { perfects, streak } = best;
+    try {
+      localStorage.setItem(perfectKey(run.course), JSON.stringify({ perfects, streak }));
+    } catch { /* session only */ }
+  }
+  return best;
+}
+
+const showNodes = buildMap(courses, records, choose);
 const locationKey = 'compass-hop:location';
 try {
   const saved = Number(localStorage.getItem(locationKey));
@@ -53,7 +82,6 @@ function openMap(canResume) {
   win.close();
   document.querySelector('#hint').append(speaker);
   resume.hidden = !canResume;
-  document.querySelector('#pick').hidden = canResume;
   play('select');
   chart.showModal();
   showNodes(selected);
@@ -97,10 +125,11 @@ function step(by) {
 function render() {
   shown = pose(run);
   const label = run.mode !== 'swing' ? outcome.textContent + ' Retry'
-    : !shown.hit ? ['Over water', 'Over lava', 'Above clouds'][run.course.region]
-    : shown.hit.gold ? 'Plant on shortcut' : 'Plant on stone';
-  const action = shown.hit && run.mode === 'swing' && shown.hit.turn !== run.pivot.turn
-    ? label + (shown.hit.turn < 0 ? ', reverse anticlockwise' : ', reverse clockwise') : label;
+    : !shown.hit ? sky[run.course.region]
+    : shown.hit.gold ? 'Plant on shortcut' : shown.hit.slide ? 'Plant on sliding ice' : 'Plant on stone';
+  const spin = shown.hit && shown.turnFor(shown.hit);
+  const action = spin && run.mode === 'swing' && (shown.hit.split || spin !== run.pivot.turn)
+    ? label + (spin === run.pivot.turn ? ', keep ' : ', reverse ') + (spin < 0 ? 'anticlockwise' : 'clockwise') : label;
   if (bay.getAttribute('aria-label') !== action) bay.setAttribute('aria-label', action);
   landing.hidden = run.mode !== 'swing' || !run.contact?.perfect ||
     run.age >= Math.min(.68, run.period*.21);
@@ -131,12 +160,12 @@ function choose(index, sound = 'select') {
 
 function press(pointer = false) {
   if (document.hidden || menu.open || chart.open || win.open) return;
-  const index = selected;
-  if (run.mode !== 'swing') return choose(index, 'retry');
+  if (run.mode !== 'swing') return choose(selected, 'retry');
   const next = plant(run, shown);
   // Reject only a duplicate pointer miss. A legal catch, including grace, always wins.
   if (pointer && next.mode === 'miss' && performance.now()-landingTime < 80) return;
   landingTime = pointer && next.mode === 'swing' ? performance.now() : -Infinity;
+  if (next.mode !== 'miss') next.wake = departure(run, shown, next);
   run = next;
   streak = run.mode !== 'miss' && run.contact.perfect ? streak + 1 : 0;
   longest = Math.max(longest, streak);
@@ -155,24 +184,22 @@ function press(pointer = false) {
     const clear = run.mode === 'clear';
     play(clear ? 'clear' : (run.near ? 'rim' : 'miss') + run.course.region);
     outcome.textContent = clear ? 'Across!' : run.near ? run.reason :
-      ['Splash!', 'Sizzle!', 'Whoosh!'][run.course.region];
-    const stats = run.hops + (run.hops === 1 ? ' hop' : ' hops') + ' · ' + run.perfects + ' perfect';
+      miss[run.course.region];
+    const best = finish(clear);
+    const stats = 'Perfects ' + run.perfects + ' · Best ' + best.perfects +
+      '\nStreak ×' + longest + ' · Best ×' + best.streak;
     if (clear) {
-      if (run.hops < best[index]) {
-        best[index] = run.hops;
-        try { localStorage.setItem(keyFor(run.course), run.hops); } catch { /* session only */ }
-      }
       result.hidden = true;
       document.querySelector('#finish').textContent = run.course.name + ' · ' + run.pivot.metres + ' m';
-      document.querySelector('#score').textContent = stats + '\nBest streak ' + (longest ? '×'+longest : '0');
+      document.querySelector('#score').textContent = 'Hops ' + run.hops + ' · Best ' + best.hops + '\n' + stats;
       const shortest = run.hops === run.course.first.minimum;
-      const award = run.perfects === run.hops && shortest ? 'Flawless crossing' : shortest ? 'Shortest route' : '';
-      record.textContent = (award ? award + ' · ' : '') + 'Best ' + best[index] + ' hops';
+      record.textContent = run.perfects === run.hops && shortest ? 'Flawless crossing' : shortest ? 'Shortest route' : '';
       winPress = null;
       win.showModal();
     } else {
-      details.textContent = run.hops ? stats : run.near ? 'Just off the rim' : 'Wait for a lit stone';
-      if (longest >= 2) details.textContent += '\nBest streak ×' + longest;
+      const label = run.hops ? run.hops + (run.hops === 1 ? ' hop' : ' hops') :
+        run.near ? 'Just off the rim' : 'Wait for a lit stone';
+      details.textContent = label + '\n' + stats;
       cue.textContent = 'to try again';
     }
   }
