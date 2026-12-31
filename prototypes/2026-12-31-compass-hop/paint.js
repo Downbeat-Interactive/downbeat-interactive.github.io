@@ -414,16 +414,10 @@ export function draw(run, pose, time, fallTime) {
   }
   for (const rock of pivot.ahead) {
     const u = sx(rock), v = sy(rock);
-    if (u < -60 || u > w+60 || v < -60 || v > h+60) continue;
-    const near = pivot.next.includes(rock);
-    if (closeView && !near) {
-      // Let distant stones emerge whole from the water at the edge.
-      const edge = Math.min(u, w-u, v, h-v) - 100*rock.r;
-      if (edge <= 2) continue;
-      ctx.globalAlpha = Math.min(1, (edge-2)/3);
-    }
-    stone(rock, u, v, mode === 'swing' && sample.hit === rock, near, now);
-    ctx.globalAlpha = 1;
+    // Let the canvas clip partial pads. Include the shadow and outer drift curls.
+    const extent = rock.r*100 + 20;
+    if (u < -extent || u > w+extent || v < -extent || v > h+extent) continue;
+    stone(rock, u, v, mode === 'swing' && sample.hit === rock, pivot.next.includes(rock), now);
   }
   if (previous && mode === 'clear') stone(previous, sx(previous), sy(previous), false, false, now);
   stone(pivot, sx(pivot), sy(pivot), false, false, now);
