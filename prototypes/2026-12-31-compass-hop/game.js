@@ -17,6 +17,7 @@ let selected = 0;
 
 let run = start(), shown, last = performance.now(), water = 0, splash = 0;
 let held = false;
+let streak = 0, longest = 0;
 
 // Save just the shortest clear of each crossing, in hops.
 const keyFor = course => 'compass-hop:best:' + course.name;
@@ -69,7 +70,7 @@ function render() {
   if (bay.getAttribute('aria-label') !== label) bay.setAttribute('aria-label', label);
   landing.hidden = run.mode !== 'swing' || !run.contact?.perfect ||
     run.age >= Math.min(.68, run.period*.21);
-  if (dpi) draw(run, shown, water, splash);
+  if (dpi) draw(run, shown, water, splash, streak);
 }
 
 function choose(index, sound = 'select') {
@@ -79,6 +80,7 @@ function choose(index, sound = 'select') {
   play(sound);
   selected = index;
   run = start(courses[index]);
+  streak = longest = 0;
   last = performance.now();
   splash = 0;
   document.querySelector('#limit').textContent = '/ ' + run.course.length + ' m';
@@ -96,6 +98,8 @@ function press() {
   const index = selected;
   if (run.mode !== 'swing') return choose(index, 'retry');
   run = plant(run, shown);
+  streak = run.mode !== 'miss' && run.contact.perfect ? streak + 1 : 0;
+  longest = Math.max(longest, streak);
   if (run.mode !== 'miss') {
     run.contact.edge = !shown.hit || Math.abs(run.contact.error) > .8*shown.arcFor(shown.hit).span;
   }
@@ -104,7 +108,8 @@ function press() {
   metres.textContent = run.pivot.metres;
   result.hidden = run.mode === 'swing';
   if (result.hidden) {
-    play(run.contact.perfect ? 'perfect' : run.contact.edge ? 'edge' : 'plant');
+    if (streak) landing.textContent = streak === 1 ? '✦ Perfect!' : '✦ Perfect ×' + streak;
+    play(streak ? 'perfect' : run.contact.edge ? 'edge' : 'plant', streak);
     cue.textContent = 'to plant · ' + run.course.hint;
   } else {
     const clear = run.mode === 'clear';
@@ -113,6 +118,7 @@ function press() {
       ['Splash!', 'Sizzle!', 'Whoosh!'][run.course.region];
     details.textContent = run.hops ? run.hops + (run.hops === 1 ? ' hop' : ' hops') +
       ' · ' + run.perfects + ' perfect' : run.near ? 'Aim for the gold mark' : 'Wait for a lit stone';
+    if (longest >= 2) details.textContent += '\nBest streak ×' + longest;
     record.hidden = !clear;
     if (clear) {
       if (run.hops < best[index]) {

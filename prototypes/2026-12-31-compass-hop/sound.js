@@ -6,7 +6,7 @@ const clips = new Map();
 let context, voice, muted = false;
 try { muted = localStorage.getItem(key) === '1'; } catch { /* optional */ }
 
-function make(kind) {
+function make(kind, accent) {
   const rate = context.sampleRate;
   const fail = kind.startsWith('miss') || kind.startsWith('rim');
   const duration = fail ? .54 : kind === 'clear' ? .5 : kind === 'perfect' ? .21 : .15;
@@ -64,6 +64,11 @@ function make(kind) {
       if (kind === 'perfect' || kind === 'clear') {
         layer(.012, .19, .15, 1100, 1080);
         layer(.012, .115, .064, 2240, 2150);
+        if (accent) {
+          // Brighter, inharmonic metal over the same latch, all in one hit.
+          layer(.004, .061, .024*accent, 4180, 3510, true);
+          layer(.009, .087 + .02*accent, .021*accent, 2860, 2800);
+        }
         if (kind === 'clear') {
           layer(.09, .31, .16, 1420, 1430);
           layer(.17, .32, .13, 1820, 1840);
@@ -84,17 +89,19 @@ function release() {
   voice = null;
 }
 
-export function play(kind) {
+export function play(kind, streak = 0) {
   if (!kind || muted || document.hidden) return;
   try {
     context ??= new AudioContext({ latencyHint:'interactive' });
     if (context.state !== 'running') context.resume().catch(() => {});
     release();
-    if (!clips.has(kind)) clips.set(kind, make(kind));
+    const accent = kind === 'perfect' ? Math.min(5, Math.max(0, streak-1)) : 0;
+    const clip = accent ? kind + accent : kind;
+    if (!clips.has(clip)) clips.set(clip, make(kind, accent));
     const source = context.createBufferSource(), level = context.createGain();
     voice = { source, level };
-    source.buffer = clips.get(kind);
-    source.playbackRate.value = .968 + Math.random()*.064;
+    source.buffer = clips.get(clip);
+    source.playbackRate.value = accent ? 1 + accent*.055 : .968 + Math.random()*.064;
     source.connect(level).connect(context.destination);
     source.onended = () => {
       level.disconnect();

@@ -319,6 +319,32 @@ function landing(x, y, r, age, { perfect, edge }, clear) {
   }
 }
 
+// Keep the count close to the planted pin, behind the moving compass.
+function stamp(x, y, age, streak, below) {
+  const f = age/.46;
+  const boost = Math.min(streak-1, 5);
+  ctx.save();
+  if (!quiet.matches) {
+    ctx.globalAlpha = Math.min(1, (1-f)*4);
+    if (f < .52) {
+      dot(x, y, 14+(22+boost*2)*f/.52, null, white, (1-f/.52)*3.5);
+    }
+    y += (below ? 1 : -1)*10*(1-(1-f)**3);
+  }
+  if (streak >= 2) {
+    const label = '×' + streak;
+    ctx.font = 'italic 900 ' + (19+boost*.6) + 'px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = ink;
+    ctx.fillStyle = '#ffe374';
+    const baseline = y + (below ? 33 : -19);
+    ctx.strokeText(label, x, baseline);
+    ctx.fillText(label, x, baseline);
+  }
+  ctx.restore();
+}
+
 function splash(x, y, time) {
   const f = Math.min(1, time * 1.9);
   if (!quiet.matches && f < 1) {
@@ -392,7 +418,7 @@ function seat(run, sample) {
   return { ...sample, x, y, tip };
 }
 
-export function draw(run, pose, time, fallTime) {
+export function draw(run, pose, time, fallTime, streak) {
   const sample = seat(run, pose);
   const { pivot, previous, age, mode } = run;
   const { x: cx, y: cy } = follow(run, age + fallTime);
@@ -428,13 +454,19 @@ export function draw(run, pose, time, fallTime) {
     forecast(run, sample, sx(pivot), sy(pivot), turn);
     trail(pivot.turn, x, y, angle);
   }
+  const side = run.hops%2 ? 1 : -1;
+  if (streak && impact < .46) {
+    // Pick the side opposite the arriving elbow once, so the label never flips mid-swing.
+    const below = !vertical && Math.sin(run.angle + side*Math.atan2(35, 50)) < 0;
+    stamp(sx(pivot), sy(pivot), impact, streak, below);
+  }
   const compression = mode==='miss' ? fallTime : impact;
   const flex = !quiet.matches && (previous || mode==='miss') && compression < .19
-    ? Math.sin(compression*Math.PI/.19)*(run.contact?.edge ? 9 : 6) : 0;
+    ? Math.sin(compression*Math.PI/.19)*(run.contact?.edge ? 9 : 6 + Math.min(streak, 5)*.6) : 0;
   const blink = now%3.3 > 3.17 || (run.contact?.edge && impact < .16);
   const face = mode==='miss' ? 'miss' : mode==='clear' ||
     (run.contact?.perfect && impact < .29) ? 'happy' : '';
-  compass(x, y, angle, run.hops%2 ? 1 : -1, !!sample.hit && mode==='swing', flex, blink, face);
+  compass(x, y, angle, side, !!sample.hit && mode==='swing', flex, blink, face);
   if (mode === 'miss') {
     if (run.near) {
       const u = sx(run.near), v = sy(run.near);
