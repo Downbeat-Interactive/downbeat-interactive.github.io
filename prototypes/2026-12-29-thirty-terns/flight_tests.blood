@@ -181,3 +181,35 @@ test "Long Coast colors record fork choices without assigning lanes" {
     launch(mut f, COAST)
     assert f.tips[0] == 0.0
 }
+
+test "Rescue requires local wind, respects capacity and consumes the inlet" {
+    let f = Flight {}
+    launch(mut f, COAST)
+    f.aloft = 29
+    f.birds[0].state = LOST
+    f.scroll = 2110.0
+    strays(mut f)
+    assert f.waiting == 1
+    f.scroll = 2190.0
+    strays(mut f)
+    assert f.aloft == 29
+    begin_stroke(mut f, W, 515.0)
+    stroke(mut f, W, 590.0)
+    strays(mut f)
+    assert f.aloft == 29
+    begin_stroke(mut f, f.stray.x, 455.0)
+    stroke(mut f, f.stray.x, 522.0)
+    f.scroll = 2250.0
+    strays(mut f)
+    assert f.aloft == 30
+    assert f.joined == 1
+    assert f.waiting == 0
+    f.birds[0].state = LOST
+    f.aloft -= 1
+    strays(mut f)
+    assert f.aloft == 29
+    assert f.waiting == 0
+    launch(mut f, COAST)
+    assert f.welcome == 0
+    assert f.inlet == 1735.0
+}

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Thirty Terns | Downbeat Interactive</title>
-  <meta name="description" content="Six crossings, thirty terns. Drag a local gust to steer the flock between the lights.">
+  <meta name="description" content="Fly the Long Coast. Swipe a local gust to guide thirty terns past the reefs and bring strays home.">
   <style>
     * { box-sizing: border-box; }
     body {
@@ -153,15 +153,38 @@
       #restart { font-size: 21px; height: 32px; margin-block: -6px; }
       #route { height: 36px; margin-block: -6px; }
     }
+    #tally { text-align: right; line-height: 1.16; }
+    #need { display: block; }
+    #count.low, #count.low + #need { color: #ffcf78; }
+    #count.critical, #count.critical + #need { color: #ff928b; }
+    #count.critical { text-decoration: underline; text-underline-offset: 2px; }
+    #count:not(.low) + #need, #count[hidden] + #need { display: none; }
+    header:has(#count:not([hidden])) { min-height: 2.45em; }
+    #record { text-align: center; }
+    #browse.launch { order: -1; }
+    #browse.launch #fly { font-size: 1.2em; margin: 0; min-width: min(100%, 16em); }
+    #guide:has(#route:not([hidden])) { min-height: 2.65em; }
+    @media (max-width: 440px) {
+      #chart.sideways:not(.preview) + footer #guide { min-height: 4em; }
+    }
+    #hint.gold { color: #ffda72; }
+    dialog { color: inherit; background: #0a2b3c; border: 1px solid #9be8d580; border-radius: 18px; padding: 1.15em; width: min(90%, 19em); text-align: center; }
+    dialog::backdrop { background: #021222b8; }
+    dialog h2 { font: bold 1.65em Georgia, serif; margin: 0 0 .45em; }
+    dialog button { min-height: 44px; padding-inline: 1em; font-weight: 700; }
+    #resume { display: block; width: 100%; background: #ffcf78; color: #172d33; border-radius: 3em; }
+    #settings { display: flex; align-items: center; justify-content: center; gap: .35em; }
+    #volume { width: 8em; accent-color: #ffcf78; }
+    @media (max-height: 460px) { #browse.launch #fly { font-size: 1.08em; } }
   </style>
 </head>
 <body>
   <main>
     <header>
       <h1>Thirty <em>Terns</em></h1>
-      <div><span id="best" hidden></span><span id="count" hidden></span>
-        <button id="restart" value="1" type="button" aria-label="Restart flight" title="Restart flight (R)" hidden>
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10A8.2 8.2 0 1 1 17 5.5L20 9M20 3v7h-7"/></svg>
+      <div><span id="best" hidden></span><span id="tally"><span id="count" hidden></span><small id="need" role="status">12 needed</small></span>
+        <button id="restart" type="button" aria-label="Pause flight" title="Pause (Esc)" hidden>
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg>
         </button></div>
     </header>
     <section id="chart" class="preview">
@@ -180,6 +203,7 @@
         <button id="journey" type="button" value="0">Journey</button>
         <button id="wings" type="button" value="7">Three Wings</button>
         <button id="coast" type="button" value="8">Long Coast</button>
+        <button id="sound" type="button" hidden>Sound</button>
       </nav>
       <nav id="browse" aria-label="Crossings" hidden>
         <button id="previous" value="2" aria-label="Previous crossing" type="button">
@@ -195,12 +219,21 @@
         <button id="fly" value="1" type="button" aria-describedby="title">Fly →</button>
       </nav>
       <div id="guide">
-        <button id="route" value="4" type="button" aria-label="Choose a crossing" title="Choose a crossing (Esc)" hidden></button>
+        <button id="route" value="4" type="button" aria-label="Choose a crossing" title="Choose flight" hidden></button>
         <svg viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M1 9h15a4 4 0 1 0-4-4M6 13h21a4.5 4.5 0 1 0-4.5-4.5M2 17h16a3 3 0 1 1-3 3"/></svg>
-        <span id="hint">Loading Thirty Terns…</span>
+        <span id="hint" role="status">Loading Thirty Terns…</span>
       </div>
     </footer>
   </main>
+  <dialog id="break" aria-labelledby="breakTitle">
+    <h2 id="breakTitle">Paused</h2>
+    <button id="resume" autofocus>Resume</button>
+    <div id="settings" hidden>
+      <button id="mute" aria-pressed="false">Mute</button>
+      <input id="volume" type="range" min="0" max="100" value="55" aria-label="Volume">
+    </div>
+    <div id="options"><button id="again">Retry</button><button id="menu">Menu</button></div>
+  </dialog>
   <script type="module" src="host.js"></script>
 </body>
 </html>

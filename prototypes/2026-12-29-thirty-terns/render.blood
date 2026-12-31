@@ -342,6 +342,15 @@ priv fn paint(f: Flight, quiet: bool) needs { Canvas } {
     let now = f.ticks.to_f64() * DT
     if f.route == COAST { rolling_coast(f.scroll) } else { coast(f.route, now, quiet) }
     let t = now + f.carry
+    if f.waiting > 0 {
+        let b = f.stray
+        Canvas.begin()
+        Canvas.ellipse(b.x, b.y, 31.0, 23.0)
+        Canvas.stroke(0xffda72ff, 2.6)
+        for i in 0..f.waiting {
+            tern(Bird { x: b.x + stray_offset(i + 1, f.waiting), y: b.y, phase: i.to_f64(), lift: 1.0 }, t, quiet, 0.0)
+        }
+    }
     for trail in f.trails { gust(trail, t, quiet) }
     for b in f.birds {
         if b.state != FLYING { ripple(b, t, quiet) }

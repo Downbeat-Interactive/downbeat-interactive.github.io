@@ -66,6 +66,12 @@ pub struct Flight {
     ticks: u32 = 0
     scroll: f64 = 0.0
     tips: [f64; 30] = [0.0; 30]
+    drift: f64 = 0.0
+    stray: Bird = Bird {}
+    inlet: f64 = 1735.0
+    waiting: u32 = 0
+    joined: u32 = 0
+    welcome: u32 = 0
     carry: f64 = 0.0
     previous: f64 = -1.0
 }
@@ -206,6 +212,18 @@ priv fn passage(row: u64, wing: u64) -> f64 {
 }
 
 priv fn shoal(row: u64, i: u64) -> (f64, f64, f64) {
+    // An open inlet, a broad two-way split, then a staggered headland.
+    let at = FIRST - SPACING * row.to_f64()
+    if row >= 4 {
+        let beat = (row - 4) % 6
+        if beat == 0 { return (if i == 0 { 0.0 } else { W }, at, if i < 2 { 22.0 } else { 0.0 }) }
+        if beat == 1 { return (MID, at, if i == 0 { 47.0 } else { 0.0 }) }
+        if beat == 2 {
+            let shore = if (row / 6) % 2 == 0 { 0.0 } else { W }
+            if i == 0 { return (shore, at + 28.0, 88.0) }
+            return (W - shore, at - 28.0, if i == 1 { 53.0 } else { 0.0 })
+        }
+    }
     let gap = 51.0 - row.to_f64().min(19.0)
     let y = FIRST - SPACING * row.to_f64() + 16.0 * ((row * 2 + i * 3) % 5).to_f64() - 32.0
     if i == 0 { return (0.0, y, (passage(row, 0) - gap).max(0.0)) }
@@ -301,6 +319,18 @@ priv fn begin_stroke(mut f: Flight, x: f64, y: f64) {
     f.dragging = 1
 }
 
+priv fn wind_weight(point: Bird, start: Point, dx: f64, dy: f64, distance: f64, length: f64, steps: f64) -> f64 {
+    let weight: f64 = 0.0
+    for j in 0..steps.to_u64() {
+        let along = (j.to_f64() + 0.5) / steps * distance / length
+        let u = point.x - start.x - along * dx
+        let v = point.y - start.y - along * dy
+        let local = (1.0 - (u * u + v * v) / (REACH * REACH)).max(0.0)
+        weight += local * local
+    }
+    weight / steps * distance / length
+}
+
 // Sample by distance along a stroke so a fast swipe and a stream of
 // shorter moves both apply local wind with the same finite reach.
 priv fn stroke(mut f: Flight, x: f64, y: f64) {
@@ -318,19 +348,31 @@ priv fn stroke(mut f: Flight, x: f64, y: f64) {
     let steps = (distance / 5.0).ceil()
     for bird in mut f.birds {
         if bird.state != FLYING { continue }
-        let weight: f64 = 0.0
-        for j in 0..steps.to_u64() {
-            let along = (j.to_f64() + 0.5) / steps * distance / length
-            let u = bird.x - start.x - along * dx
-            let v = bird.y - start.y - along * dy
-            let local = (1.0 - (u * u + v * v) / (REACH * REACH)).max(0.0)
-            weight += local * local
-        }
-        if weight == 0.0 { continue }
-        let push = weight / steps * distance / length
+        let push = wind_weight(bird, start, dx, dy, distance, length, steps)
+        if push == 0.0 { continue }
         bird.vx = (bird.vx + dx * push * 1.7).clamp(-135.0, 135.0)
         bird.vy = (bird.vy + dy * push * 0.9).clamp(-86.0, -4.0)
         bird.lift = (bird.lift + length * push / 36.0).min(1.0)
+    }
+    if f.waiting > 0 {
+        let push = wind_weight(f.stray, start, dx, dy, distance, length, steps)
+        f.stray.vx = (f.stray.vx + dx * push * 1.7).clamp(-135.0, 135.0)
+        f.stray.vy = (f.stray.vy + dy * push * 1.7).clamp(-86.0, 135.0)
+        // Count only wind toward the closest wing, including a late
+        // flick forward once the strays have drifted behind the flock.
+        let nearest = H * 2.0
+        let toward: f64 = 0.0
+        for b in f.birds {
+            if b.state != FLYING { continue }
+            let u = b.x - f.stray.x
+            let v = b.y - f.stray.y
+            let d = u.hypot(v)
+            if d < nearest {
+                nearest = d
+                toward = (u * dx + v * dy) / d.max(1.0)
+            }
+        }
+        f.stray.lift += toward * push
     }
     f.trails[k].points[n] = Point {
         x: start.x + dx * distance / length
@@ -399,6 +441,65 @@ priv fn steer(f: Flight, i: u64, t: f64) -> (f64, f64) {
     (ax, ay)
 }
 
+// Each inlet passes once. A pair drifts with the shore until a real
+// gust carries it back within flocking range of a surviving bird.
+priv fn leave_inlet(mut f: Flight) {
+    f.drift = 0.0
+    f.waiting = 0
+    f.inlet = if f.inlet < 2000.0 { -FIRST + 4.0 * SPACING } else { f.inlet + 6.0 * SPACING }
+}
+
+priv fn strays(mut f: Flight) {
+    if f.welcome > 0 { f.welcome -= 1 }
+    let at = f.scroll - f.inlet
+    if at < 250.0 || f.scroll < 2110.0 { return }
+    if at > H + 100.0 { leave_inlet(mut f); return }
+    if f.waiting == 0 {
+        if at > 415.0 { leave_inlet(mut f); return }
+        if f.aloft == COUNT { return }
+        let bank = if f.inlet < 2000.0 { 90.0 } else { W - 90.0 }
+        let x: f64 = -W
+        for b in f.birds {
+            if b.state == FLYING && (b.x - bank).abs() < (x - bank).abs() { x = b.x }
+        }
+        f.stray = Bird { x: x.clamp(74.0, W - 74.0), y: at, vy: 0.0 }
+        f.waiting = if f.aloft + 1 == COUNT { 1 } else { 2 }
+    }
+    let b = f.stray
+    b.x = (b.x + DT * b.vx).clamp(30.0, W - 30.0)
+    f.drift += DT * b.vy
+    b.y = at + f.drift
+    b.vx *= 1.0 - DT * 1.4
+    b.vy *= 1.0 - DT * 1.4
+    f.stray = b
+    if b.y > H + 32.0 || coast_hit(f.scroll, b.x, b.y) { leave_inlet(mut f); return }
+    if b.lift < 16.0 || b.y < 400.0 || b.y > H - 12.0 { return }
+    for i in 0..f.birds.len() {
+        let other = f.birds[i]
+        if other.state != FLYING || (other.x - b.x).hypot(other.y - b.y) > 55.0 { continue }
+        let n = f.waiting
+        for j in 0..f.birds.len() {
+            if f.birds[j].state != LOST { continue }
+            let x = (b.x + stray_offset(f.waiting, n)).clamp(10.0, W - 10.0)
+            if coast_hit(f.scroll, x, b.y) { continue }
+            f.birds[j] = Bird { x, y: b.y, phase: j.to_f64(), lift: 1.0 }
+            f.tips[j] = f.tips[i]
+            f.aloft += 1
+            f.waiting -= 1
+            if f.waiting == 0 || f.aloft == COUNT { break }
+        }
+        f.joined = n - f.waiting
+        if f.joined > 0 { f.welcome = 105 }
+        leave_inlet(mut f)
+        return
+    }
+}
+
+priv fn stray_offset(n: u32, total: u32) -> f64 {
+    if total == 1 { return 0.0 }
+    if n == 2 { -12.0 } else { 12.0 }
+}
+
 priv fn step(mut f: Flight) {
     f.ticks += 1
     let endless = f.route == COAST
@@ -434,6 +535,7 @@ priv fn step(mut f: Flight) {
             }
         }
     }
+    if endless && in_flight(f) { strays(mut f) }
 }
 
 // The coast is a flock challenge. A lone ten-bird wing cannot score forever.

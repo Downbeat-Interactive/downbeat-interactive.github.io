@@ -26,7 +26,7 @@ sha256sum terns.wasm
 ```
 
 Expected SHA-256 for this source and toolchain is
-`7e7f0f6a18ab1d968aae3e77bb65e978fa10fcf56832d2494b8eb529b395172c`.
+`88521233c1c816f36680920df27cf2723aca175036f1bea6fcda25b529e8a996`.
 Use the VM for unit tests. The manifest passes `--allow-undefined` to the
 WebAssembly linker so the browser can supply the declared imports.
 
@@ -42,9 +42,10 @@ WebAssembly linker so the browser can supply the declared imports.
 
 ## Play checks
 
-Use the arrows to preview a crossing, then choose **Fly**. After a flight,
+Select Journey and use the arrows to preview a crossing, then choose **Fly**. After a flight,
 retry or go directly to the next crossing. During flight the course name
-opens its preview. Escape does the same and R retries the current flight.
+opens its preview. Use Escape or the pause button to pause, then resume, retry or
+return to the menu. R retries during play. Losing focus pauses the flight.
 
 | Crossing | Steering problem | Landed without gusts |
 | --- | --- | ---: |
@@ -59,11 +60,10 @@ Aim for 30 on each crossing. Drag against the flock near the lights to
 test delayed arrivals. After retrying with a lower score, reload and use
 the arrows to check that each best stayed with the correct course.
 
-## Two experiments
+## Long Coast and Three Wings
 
-The entry still opens Journey at Headland. Select either experiment in
-the preview, then Fly. The flight name returns to preview. Each experiment
-has its own best score. Neither changes the six Journey crossings.
+The entry offers Play Long Coast, Journey and Three Wings. Each mode
+keeps its own best scores.
 
 - **Three Wings** starts with three groups of ten. Try moving the leading
   group left, the left wing right and the right wing left on a portrait
@@ -81,6 +81,16 @@ has its own best score. Neither changes the six Journey crossings.
   The rolling window reconstructs the same coast on retry. On narrow
   screens the viewport crops the far edge, preserving local input scale.
 
+After the second fork, watch for one or two strays in a gold ring if
+there is room. Swipe them toward a wing to join within flocking range.
+Try near 216 m and 340 m. Later inlets repeat every 156 m. Each passes
+once. Letting the ring drift by gives no birds. The open inlet leads
+to a central island and staggered banks before the three channels return.
+
+At 16 or fewer, the count turns amber and shows the minimum. At 13 or
+fewer it turns red and gains an underline. Recover above the thresholds
+to clear these cues. Loss is immediate below 12.
+
 Compare helping one group repeatedly with switching between groups.
 Try both mouse and touch. Check Retry restores all thirty birds, and
-Choose flight returns to the selected preview.
+Menu returns to the Long Coast launch screen.

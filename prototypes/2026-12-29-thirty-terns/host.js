@@ -99,16 +99,36 @@ function point(event, handler) {
   else handler(state, u * W, v * H);
 }
 
+const byId = id => document.getElementById(id);
+const sheet = byId('break');
+let playing = false;
+
+function pauseFlight() {
+  if (sheet.open) return;
+  cancelAnimationFrame(frameId);
+  pointer = null;
+  wasm.tern_pause(state);
+  byId('breakTitle').textContent = playing ? 'Paused' : 'Sound';
+  byId('resume').textContent = playing ? 'Resume' : 'Done';
+  byId('options').hidden = !playing;
+  sheet.showModal();
+}
+
+function resume() {
+  sheet.close();
+  if (playing) frameId = requestAnimationFrame(frame);
+}
+
 function frame(now) {
   if (wasm.tern_frame(state, now, quiet.matches)) frameId = requestAnimationFrame(frame);
-  else release();
+  else { playing = false; release(); }
 }
 
 function open(action) {
   cancelAnimationFrame(frameId);
-  const running = wasm.tern_open(state, action);
+  playing = !!wasm.tern_open(state, action);
   fit();
-  if (running) frameId = requestAnimationFrame(frame);
+  if (playing) frameId = requestAnimationFrame(frame);
 }
 
 async function boot() {
@@ -136,19 +156,26 @@ async function boot() {
     if (pointer === e.pointerId) release();
   };
   canvas.oncontextmenu = e => e.preventDefault();
-  for (const button of main.querySelectorAll('button')) button.onclick = () => open(+button.value);
+  for (const button of main.querySelectorAll('button[value]')) button.onclick = () => open(+button.value);
+  byId('restart').onclick = byId('sound').onclick = pauseFlight;
+  byId('resume').onclick = resume;
+  byId('again').onclick = () => { sheet.close(); open(1); };
+  byId('menu').onclick = () => { sheet.close(); open(8); };
+  sheet.oncancel = e => { e.preventDefault(); resume(); };
+  window.addEventListener('blur', () => { if (playing) pauseFlight(); });
   document.addEventListener('keydown', e => {
-    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-    const id = { Escape: 'route', r: 'restart', R: 'restart', ArrowLeft: 'previous', ArrowRight: 'forward' }[e.key];
+    if (sheet.open || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (playing && e.key.toLowerCase() === 'r') { open(1); return; }
+    const id = { Escape: playing ? 'restart' : 'route', ArrowLeft: 'previous', ArrowRight: 'forward' }[e.key];
     const button = id && document.getElementById(id);
     if (button && !button.closest('[hidden]')) {
       e.preventDefault();
       button.click();
     }
   });
-  document.addEventListener('visibilitychange', () => { pointer = null; wasm.tern_pause(state); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && playing) pauseFlight(); });
   new ResizeObserver(fit).observe(main);
-  open(0);
+  open(8);
 }
 
 boot().catch(error => {
