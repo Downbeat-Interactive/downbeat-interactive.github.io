@@ -208,6 +208,13 @@ nav :focus-visible { outline: 2px solid white; outline-offset: 1px }
 #map::backdrop { background: #001524ad }
 #map div, #map section { display: flex; align-items: center; justify-content: space-between }
 #map h2 { margin: 0 0 0 10px; font: italic 900 22px Arial, sans-serif; letter-spacing: -.04em }
+#map a {
+  margin-left: auto;
+  padding: 8px;
+  color: #c5e6ee;
+  font-size: 13px;
+  text-underline-offset: .2em;
+}
 #map button { border: 0; padding: 0; background: transparent; color: inherit; cursor: pointer }
 #map button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; border-radius: 8px }
 #close { width: 38px; height: 38px; font-size: 28px }
@@ -348,7 +355,11 @@ footer { position: relative; padding-inline: 38px; text-align: center }
   </footer>
 </main>
 <dialog id="map" aria-labelledby="mapTitle">
-  <div><h2 id="mapTitle">Crossings</h2><button id="close" aria-label="Close map">×</button></div>
+  <div>
+    <h2 id="mapTitle">Crossings</h2>
+    <a href="https://downbeat-feedback.jackson-dean.chatgpt.site/?game=2026-12-31-compass-hop" target="_blank" rel="noopener noreferrer">Send feedback</a>
+    <button id="close" aria-label="Close map">×</button>
+  </div>
   <section><h3>Sunlit Shoals</h3></section>
   <section><h3>Ember River</h3></section>
   <section><h3>Cloudbank</h3></section>
