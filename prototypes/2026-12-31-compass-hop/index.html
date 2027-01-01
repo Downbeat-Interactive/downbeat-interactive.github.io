@@ -307,7 +307,7 @@ dialog button {
   border-radius:24px;
 }
 #options svg { width:20px; height:20px }
-#settings {
+#settings, #earlier {
   width:min(376px,94vw);
   max-height:95dvh;
   padding:clamp(16px,4dvh,26px) clamp(14px,5vw,26px);
@@ -316,7 +316,7 @@ dialog button {
   box-shadow:0 10px 50px #05162ca8;
   touch-action:pan-y;
 }
-#settings h2 {
+#settings h2, #earlier h2 {
   text-align:center; color:var(--gold);
   margin:0 0 .44em;
   font:italic 1000 clamp(27px,5dvh,36px) Arial,sans-serif;
@@ -339,17 +339,17 @@ dialog button {
 .setting span::after { content:'Off'; margin-right:8px }
 .setting[aria-checked=true] span { background:var(--gold); color:var(--navy); flex-direction:row-reverse }
 .setting[aria-checked=true] span::after { content:'On'; margin:0 0 0 8px }
-#motion {
+#motion, #earlier select {
   font:inherit; font-size:15px; color:inherit;
   border:0; border-radius:20px; background:#21506a;
   padding:0 8px 0 12px; min-height:44px; cursor:pointer;
 }
-#motion:focus-visible { outline:3px solid white; outline-offset:3px }
-#back { display:block; margin:.92em auto 7px; min-width:8em; min-height:44px }
+#motion:focus-visible, #earlier select:focus-visible { outline:3px solid white; outline-offset:3px }
+#back, #earlier button { display:block; margin:.92em auto 7px; min-width:8em; min-height:44px }
 @media (max-height:400px) {
-  #settings { padding-block:9px 12px }
-  #settings h2 { margin-bottom:.15em }
-  #back { margin-top:.4em }
+  #settings, #earlier { padding-block:9px 12px }
+  #settings h2, #earlier h2 { margin-bottom:.15em }
+  #back, #earlier button { margin-top:.4em }
 }
 @media (max-height:430px) and (max-width:530px) {
   #options { padding-inline:12px; font-size:0; gap:0 }
@@ -372,6 +372,12 @@ dialog button {
 }
 #advance:active { translate:0 2px }
 #map .rail b { display:flex; gap:.4em; align-items:center; justify-self:end; color:var(--gold) }
+#map #past { justify-self:end; padding:0; min-height:44px; border-radius:8px }
+#past:disabled { cursor:default }
+#past small { display:block; color:#badeec; font-size:12px; text-align:right }
+#earlier { text-align:center; font-size:15px }
+#earlier p { margin:.55em 0; color:#badeec }
+#earlier output { display:block; margin:.75em 0; line-height:1.45; white-space:pre-line }
 #map .rail b::before { content:'✓'; color:#87efc5 }
 #map .bottom { display:flex; justify-content:space-between; min-height:clamp(44px,7dvh,52px); font-size:14px }
 #pick { color:#badeec; text-align:center; font-variant-numeric:tabular-nums; white-space:nowrap }
@@ -612,7 +618,7 @@ main.endless #limit { font-size:.86em }
     <button id="menu">‹ Menu</button>
     <h2 id="mapTitle">Crossings</h2>
     <button id="advance" hidden></button>
-    <b id="progress" aria-label="Crossings cleared"></b>
+    <button id="past" aria-haspopup="dialog" disabled><b id="progress" aria-label="Crossings cleared"></b><small title="View earlier routes"></small></button>
   </div>
   <div id="world">
     <div id="atlas">
@@ -627,6 +633,13 @@ main.endless #limit { font-size:.86em }
     <span id="pick"><strong></strong><span></span></span>
     <button id="close">Resume ›</button>
   </div>
+</dialog>
+<dialog id="earlier" aria-labelledby="earlier-title">
+  <h2 id="earlier-title">Earlier routes</h2>
+  <p>Your shorter routes are saved here. The map counts current clears.</p>
+  <select aria-label="Earlier route" autofocus></select>
+  <output></output>
+  <form method="dialog"><button class="action">Back to map</button></form>
 </dialog>
 <dialog id="win" aria-labelledby="success" aria-describedby="finish rating record score">
   <section>
@@ -666,6 +679,6 @@ main.endless #limit { font-size:.86em }
     <button id="toMap">Map</button>
   </div>
 </dialog>
-<script type="module" src="game.js?v=star-info"></script>
+<script type="module" src="game.js?v=route-records"></script>
 </body>
 </html>
