@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#102431">
+<title>Counterhaul | Downbeat Interactive</title>
+<style>
+* {box-sizing:border-box}
+:root {color-scheme:dark; --ink:#102431; --cream:#fff5da; --gold:#ffbd43; --mint:#65e6d7}
+body {background:radial-gradient(ellipse at 48% 0%,#204653,transparent 80%),var(--ink); color:var(--cream);
+  height:100vh; height:100dvh; margin:0; display:grid; place-items:center; font:600 16px/1.3 system-ui,sans-serif;
+  padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+main {display:grid; grid-template-rows:auto minmax(0,1fr) auto auto; gap:clamp(8px,1.6vh,18px); width:min(100%,1140px,152dvh); height:min(100%,860px); min-height:0}
+header,footer,.controls,.keys,.score {display:flex; align-items:center}
+header,footer {justify-content:space-between}
+h1 {display:flex; align-items:center; margin:0; font:1000 clamp(24px,4.3vw,54px)/1 "Arial Black",system-ui,sans-serif;
+  letter-spacing:-.075em; text-transform:uppercase; transform:skew(-8deg); padding:0 .1em}
+h1 span {color:var(--gold)}
+h1 svg {height:.84em;margin-right:.21em}
+.score {gap:.8em; color:#c0dad8; font:800 clamp(12px,1.3vw,17px) ui-monospace,monospace; letter-spacing:.12em}
+#score {font:900 clamp(25px,4vw,46px)/1.1 ui-monospace,monospace; letter-spacing:-.05em; color:var(--cream); min-width:3ch;text-align:right}
+#stage {position:relative; border-radius:17px; overflow:hidden; background:#285961; box-shadow:0 3px 0 #040e1490,0 0 0 2px #75a6aa70; isolation:isolate}
+canvas {width:100%;height:100%;display:block}
+.controls {justify-content:center; gap:clamp(12px,2.5vw,32px); padding:3px 0}
+.keys {gap:10px}
+button {font:inherit; cursor:pointer; border:0; color:var(--ink); background:var(--gold); border-radius:10px; padding:12px 20px; box-shadow:0 4px #a45c23,inset 0 2px #ffdd8a; touch-action:none; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none}
+.keys button {height:58px; min-width:88px; display:flex; justify-content:center; align-items:center; gap:12px; font-weight:900; font-size:18px}
+.keys svg {width:26px; height:30px; fill:currentColor}
+.keys button+button svg {transform:rotate(180deg)}
+button.pressed,button:active {transform:translateY(3px);box-shadow:0 1px #a45c23,inset 0 1px #df8d23}
+button:hover {filter:brightness(1.08)}
+:focus-visible {outline:3px solid white; outline-offset:4px}
+p {margin:0}
+#how {font-size:clamp(15px,1.65vw,20px); line-height:1.42; text-wrap:balance}
+#how strong {color:var(--gold)}
+footer {font-size:13px;color:#b7cfcf;gap:16px}
+a {color:inherit;text-underline-offset:3px;padding:5px 0}
+#results:not([hidden]) {position:absolute; inset:0; display:grid; place-items:center; background:#1024319c}
+section {text-align:center; background:var(--ink); padding:clamp(20px,4vw,42px); border-radius:18px; border:2px solid #547681; width:min(410px,95%)}
+h2 {margin:0; font-size:clamp(24px,4vw,38px);letter-spacing:-.05em}
+#points {font:900 clamp(42px,8vw,66px)/1 ui-monospace,monospace; color:var(--gold); margin:.2em 0}
+#details {color:#c3dcdc;font-size:clamp(13px,2vw,17px)}
+#retry {margin-top:22px; font-weight:800; min-width:170px}
+#retry small {font-weight:600; margin-left:8px}
+@media(max-width:670px) {
+  main {gap:10px}
+  h1 {font-size:6.7vw}
+  .score {flex-direction:column;gap:0;align-items:flex-end;font-size:10px}
+  #how {font-size:clamp(13px,3.65vw,16px)}
+  .keys {gap:7px}
+  .keys button {padding:0; min-width:clamp(52px,16vw,76px);height:70px}
+  .keys span,#retry small {display:none}
+  #stage {border-radius:12px}
+  footer {font-size:12px}
+}
+@media(max-height:520px) and (orientation:landscape) {
+  body {padding-block:5px}
+  main {width:min(100%,196dvh);gap:6px;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:1fr auto}
+  header,#stage {grid-column:1/-1}
+  h1,#score {font-size:25px}
+  .score {flex-direction:row;align-items:center}
+  .controls {justify-content:start;gap:12px}
+  .keys button {height:38px;min-width:60px;padding:0 9px;font-size:14px;gap:5px}
+  .keys svg {width:21px}
+  #how,footer {font-size:12px}
+  #back {display:none}
+  section {padding:10px}
+  h2 {font-size:22px}
+  #points {font-size:36px}
+  #retry {margin-top:10px;padding:8px 15px}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1><svg viewBox="0 0 50 46" aria-hidden="true"><path fill="var(--gold)" d="M0 14 12 0 24 14H17V38H7V14Z"/><path fill="var(--mint)" d="M26 32 38 46 50 32H43V8H33V32Z"/></svg>Counter<span>haul</span></h1>
+    <div class="score">SCORE <output id="score">0</output></div>
+  </header>
+  <div id="stage">
+    <canvas aria-label="Two counterweighted freight lifts. Raise the left lift to lower the right." aria-describedby="how"></canvas>
+    <div id="results" hidden>
+      <section aria-labelledby="title">
+        <h2 id="title">Shift complete</h2>
+        <p id="points"></p>
+        <p id="details"></p>
+        <button id="retry">Retry <small>Space</small></button>
+      </section>
+    </div>
+  </div>
+  <div class="controls">
+    <div class="keys">
+      <button id="up" aria-label="Raise left lift, lower right" aria-keyshortcuts="ArrowUp w"><svg viewBox="0 0 24 28" aria-hidden="true"><path d="M0 12 12 0l12 12-4 4-5-5v17H9V11l-5 5Z"/></svg><span>W</span></button>
+      <button id="down" aria-label="Lower left lift, raise right" aria-keyshortcuts="ArrowDown s"><svg viewBox="0 0 24 28" aria-hidden="true"><path d="M0 12 12 0l12 12-4 4-5-5v17H9V11l-5 5Z"/></svg><span>S</span></button>
+    </div>
+    <p id="how">Hold <strong>↑</strong> to raise <strong>left</strong> and lower right. Catch crates, dodge saws.</p>
+  </div>
+  <footer>
+    <a id="back" href="../">← Prototypes</a>
+    <a href="https://downbeat-feedback.jackson-dean.chatgpt.site/?game=2027-01-01-counterhaul" target="_blank" rel="noopener noreferrer">Send feedback</a>
+  </footer>
+</main>
+<script type="module" src="game.js"></script>
+</body>
+</html>
