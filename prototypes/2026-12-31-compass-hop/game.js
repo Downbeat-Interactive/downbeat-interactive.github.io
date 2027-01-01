@@ -287,7 +287,7 @@ function press(event) {
     if (streak) landing.textContent = streak === 1 ? '✦ Perfect!' : '✦ Perfect ×' + streak;
     const pad = run.pivot;
     const boost = pad.rush && run.power;
-    play(boost ? 'charge' : streak ? 'perfect' : run.contact.edge ? 'edge' : 'plant', boost || streak);
+    play(pad.reach > 1 ? 'spring' : boost ? 'charge' : streak ? 'perfect' : run.contact.edge ? 'edge' : 'plant', boost || streak);
     if (credit === 2) landing.textContent += ' (+2)';
     else if (endless && streak && !pad.rush) landing.textContent += ' · Bigger pads!';
     if (pad.tempo && streak) landing.textContent += pad.tempo < 2 ? ' · Faster' : ' · Slower';

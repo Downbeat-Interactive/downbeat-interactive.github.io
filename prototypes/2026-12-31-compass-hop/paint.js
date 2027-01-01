@@ -373,11 +373,15 @@ function machine(rock, r, near, active, sample) {
       line(14*s,-8,6*s,0,4,ink);
       line(6*s,0,14*s,8,4,ink);
     }
-  } else if (rock.reach) {
-    for (const s of [-1,1]) line(-10,13*s,10,13*s,3,ink);
+  } else if (rock.reach > 1) {
+    // Outward stops and a wound spring, opposite the purple pinch marks.
+    for (const s of [-1,1]) {
+      line(12*s,-7,19*s,0,3.5,ink);
+      line(19*s,0,12*s,7,3.5,ink);
+    }
     ctx.beginPath();
-    for (const [x,y] of [[0,-13],[-10,-7],[10,0],[-10,7],[0,13]]) ctx.lineTo(x,y);
-    path(null,ink,3);
+    for (const [x,y] of [[-11,0],[-7,-9],[-3,9],[2,-9],[6,9],[10,0]]) ctx.lineTo(x,y);
+    path(null,ink,3.2);
   }
   if (rock.gear) {
     for (let i=0;i<8;i++) at(0,0,i*Math.PI/4,()=>line(15,0,20,0,5,ink));
@@ -561,7 +565,7 @@ function forecast(run, sample, x, y, turn) {
     if (!span) continue;
     // Leave the shortcut chevrons and finish flag legible.
     const marked = b.gold || b.key || b.reach || b.rush;
-    const gap = b.tempo ? .145 : marked ? Math.min(.11,span*.45) : b.next.length ? 0 : .24;
+    const gap = b.reach > 1 ? Math.min(.17,span*.55) : b.tempo ? .145 : marked ? Math.min(.11,span*.45) : b.next.length ? 0 : .24;
     for (const side of [-1, 1]) {
       const a = target + (side < 0 ? -span : gap);
       const z = target + (side < 0 ? -gap : endSpan);
@@ -646,9 +650,18 @@ function surveyor(x, y, angle, flex, blink, face) {
   });
 }
 
-function compass(x, y, angle, side, hot, flex, blink, face, length = 100) {
-  // The bend changes handedness at every pivot, keeping both legs continuous.
-  const half = length/2;
+// Wind the hinge towards the planted foot, kick out and settle. Moving
+// only the joint keeps both feet on the actual orbit even during release.
+function springKick(age) {
+  if (quiet.matches || age >= .21) return 0;
+  const ease = u => u*u*(3-2*u);
+  if (age < .055) return -21 - 5*ease(age/.055);
+  if (age < .145) return -26 + 32*ease((age-.055)/.09);
+  return 6*(1-ease((age-.145)/.065));
+}
+
+function compass(x, y, angle, side, hot, flex, blink, face, length = 100, kick = 0) {
+  const half = length/2 + kick;
   const elbow = (35-flex)*side;
   at(x, y, angle, () => {
     line(1, 4, half, elbow+4, 12, '#01304b44');
@@ -656,9 +669,17 @@ function compass(x, y, angle, side, hot, flex, blink, face, length = 100) {
     for (const end of [0,length]) {
       const a = Math.atan2(elbow, half-end);
       at(end, 0, a, () => {
-        const extra = Math.hypot(half,elbow)-Math.hypot(50,elbow);
+        const extra = Math.hypot(half-end,elbow)-Math.hypot(50,elbow);
         line(0, 0, 53+extra, 0, 12, ink);
         line(7, 0, 26+extra, 0, 7, '#ccdde1');
+        if (length > 100 && !end) {
+          // The sleeve slides over a fixed piston. The coil opens with it.
+          const span = 21+extra;
+          ctx.beginPath();
+          for (let i=0;i<=8;i++) ctx.lineTo(14 + span*i/8, i%2 ? -6 : 6);
+          path(null,ink,6);
+          path(null,'#51ebce',3);
+        }
         ctx.translate(extra,0);
         poly([[21,-5],[59,-7],[59,7],[21,5]],
           shade(0,-7,0,7,'#ffef98','#edb447','#a95d22'), ink, 2.4);
@@ -827,7 +848,7 @@ function follow(run, age) {
 function seat(run, sample) {
   const { pivot, age, contact } = run;
   const duration = run.period < 2.25 ? .175 : .22;
-  if (!contact || age >= duration || sample.hit) return sample;
+  if (!contact || age >= duration || sample.hit || sample.reach > 1 || run.previous.reach > 1) return sample;
   const u = age/duration, offset = (1-u)**2*(1+2*u);
   const x = pivot.x + (contact.x-pivot.x)*offset;
   const y = sample.level(pivot) + contact.dy*offset;
@@ -949,7 +970,8 @@ export function draw(run, pose, time, fallTime, streak) {
   const blink = now%3.3 > 3.17 || (run.contact?.edge && impact < .16);
   const face = mode==='miss' ? 'miss' : mode==='clear' ||
     (run.contact?.perfect && impact < .29) ? 'happy' : '';
-  compass(x, y, angle, side, !!sample.hit && mode==='swing', flex, blink, face, 100*(sample.length || sample.reach));
+  const kick = sample.reach > 1 ? springKick(age+fallTime) : 0;
+  compass(x, y, angle, side, !!sample.hit && mode==='swing', flex, blink, face, 100*(sample.length || sample.reach), kick);
   if (mode === 'miss') {
     if (run.near) {
       const u = sx(run.near), v = sy(run.near);

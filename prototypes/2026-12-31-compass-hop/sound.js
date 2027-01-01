@@ -69,7 +69,7 @@ function unlock() {
 function make(kind, accent) {
   const rate = context.sampleRate;
   const fail = kind.startsWith('miss') || kind.startsWith('rim');
-  const duration = fail ? .54 : kind === 'clear' ? .5 : kind === 'perfect' ? .21 : .15;
+  const duration = fail ? .54 : kind === 'spring' ? .26 : kind === 'clear' ? .5 : kind === 'perfect' ? .21 : .15;
   const buffer = context.createBuffer(1, Math.ceil(rate*duration), rate);
   const data = buffer.getChannelData(0);
 
@@ -91,7 +91,21 @@ function make(kind, accent) {
       data[n+offset] += v * level * Math.min(1,t*650) * (1-u)**3;
     }
   }
-  if (fail) {
+  if (kind === 'spring') {
+    // Compress with a short heel click, then release into a damped twang.
+    // A single buffer shares the normal effects mute, limiter and release.
+    layer(0,.026,.15,4700,1500,true);
+    layer(0,.086,.23,300,76);
+    if (accent) layer(.012,.11,.11,1700,1380);
+    let phase = 0;
+    for (let i = Math.floor(rate*.05); i < data.length; i++) {
+      const t = i/rate-.05;
+      const hz = 385 - 240*Math.cos(48*t)*Math.exp(-12*t);
+      phase += 2*Math.PI*hz/rate;
+      const envelope = Math.min(1,Math.max(0,t*90))*(1-t/.21)**2;
+      data[i] += envelope*(.205*Math.sin(phase) + .056*Math.sin(2.65*phase));
+    }
+  } else if (fail) {
     // A rim scrape precedes the fall. Water pops, lava spits, clouds hiss.
     if (kind.startsWith('rim')) {
       layer(0, .105, .24, 1400, 270);
@@ -163,7 +177,7 @@ export function play(kind, streak = 0) {
   try {
     if (!kind || !unlock() || !enabled(EFFECTS)) return;
     release();
-    const accent = kind === 'charge' ? streak : kind === 'perfect' ? Math.min(5, Math.max(0, streak-1)) : 0;
+    const accent = kind === 'spring' ? Number(streak > 0) : kind === 'charge' ? streak : kind === 'perfect' ? Math.min(5, Math.max(0, streak-1)) : 0;
     const clip = accent ? kind + accent : kind;
     if (!clips.has(clip)) clips.set(clip, make(kind, accent));
     const source = context.createBufferSource(), level = context.createGain();
