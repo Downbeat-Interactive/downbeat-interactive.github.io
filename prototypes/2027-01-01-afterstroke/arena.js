@@ -26,7 +26,10 @@ export function blade(s) {
   const wide=s.perks.includes('Brush') ? 22*clamp((245-length)/145,0,1) : 0;
   const reach=s.perks.includes('Needle') ? 136 : 0;
   const lines=[{x:a.x,y:a.y,u:p.x+dx*reach,v:p.y+dy*reach,r:10+wide}];
-  if (s.perks.includes('Bloom')) lines.push({x:a.x,y:a.y,u:a.x,v:a.y,r:79});
+  if (s.perks.includes('Bloom')) {
+    const radius=40+39*clamp((length-drawLength)/90,0,1);
+    lines.push({x:a.x,y:a.y,u:a.x,v:a.y,r:radius});
+  }
   if (s.perks.includes('Crosscut')) {
     const x=(p.x+a.x)/2, y=(p.y+a.y)/2;
     lines.push({x:x-105*dy,y:y+105*dx,u:x+105*dy,v:y-105*dx,r:13});
