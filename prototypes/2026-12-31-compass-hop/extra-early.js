@@ -45,7 +45,7 @@ export function buildEarlyExtras(crossing) {
 
       // Mirror the phrase. Two fast reversals feed a moving one-hop
       // shortcut or a broad two-hop shoulder, then both voices reunite.
-      crossing('Duet', 54, 'Mirror the moving skips', ({ stone }) => {
+      crossing('Duet', 106, 'Answer the moving pairs', ({ stone }) => {
         stone(1, 0, .42);
         let x = 1;
         for (const side of [1, -1]) {
@@ -58,7 +58,29 @@ export function buildEarlyExtras(crossing) {
           x += 1.74;
           stone(x, 0, .345).turn = -side;
         }
-        stone(x+.76, .65, .34);
+
+        // Both voices play at once. Either pair keeps the short line,
+        // but the second voice turns back sooner on the way out.
+        for (const side of [1, -1]) {
+          stone(x+.8, side*.60, .355).turn = side;
+          stone(x+1.8, side*.60, .34, false, side*.09).turn = side;
+        }
+        x += 2.6;
+        stone(x, 0, .36);
+        for (const side of [1, -1]) {
+          stone(x+.74, side*.67, .34).turn = side;
+          stone(x+1.48, 0, .34).turn = -side;
+          x += 1.48;
+        }
+
+        // Link both moving beats in one swing sequence, or take the
+        // three solid pads. Finish with the opening pair in reverse.
+        for (const dx of [.4, 1.4, 2.4]) stone(x+dx, .91, .35);
+        stone(x+.9, -.44, .29, true, -.14).turn = -1;
+        stone(x+1.9, -.44, .29, true, .14).turn = -1;
+        x += 2.8;
+        stone(x, 0, .35);
+        stone(x+.76, -.65, .34).turn = -1;
         stone(x+1.52, 0, .39);
       }, 2.02, .31, 1.86),
 
@@ -74,7 +96,7 @@ export function buildEarlyExtras(crossing) {
     [
       // Both banks bob. The larger outside stones move in unison while
       // the two gold targets travel in opposite directions.
-      crossing('Eddy', 57, 'Watch both currents', ({ stone }) => {
+      crossing('Eddy', 103, 'Cross between currents', ({ stone }) => {
         stone(1, 0, .43);
         stone(1.4, .91, .35, false, .10);
         stone(2.4, .91, .35, false, .10);
@@ -87,6 +109,22 @@ export function buildEarlyExtras(crossing) {
         stone(6.64, .54, .34, false, .16);
         stone(7.48, 0, .38); stone(8.48, 0, .36, false, -.25);
         stone(9.48, 0, .39);
+
+        // The near bank runs out. Cut into the moving seam now or
+        // follow the longer bank around and rejoin at the far end.
+        for (const x of [10, 11, 12, 13]) stone(x, -.85, .35, false, .12).turn = -1;
+        for (const x of [10, 11]) stone(x, .85, .36, false, -.12);
+        stone(10.5, 0, .30, true, .14);
+        stone(11.5, 0, .30, true, -.14).turn = -1;
+        stone(12.5, 0, .345, false, .13);
+        stone(13.5, 0, .36);
+
+        // The current reverses into a fast eddy and opens out again.
+        stone(14.23, .68, .35, false, .13);
+        stone(14.96, 0, .34).turn = -1;
+        stone(15.69, .68, .33, false, -.13);
+        stone(16.42, 0, .35);
+        stone(17.42, 0, .39);
       }, 2.07, .32, 2.38),
 
       // A straight skip retains the current spin. A diagonal changes it.
@@ -111,20 +149,29 @@ export function buildEarlyExtras(crossing) {
     [
       // The first two rails pull away from the following turn.
       // Read the rail before snapping back across the centre.
-      crossing('Rink', 42, 'Follow the ice rail', ({ stride, rail }) => {
+      crossing('Rink', 60, 'Follow the ice rail', ({ stride, rail, fork }) => {
         stride(0, .43); rail(.40, 20); stride(-12, .39);
         rail(-.42, -23); stride(14, .38);
         rail(.41, 23); stride(-19, .39);
         stride(16, .38); rail(-.43, -24); stride(14, .40);
+        // First crack: a fixed gold pad with just one broad exit.
+        stride(0, .39);
+        fork(1, 1.8, .335).crumble = true;
+        rail(.38, 12); stride(-18, .39);
       }, 2.07, .32),
 
       // Both lanes lead to the same island. The short lane slides
       // inward, first from one side of the island, then the other.
-      crossing('Floes', 60, 'Gold slides inward', ({ stride, fork, rail }) => {
+      crossing('Floes', 78, 'Gold slides inward', ({ stride, fork, rail, zigzag }) => {
         stride(0, .42); rail(-.38, 12); stride(8, .37);
         fork(1, 1.74, .30).slide = .39;
         stride(0, .36); rail(.43, 28); stride(-15, .35);
-        fork(-1, 1.74, .30).slide = -.39;
+        // The second sliding skip also breaks. Recover on fixed ice.
+        const thin = fork(-1, 1.74, .30);
+        thin.slide = -.39;
+        thin.crumble = true;
+        stride(0, .36); zigzag(2, 39, .345);
+        rail(.40, 15); stride(-21, .37);
         stride(0, .35); rail(-.42, -21); stride(18, .39);
       }, 1.95, .31),
 
@@ -136,7 +183,9 @@ export function buildEarlyExtras(crossing) {
         fork(-1, 1.78, .29).slide = -.44;
         stride(0, .36); zigzag(4, 53, .34);
         stride(0, .37); rail(-.45, 20); stride(-12, .34);
-        fork(1, 1.78, .29).slide = .44;
+        const ledge = fork(1, 1.78, .29);
+        ledge.slide = .44;
+        ledge.crumble = true;
         stride(0, .35); rail(.42, 23); rail(-.42, -17); stride(23, .39);
       }, 1.87, .32),
     ],

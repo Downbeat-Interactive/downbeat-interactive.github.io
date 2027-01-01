@@ -48,7 +48,7 @@ function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.
     return bank;
   }
   // The outer line takes one extra hop. On Drift the inside line moves.
-  function fork(side, width, radius, drift = 0, extra = 0, reach = 1) {
+  function fork(side, width, radius, drift = 0, extra = 0, reach = 1, crumble = false) {
     const { x, y } = end;
     const a = (width - 1) / 2, b = width / 2;
     let shortcut;
@@ -56,6 +56,7 @@ function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.
     stone(x + a, y + offset, .35);
     for (let i = 0; i <= extra; i++) {
       shortcut = stone(x + b + i, y - side * Math.sqrt(reach*reach - b*b), radius, true, i ? -drift : drift);
+      if (crumble) shortcut.crumble = true;
       stone(x + a + 1 + i, y + offset, .34);
     }
     end = stone(x + width + extra, y, .36);
@@ -240,7 +241,7 @@ const originals = [
     stride(0, .31);
     stride(0, .38);
   }, 2.12, .26, 2.65),
-  crossing('Ladder', 45, 'Zigzag or skip a rung', ({ stride, zigzag }) => {
+  crossing('Ladder', 79, 'Zigzag or skip a rung', ({ stride, zigzag }) => {
     // Each straight jump only grazes the edge. The diagonal arrives first.
     stride(0, .45);
     zigzag(6, 55, .305);
@@ -248,7 +249,14 @@ const originals = [
     stride(28, .41);
     zigzag(8, 54, .28);
     stride(-31, .40);
-  }, 2.08, .33),
+
+    // A close pair, a breath, then one more ladder and a final snap.
+    zigzag(2, 43, .345); stride(8, .365);
+    zigzag(4, 55, .305); stride(25, .35);
+    zigzag(2, 40, .34);
+    // Preserve all 17 original metre marks and their spin periods.
+    stride(0, .40, 0, 1.04);
+  }, 2.08, .33 * 79/45),
   crossing('Flash', 65, 'Two fast runs · One fork', ({ stride, fork, zigzag }) => {
     stride(0, .46);
     zigzag(2, 42, .36);
@@ -263,28 +271,42 @@ const originals = [
     stride(0, .39);
   }, 1.68, .44),
   // Frost Fjord. Rails carry the planted pin once and then stop.
-  crossing('Skate', 48, 'Ride the ice rail', ({ stride, rail }) => {
+  crossing('Skate', 74, 'Ride the ice rail', ({ stride, rail, fork }) => {
     stride(0, .40);
     rail(.46, 24); stride(-11, .33);
     rail(-.48, -25); stride(10, .32);
     rail(.42, -12); rail(-.44, 29); stride(-24, .29);
     rail(-.46); rail(-.42); stride(0, .32);
+    // A stable landing separates the two changes in rail direction.
+    fork(-1, 1.76, .30).crumble = true;
+    rail(-.38, -24); stride(14, .34).turn = -1;
+    rail(.39, 23); stride(-10, .37);
   }, 1.88, .32),
-  crossing('Slalom', 56, 'Read the slide', ({ stride, rail, fork }) => {
+  crossing('Slalom', 81, 'Read the slide', ({ stride, rail, fork, zigzag }) => {
     stride(-10, .40);
     rail(-.46, 15); rail(.47, -12); stride(10, .29);
     fork(-1, 1.8, .21);
     rail(.40, 32); stride(-28, .275);
     rail(-.46, -8); rail(.44, 12); rail(-.48, -12);
     stride(0, .29); stride(0, .34);
+    // Cut across the rail to a reversing shortcut, or ride around it.
+    const cut = fork(1, 1.76, .285);
+    cut.turn = -1;
+    cut.crumble = true;
+    stride(0, .35); zigzag(2, 38, .32); rail(-.38); stride(13, .36);
   }, 1.76, .32),
-  crossing('Fracture', 62, 'Hold for the return', ({ stride, rail, zigzag }) => {
+  crossing('Fracture', 90, 'Link the cracks', ({ stride, rail, zigzag, fork }) => {
     stride(0, .40);
     rail(.47); rail(-.48, 6); rail(.44, -9);
     stride(3, .265);
     zigzag(4, 41, .30);
     rail(-.44); rail(-.46, 8); rail(.47, -12); stride(4, .26);
     zigzag(2, 35, .28); stride(0, .34);
+    // Two consecutive cracks share one permanent outside route.
+    stride(0, .36);
+    fork(-1, 1.8, .315, 0, 1, 1, true);
+    rail(-.4, -15); stride(12, .35);
+    zigzag(2, 40, .335); stride(0, .365);
   }, 1.65, .32),
   // Sunken Court. Each wing sets the spin until the next dial.
   crossing('Gates', 45, 'Pick a turn on the dial', ({ stride, dial }) => {
@@ -376,12 +398,20 @@ const additions = [
     }, 1.75,.34),
   ],
   [
-    crossing('Tandem', 48, 'Catch the pulses in pairs', ({ stride, pulse, zigzag }) => {
+    crossing('Tandem', 79, 'Catch the pulses in pairs', ({ stride, pulse, zigzag, stone }) => {
       stride(0,.42);
       // Echo the opening pair in reverse, then link two without a rest.
       pulse(38,0); pulse(-38,.5); stride(-4,.34);
       zigzag(2, 42, .40, .5); stride(8,.33);
       zigzag(4, 38, .40, .25);
+      // Pulse together on the short line, then answer a half-cycle apart.
+      const bank = stride(6,.35);
+      for (const dx of [.39,1.39,2.39]) stone(bank.x+dx,bank.y-.92,.35);
+      pulse(27,.1).gold = true;
+      pulse(0,.1).gold = true;
+      stride(-27,.36);
+      pulse(19,.1); pulse(-26,.6);
+      zigzag(2, 40, .41, .6); stride(0,.36);
     }, 1.82,.29,1.24),
     crossing('Thunder', 58, 'Skip before red or go wide', ({ stride, zigzag, pulse }) => {
       // Break the straight-through skip rhythm at each bank. Keep the
@@ -441,6 +471,27 @@ export const courses = additions.flatMap(([a,b,c], region) => {
   for (const course of group) course.region = region;
   return group;
 });
+// These old routes end before the new minimum. Back up their genuine
+// records before a longer clear can replace them. Never convert old stars
+// into credit on the extended route or erase the existing live keys.
+const shortRoutes = {
+  Duet:13, Eddy:11, Ladder:17, Rink:10, Floes:15, Skate:11, Slalom:14,
+  Fracture:16, Tandem:11,
+};
+function preserveShortRecord(course) {
+  const name = course.name;
+  if (!shortRoutes[name]) return;
+  try {
+    const archive = 'compass-hop:short:' + name;
+    if (localStorage.getItem(archive) !== null) return;
+    const hops = Number(localStorage.getItem('compass-hop:best:' + name));
+    if (!Number.isInteger(hops) || hops < 1 || hops > shortRoutes[name]) return;
+    const stars = localStorage.getItem('compass-hop:stars:' + name);
+    const perfect = localStorage.getItem('compass-hop:perfect:' + name);
+    localStorage.setItem(archive, JSON.stringify({ hops, stars, perfect }));
+  } catch { /* Storage may be unavailable. */ }
+}
+
 export function locationIndex(value) {
   if (value === null) return 0;
   const name = originals[Number(value)]?.name ?? value;
@@ -448,6 +499,7 @@ export function locationIndex(value) {
 }
 
 export function start(course = courses[0]) {
+  preserveShortRecord(course);
   return { course, pivot: course.first, angle: -1.69, period: 3.35, hops: 0,
     perfects: 0, power: 0, passes: 0, longArc: false, age: 0, elapsed: 0, mode: 'swing' };
 }
@@ -542,8 +594,8 @@ function missedPasses(run, target) {
   return count;
 }
 
-// Only the two drifting gold exits crumble. Find the end of the first
-// real pass on their moving orbit, then honour the ordinary rim grace.
+// Find the end of the first real pass off a cracked pad, including
+// moving anchors, then honour the ordinary rim grace.
 function breakTime(run) {
   let opened = false;
   for (let t = 0; t <= run.period; t += .004) {
