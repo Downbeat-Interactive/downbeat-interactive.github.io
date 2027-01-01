@@ -1,3 +1,4 @@
+import { newEndless, advanceEndless, endlessBest } from './endless.js';
 import { buildMap } from './map.js';
 import { start, pose, plant, courses } from './course.js';
 import { draw, resize, departure, drawMenu, quiet } from './paint.js';
@@ -92,7 +93,7 @@ function title() {
   menu.showModal();
   fit();
 }
-function openMap(canResume) {
+function leaveTitle() {
   if (menu.open) {
     menu.close();
     bay.prepend(canvas);
@@ -100,6 +101,9 @@ function openMap(canResume) {
   }
   win.close();
   document.querySelector('#hint').append(speaker);
+}
+function openMap(canResume) {
+  leaveTitle();
   resume.hidden = !canResume;
   play('select');
   chart.showModal();
@@ -110,6 +114,8 @@ function resumePlay() {
   last = performance.now();
   bay.focus({ preventScroll:true });
 }
+document.querySelector('#endless').addEventListener('click', () => beginEndless());
+document.querySelector('#leave').addEventListener('click', title);
 document.querySelector('#play').addEventListener('click', () => openMap(false));
 document.querySelector('#menu').addEventListener('click', title);
 // A phone may send the winning tap's click to a newly revealed button.
@@ -156,8 +162,27 @@ function render() {
   if (dpi) draw(run, shown, water, splash, streak);
 }
 
+const main = document.querySelector('main');
+const limit = document.querySelector('#limit');
+function beginEndless(retry = false) {
+  main.classList.add('endless');
+  run = newEndless(retry ? run.course.seed : undefined);
+  leaveTitle();
+  landingTime = -Infinity;
+  streak = longest = splash = 0;
+  metres.textContent = '0';
+  limit.textContent = 'm · Best ' + endlessBest();
+  result.hidden = true;
+  cue.textContent = 'when the red tip is over a stone';
+  play(retry ? 'retry' : 'select');
+  last = performance.now();
+  bay.focus({ preventScroll:true });
+  render();
+}
+
 function choose(index, sound = 'select') {
   if (!courses[index]) return;
+  main.classList.remove('endless');
   chart.close();
   win.close();
   landingTime = -Infinity;
@@ -169,7 +194,7 @@ function choose(index, sound = 'select') {
   streak = longest = 0;
   last = performance.now();
   splash = 0;
-  document.querySelector('#limit').textContent = '/ ' + run.course.length + ' m';
+  limit.textContent = '/ ' + run.course.length + ' m';
   route.querySelector('span').textContent = (index+1) + '. ' + run.course.name;
   route.setAttribute('aria-label', 'Map · ' + run.course.name);
   try { localStorage.setItem(locationKey, String(index)); } catch { /* session only */ }
@@ -182,11 +207,15 @@ function choose(index, sound = 'select') {
 
 function press(pointer = false) {
   if (document.hidden || menu.open || chart.open || win.open) return;
-  if (run.mode !== 'swing') return choose(selected, 'retry');
+  const endless = run.course.endless;
+  if (run.mode !== 'swing') return endless ? beginEndless(true) : choose(selected, 'retry');
   const next = plant(run, shown);
   // Reject only a duplicate pointer miss. A legal catch, including grace, always wins.
   if (pointer && next.mode === 'miss' && performance.now()-landingTime < 80) return;
   landingTime = pointer && next.mode === 'swing' ? performance.now() : -Infinity;
+  if (endless && next.mode === 'swing') {
+    limit.textContent = 'm · Best ' + advanceEndless(next);
+  }
   if (next.mode !== 'miss') next.wake = departure(run, shown, next);
   run = next;
   streak = run.mode !== 'miss' && run.contact.perfect ? streak + 1 : 0;
@@ -203,9 +232,11 @@ function press(pointer = false) {
     const pad = run.pivot;
     const boost = pad.rush && run.power;
     play(boost ? 'charge' : streak ? 'perfect' : run.contact.edge ? 'edge' : 'plant', boost || streak);
+    if (endless && streak) landing.textContent += ' · Bigger pads!';
     if (pad.rush && streak) landing.textContent += boost ? ' · ' + boost + '/3' : ' · Chain reset';
     const gate = pad.junction || pad.key;
-    const hint = pad.reach ? 'Long stride' : gate ? run.power === 3 ? 'Gold open' : 'Take the outer lane'
+    const hint = endless ? (pad.next.length > 1 ? 'Gold skips a hop' : 'Perfects grow pads')
+      : pad.reach ? 'Long stride' : gate ? run.power === 3 ? 'Gold open' : 'Take the outer lane'
       : pad.rush ? (boost ? 'Chain ' + boost + '/3' : 'Chain reset') : pad.next.some(b => b.key) ? 'Diamond opens gold'
       : pad.next.some(b => b.reach) ? 'Coil extends one stride' : run.course.hint;
     cue.textContent = 'to plant · ' + hint;
@@ -214,6 +245,13 @@ function press(pointer = false) {
     play(clear ? 'clear' : (run.near ? 'rim' : 'miss') + run.course.region);
     outcome.textContent = clear ? 'Across!' : run.near ? run.reason :
       miss[run.course.region];
+    if (endless) {
+      details.textContent = run.pivot.metres + ' m · Best ' + endlessBest() + ' m' +
+        '\n' + run.perfects + ' perfect · Streak ×' + longest;
+      cue.textContent = 'to retry this route';
+      render();
+      return;
+    }
     const improved = clear && run.stars > records[selected].stars;
     const best = finish(clear);
     const stats = 'Perfects ' + run.perfects + ' · Best ' + best.perfects +
@@ -262,7 +300,8 @@ function key(event) {
     if (!event.repeat && /^[1-9]$/.test(event.key)) choose(Number(event.key)-1);
     return;
   }
-  if (!event.repeat) {
+  if (run.course.endless && event.key === 'Escape') return title();
+  if (!run.course.endless && !event.repeat) {
     if (/^[1-9]$/.test(event.key)) {
       event.preventDefault();
       choose(Number(event.key)-1);
