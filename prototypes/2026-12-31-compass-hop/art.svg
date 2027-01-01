@@ -1,12 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg">
 <defs>
-  <linearGradient id="air" x2="0" y2="1">
-    <stop stop-color="#123763"/><stop offset=".4" stop-color="#3ba7c5"/><stop offset=".76" stop-color="#ffd293"/><stop offset="1" stop-color="#ff9158"/>
-  </linearGradient>
   <linearGradient id="sea" x2=".2" y2="1"><stop stop-color="#46dfcd"/><stop offset=".48" stop-color="#1696ab"/><stop offset="1" stop-color="#055279"/></linearGradient>
   <linearGradient id="rock" x2=".6" y2="1"><stop stop-color="#b24b3c"/><stop offset=".55" stop-color="#813243"/><stop offset="1" stop-color="#4d2640"/></linearGradient>
   <linearGradient id="high" x2=".4" y2="1"><stop stop-color="#443b8c"/><stop offset=".58" stop-color="#7874bd"/><stop offset="1" stop-color="#c79ace"/></linearGradient>
-  <linearGradient id="brass" x2=".3" y2="1"><stop stop-color="#fff5b6"/><stop offset=".44" stop-color="#ffcf57"/><stop offset="1" stop-color="#e97826"/></linearGradient>
   <pattern id="ripples" width="144" height="95" patternUnits="userSpaceOnUse">
     <path d="M6 32h29m6 0h9m-32 6h7m51 34h50M90 78h15" fill="none" stroke="#c9ffef" stroke-opacity=".46" stroke-width="3" stroke-linecap="round"/>
     <path d="M104 15v12m-5-6h10" stroke="white" opacity=".7" stroke-width="2"/>
@@ -82,45 +78,6 @@
   <path fill="#fff6db" d="M57 65 16 69 57 9Z"/><path fill="#ff6546" d="M64 23 99 65H64Z"/>
   <path fill="#593d40" d="M10 78 109 73 88 92 36 96Z"/><path stroke="#bef8ea" stroke-width="5" d="M19 97H90M42 107H70"/>
 </g>
-<g id="sunset">
-  <path fill="url(#air)" d="M0 0H1200V600H0Z"/>
-  <path fill="url(#stars)" opacity=".65" d="M0 0H1200V246H0Z"/>
-  <path fill="#ffdf9c" opacity=".45" d="M0 342H472Q431 325 375 329Q350 286 290 311Q234 267 161 309Q96 288 60 320H0ZM1200 251H782Q840 222 886 238Q894 212 949 206Q994 160 1060 200Q1110 191 1144 224Z"/>
-  <path fill="#486782" d="M0 424V298L86 363 191 308 234 364 263 354 316 416ZM1200 230 1130 336 1050 306 994 367 905 330 796 427H1200Z"/>
-  <path fill="#225271" d="M0 351Q134 400 177 363L355 432H0ZM1200 346L1120 321 998 420 954 383 876 429H1200Z"/>
-  <path fill="url(#sea)" d="M0 421H1200V600H0Z"/>
-  <path fill="url(#ripples)" d="M0 421H1200V600H0Z"/>
-  <path fill="#fff6bd" d="M0 420Q510 416 1200 420V424H0ZM390 438H740L551 448H470ZM533 458H786L609 464Z"/>
-  <path fill="#073c52" d="M0 465 43 505 100 493 124 526 289 558 360 600H0ZM1200 452 1130 478 1109 533 998 509 954 565 850 600H1200Z"/>
-  <path fill="#185465" d="M0 465 43 505 100 493 124 526 29 520ZM1200 452 1130 478 1109 533 1160 510ZM1109 533 998 509 954 565Z"/>
-</g>
-<g id="pilot" stroke="#122e47" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
-  <ellipse cx="112" cy="254" rx="92" ry="15" fill="#062f564c" stroke="none"/>
-  <path fill="#c1814c" d="M36 216H190V230C190 263 36 263 36 230Z"/>
-  <ellipse cx="113" cy="215" rx="77" ry="27" fill="#ffdfa3"/>
-  <path d="M59 211Q100 184 166 208" stroke="#fff6d2" fill="none"/>
-  <path d="M83 179A96 96 0 0 1 282 149" stroke="#fff3be" stroke-dasharray="2 14" stroke-width="4" fill="none"/>
-  <g fill="none">
-    <path d="M112 214 155 99 269 167" stroke-width="28"/>
-    <path d="M112 214 155 99 269 167" stroke="#acd5e1" stroke-width="16"/>
-    <path d="M141 139 155 99 204 128" stroke-width="35"/>
-    <path d="M141 139 155 99 204 128" stroke="#ffbc41" stroke-width="23"/>
-    <path d="M125 48 113 20"/>
-  </g>
-  <circle cx="113" cy="18" r="9" fill="#81ffd8" stroke-width="5"/>
-  <rect x="92" y="58" width="125" height="42" rx="14" fill="#c57a3d"/>
-  <g transform="rotate(-9 155 76)">
-    <rect x="102" y="32" width="105" height="90" rx="25" fill="url(#brass)"/>
-    <rect x="112" y="47" width="85" height="54" rx="17" fill="#112e43"/>
-    <path d="M127 80q9-20 18 0m18 0q9-20 18 0" fill="none" stroke="#9bffdd" stroke-width="7"/>
-    <path d="M122 58h20" stroke="#46708c" stroke-width="5"/>
-  </g>
-  <circle cx="112" cy="214" r="24" fill="#ffbc4c"/><circle cx="112" cy="214" r="11" fill="#ffeab1"/>
-  <circle cx="269" cy="167" r="26" fill="#fff8df"/>
-  <circle cx="269" cy="167" r="19" stroke="none" fill="#ff5038"/>
-  <circle cx="266" cy="164" r="6" stroke="none" fill="white"/>
-  <path d="M308 146 324 133M308 175 330 179M290 127 297 106" stroke="#fff6c8"/>
-</g>
 <defs>
   <linearGradient id="polar" x2=".35" y2="1">
     <stop stop-color="#18568a"/><stop offset=".6" stop-color="#1b9ab7"/><stop offset="1" stop-color="#87e6e1"/>
@@ -188,5 +145,24 @@
 <g id="stormEye" fill="none" stroke-width="11" stroke-linecap="round">
   <path d="M108 69Q104 111 59 111C-14 103 11 22 56 48Q82 72 49 72" stroke="#abb9e5"/>
   <path d="M13 53Q25 1 67 9C141 23 94 111 66 73" stroke="#868bd5"/>
+</g>
+<!-- A recessed seat and a pressed brass insert share the same outline. -->
+<defs>
+  <path id="cut" d="M50 6 64 33 94 38 72 59 77 89 50 75 23 89 28 59 6 38 36 33Z"/>
+</defs>
+<g id="socket" stroke-linejoin="round">
+  <use href="#cut" y="4" stroke="#396278" stroke-width="10"/>
+  <use href="#cut" fill="#112f42" stroke="#040f20" stroke-width="9"/>
+  <use href="#cut" fill="none" stroke="#385b70" stroke-width="3"/>
+</g>
+<g id="award" stroke-linejoin="round">
+  <use href="#cut" y="4" fill="#b95d1f" stroke="#90451e" stroke-width="9"/>
+  <use href="#cut" fill="#ffbe3c" stroke="#ef912d" stroke-width="9"/>
+  <path d="M50 49 36 33 50 6ZM50 49 6 38 28 59ZM50 49 23 89 50 75Z" fill="#ffec94"/>
+  <path d="M50 49 64 33 94 38Z" fill="#fff8b8"/>
+  <path d="M50 49 72 59 77 89Z" fill="#ffda67"/>
+  <path d="M50 49 94 38 72 59ZM50 49 50 75 77 89ZM50 49 28 59 23 89Z" fill="#ed8d22"/>
+  <use href="#cut" fill="none" stroke="#ffe99a" stroke-width="4"/>
+  <path d="M11 39 37 34 49 10" fill="none" stroke="#fffde1" stroke-width="4" stroke-linecap="round"/>
 </g>
 </svg>

@@ -1,6 +1,6 @@
-import { buildMap, starRow } from './map.js';
+import { buildMap } from './map.js';
 import { start, pose, plant, courses } from './course.js';
-import { draw, resize, departure } from './paint.js';
+import { draw, resize, departure, drawMenu, quiet } from './paint.js';
 import { play, toggleSound } from './sound.js';
 
 const bay = document.querySelector('#bay');
@@ -17,6 +17,8 @@ const menu = document.querySelector('#start');
 const win = document.querySelector('#win');
 const resume = document.querySelector('#close');
 const speaker = document.querySelector('#sound');
+const canvas = bay.querySelector('canvas');
+let menuTime = 0;
 let landingTime = -Infinity;
 let selected = 0;
 
@@ -84,11 +86,18 @@ try {
 
 function title() {
   chart.close();
-  document.querySelector('.scene').append(speaker);
+  const scene = menu.querySelector('.scene');
+  scene.prepend(canvas);
+  scene.append(speaker);
   menu.showModal();
+  fit();
 }
 function openMap(canResume) {
-  menu.close();
+  if (menu.open) {
+    menu.close();
+    bay.prepend(canvas);
+    fit();
+  }
   win.close();
   document.querySelector('#hint').append(speaker);
   resume.hidden = !canResume;
@@ -195,17 +204,23 @@ function press(pointer = false) {
     play(clear ? 'clear' : (run.near ? 'rim' : 'miss') + run.course.region);
     outcome.textContent = clear ? 'Across!' : run.near ? run.reason :
       miss[run.course.region];
+    const improved = clear && run.stars > records[selected].stars;
     const best = finish(clear);
     const stats = 'Perfects ' + run.perfects + ' · Best ' + best.perfects +
       '\nStreak ×' + longest + ' · Best ×' + best.streak;
     if (clear) {
       result.hidden = true;
       document.querySelector('#finish').textContent = run.course.name + ' · ' + run.pivot.metres + ' m';
-      document.querySelector('#score').textContent = 'Hops ' + run.hops + ' · Best ' + best.hops + '\n' + stats;
+      const scores = [[run.hops, best.hops], [run.perfects, best.perfects], ['×'+longest, '×'+best.streak]];
+      document.querySelectorAll('#score span').forEach((cell, i) => {
+        cell.querySelector('b').textContent = scores[i][0];
+        cell.querySelector('small').textContent = 'Best ' + scores[i][1];
+      });
       const rating = document.querySelector('#rating');
-      rating.textContent = starRow(run.stars) + ' · Best ' + starRow(best.stars);
-      rating.setAttribute('aria-label', run.stars + ' of 3 stars, best ' + best.stars);
-      record.textContent = !run.stars ? 'Cleared · Extra hops'
+      rating.querySelectorAll('.medal').forEach((star, i) => star.classList.toggle('earned', i < run.stars));
+      rating.setAttribute('aria-label', run.stars + ' of 3 stars this run, best ' + best.stars);
+      record.querySelector('strong').textContent = improved ? 'New best!' : 'Best ' + best.stars + '/3';
+      record.querySelector('span').textContent = !run.stars ? 'Extra hops'
         : run.passes ? (run.passes === 1 ? '1 missed pass' : '2+ missed passes')
         : run.longArc ? 'Long dial turn'
         : run.perfects === run.hops ? 'Flawless crossing' : 'First pass on every hop';
@@ -280,7 +295,8 @@ function fit() {
     return;
   }
   dpi = devicePixelRatio;
-  if (shown) render();
+  if (menu.open) drawMenu(quiet.matches ? 0 : menuTime);
+  else if (shown) render();
 }
 function scheduleFit() {
   cancelAnimationFrame(pending);
@@ -300,14 +316,18 @@ document.addEventListener('visibilitychange', restore);
 window.addEventListener('resize', scheduleFit);
 window.addEventListener('orientationchange', scheduleFit);
 window.visualViewport?.addEventListener('resize', scheduleFit);
-bay.querySelector('canvas').addEventListener('contextrestored', restore);
-new ResizeObserver(scheduleFit).observe(bay);
-fit();
+canvas.addEventListener('contextrestored', restore);
+quiet.addEventListener('change', scheduleFit);
+new ResizeObserver(scheduleFit).observe(canvas);
 title();
 function animate(now) {
   if (!document.hidden) {
     if (dpi !== devicePixelRatio) fit();
     const dt = Math.min(.06, Math.max(0, now - last) / 1000);
+    if (menu.open && dpi && !quiet.matches) {
+      menuTime = (menuTime + dt) % 12;
+      drawMenu(menuTime);
+    }
     if (menu.open || chart.open || (win.open && run.age >= .82)) {
       last = now;
       requestAnimationFrame(animate);

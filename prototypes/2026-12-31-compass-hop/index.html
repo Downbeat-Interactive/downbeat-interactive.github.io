@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#082337">
-<title>Compass Hop | Downbeat Interactive</title>
+<title>RotoStep | Downbeat Interactive</title>
+<meta name="description" content="Swing a tiny robot from stone to stone. Tap or press Space to plant your foot across 18 crossings in RotoStep.">
 <link rel="icon" href="data:,">
 <style>
 * { box-sizing: border-box }
@@ -35,7 +36,7 @@ h1 {
   font-style: italic;
 }
 h1 svg { width: 1.06em; margin-right: .24em }
-h1 span { color: var(--gold); margin-left: .18em }
+h1 span { color: var(--gold); margin-left: 0 }
 .distance {
   gap: .3em;
   font-weight: 700;
@@ -242,38 +243,23 @@ dialog button {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   overflow: hidden;
 }
-#start { background: #123763 }
+#start { background: #07688a }
 #start .scene { width:100%; height:100%; position:relative; container-type:size; isolation:isolate }
-.sky, .terrain, #trail { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
-.sun {
-  position:absolute;
-  left:50%;
-  transform:translateX(-50%);
-  bottom:30%;
-  width:min(74cqw,53cqh);
-  aspect-ratio:1;
-  border-radius:50% 50% 0 0 / 100% 100% 0 0;
-  height:min(37cqw,26.5cqh);
-  background:linear-gradient(#ffe6a4,#fff9cf);
-  box-shadow:0 0 0 2cqh #ffe39a30,0 0 0 5cqh #ffe39a26;
-}
+.terrain, #trail { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
 #start h2 {
   position:absolute;
-  top:21%;
+  top:19%;
   left:50%;
   margin:0;
   transform:translate(-50%,-50%) rotate(-5deg);
   white-space:nowrap;
-  font:italic 1000 min(13cqw,16cqh)/.87 Arial,sans-serif;
+  font:italic 1000 min(19cqw,16cqh)/.87 Arial,sans-serif;
   letter-spacing:-.048em;
   -webkit-text-stroke:.066em #0a304a;
   paint-order:stroke fill;
   text-shadow:0 .072em #11324d,0 .095em #08253e;
 }
 #start h2 em { color: var(--gold) }
-.pilot { position:absolute; width:min(80cqw,54cqh); bottom:23%; left:50%; transform:translateX(-50%) }
-.palms, .tower { position:absolute; width:min(24cqw,35cqh); left:4%; bottom:15% }
-.tower { left:auto; right:7%; width:min(17cqw,21cqh); bottom:25% }
 .action {
   color:var(--navy);
   background:var(--gold);
@@ -290,7 +276,7 @@ dialog button {
   justify-content:center;
   gap:.42em;
   position:absolute;
-  left:50%; top:84%;
+  left:50%; top:85%;
   transform:translate(-50%,-50%);
   min-width:min(70cqw,7em);
   font-size:clamp(21px,min(8cqw,5cqh),38px);
@@ -299,13 +285,6 @@ dialog button {
 #play::before { content:''; border:.33em solid transparent; border-left:.52em solid; border-right:0 }
 .action:active { translate:0 3px; box-shadow:0 2px #c97b30,0 4px #092f47 }
 #start #sound { right:12px; top:12px; width:44px; height:44px; background:#05284480; border-radius:50%; color:white }
-@media (max-aspect-ratio:1/1) {
-  #start h2 { font-size:min(20cqw,12cqh); top:24%; text-align:center }
-  #start h2 em { display:block; font-size:1.25em }
-  .palms { left:-11%; bottom:17%; width:42cqw }
-  .tower { right:-3%; bottom:28%; width:22cqw }
-  .pilot { bottom:25% }
-}
 #map[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto }
 .rail {
   min-height:clamp(46px,8dvh,64px);
@@ -404,33 +383,54 @@ dialog button {
   #map .rail { min-height:40px }
 }
 #win {
-  width:min(335px,92vw);
-  max-height:94dvh;
-  padding:clamp(12px,3vh,25px);
+  width:min(362px,94vw);
+  max-height:96dvh;
+  padding:clamp(12px,3vh,24px);
   border:2px solid #ffdf8f;
   border-radius:24px;
   text-align:center;
   box-shadow:0 10px 50px #05162ca8;
 }
 #win h2 { font:italic 1000 clamp(28px,6vh,40px) Arial,sans-serif; margin:0; letter-spacing:-.06em; color:var(--gold) }
-#finish { margin:.3em 0 .7em; font-weight:700 }
-#score { font-weight:700; white-space:pre; margin:.5em 0; line-height:1.5 }
-#record { color:#9cf2ce; font-weight:bold; font-size:15px }
-#rating { color:var(--gold); margin:0; font-weight:bold; font-size:1.12em }
-#record { margin:.3em 0 .7em }
-#rules { margin:.7em 0 1em; color:#badeec; font-size:13px; line-height:1.4 }
-@media (max-height:440px) {
-  #win { font-size:14px; padding:9px }
-  #win h2 { font-size:24px }
-  #score, #rules, #record, #finish { margin:4px 0; line-height:1.2 }
-}
+#finish { margin:.15em 0 .4em; font-weight:700 }
+#rating { display:block; width:min(86%,36vh); margin:auto; overflow:visible }
+#rating .medal { visibility:hidden; transform-origin:center; transform-box:fill-box }
+#rating .earned { visibility:visible }
+#record { margin:.6em 0 1em; color:#badeec; font-size:14px }
+#record strong { color:#9cf2ce }
 #score, #details { font-variant-numeric:tabular-nums }
+#score { display:grid; grid-template-columns:repeat(3,1fr); margin:0; padding:10px 0; background:#11374d; border-radius:14px }
+#score span { font-size:14px; font-weight:bold }
+#score span + span { border-left:1px solid #285066 }
+#score b, #score small { display:block }
+#score b { font-size:22px; color:var(--gold) }
+#score small { font-size:13px; color:#badeec; font-weight:400 }
+#rules { margin:.9em 0 1.1em; color:#badeec; font-size:13px; line-height:1.5 }
+#rules b { color:var(--paper) }
 #win div { display:flex; gap:12px; padding:0 1px 7px }
 #win button { flex:1; min-height:44px }
 #toMap { background:#21506a; border-radius:30px }
+@media (max-height:490px) and (min-width:560px) {
+  #win[open] { display:grid; grid-template-columns:42% 1fr; width:min(652px,96vw); align-items:center; column-gap:18px }
+  #win section { grid-row:1/4 }
+  #rating { width:min(94%,54vh) }
+  #record { margin-bottom:0 }
+}
+@media (max-height:490px) {
+  #win { font-size:14px; padding:12px }
+  #score { padding:5px 0 }
+  #rules { margin:.55em 0 }
+}
 @media (prefers-reduced-motion:no-preference) {
-  #win[open] { animation:land .18s ease-out }
-  @keyframes land { from { opacity:0; transform:translateY(9px) scale(.96) } }
+  #win[open] .earned { animation:settle .34s ease-out backwards }
+  #rating g:nth-child(2) .medal { animation-delay:.1s }
+  #rating g:nth-child(3) .medal { animation-delay:.2s }
+  @keyframes settle {
+    from { opacity:0; transform:translateY(-6px) scale(.62) }
+    62% { opacity:1; transform:scale(1.1) }
+    82% { transform:scale(.96) }
+    to { transform:scale(1) }
+  }
 }
 </style>
 </head>
@@ -444,7 +444,7 @@ dialog button {
         <path fill="#fff8e5" d="M8 37 16 16 24 24Z"/>
         <circle cx="20" cy="20" r="3" fill="#132638"/>
       </svg>
-      Compass <span>Hop</span>
+      Roto<span>Step</span>
     </h1>
     <nav aria-label="Crossings">
       <button type="button" id="prev" aria-label="Previous crossing" aria-keyshortcuts="ArrowLeft">‹</button>
@@ -474,12 +474,7 @@ dialog button {
 </main>
 <dialog id="start" class="sheet" aria-labelledby="title">
   <div class="scene">
-    <svg class="sky" viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true"><use href="./art.svg#sunset"/></svg>
-    <div class="sun"></div>
-    <svg class="tower" viewBox="0 0 120 120" aria-hidden="true"><use href="./art.svg#beacon"/></svg>
-    <svg class="palms" viewBox="0 0 120 120" aria-hidden="true"><use href="./art.svg#islet"/></svg>
-    <svg class="pilot" viewBox="0 0 340 280" aria-hidden="true"><use href="./art.svg#pilot"/></svg>
-    <h2 id="title">Compass <em>Hop</em></h2>
+    <h2 id="title">Roto<em>Step</em></h2>
     <button id="play" class="action" autofocus>Play</button>
   </div>
 </dialog>
@@ -498,19 +493,35 @@ dialog button {
     </div>
   </div>
   <div class="rail bottom">
-    <a href="https://downbeat-feedback.jackson-dean.chatgpt.site/?game=2026-12-31-compass-hop" target="_blank" rel="noopener noreferrer" aria-label="Send feedback"><span>Send </span>feedback</a>
+    <a href="https://downbeat-feedback.jackson-dean.chatgpt.site/?game=2026-12-31-compass-hop" target="_blank" rel="noopener noreferrer" aria-label="Send feedback for RotoStep"><span>Send </span>feedback</a>
     <span id="pick"><strong></strong><span></span></span>
     <button id="close">Resume ›</button>
   </div>
 </dialog>
-<dialog id="win" aria-labelledby="success" aria-describedby="finish score rating record rules">
-  <h2 id="success">Across!</h2>
-  <p id="finish"></p>
-  <p id="score"></p>
-  <p id="rating" role="img"></p>
-  <p id="record"></p>
-  <p id="rules">★ Fewest hops · ★★ Miss at most one pass<br>
-    ★★★ First pass on each chosen pad<span id="dialRule"><br>+ short turns on dials</span></p>
+<dialog id="win" aria-labelledby="success" aria-describedby="finish rating record score rules">
+  <section>
+    <h2 id="success">Across!</h2>
+    <p id="finish"></p>
+    <svg id="rating" viewBox="0 0 320 118" role="img">
+      <g transform="translate(2 17) rotate(-10 50 50)">
+        <use href="./art.svg#socket"/><use class="medal" href="./art.svg#award"/>
+      </g>
+      <g transform="translate(103 1) scale(1.14)">
+        <use href="./art.svg#socket"/><use class="medal" href="./art.svg#award"/>
+      </g>
+      <g transform="translate(218 17) rotate(10 50 50)">
+        <use href="./art.svg#socket"/><use class="medal" href="./art.svg#award"/>
+      </g>
+    </svg>
+    <p id="record"><strong></strong> · <span></span></p>
+  </section>
+  <p id="score">
+    <span>Hops <b></b> <small></small></span>
+    <span>Perfects <b></b> <small></small></span>
+    <span>Streak <b></b> <small></small></span>
+  </p>
+  <p id="rules"><b>1.</b> Fewest hops &nbsp; <b>2.</b> Miss at most one pass<br>
+    <b>3.</b> First pass on each chosen pad<span id="dialRule"><br>+ short turns on dials</span></p>
   <div><button id="retry" class="action" autofocus>Retry</button><button id="toMap">Map</button></div>
 </dialog>
 <script type="module" src="game.js"></script>

@@ -1,8 +1,8 @@
-import { TAU } from './course.js';
+import { TAU, courses } from './course.js';
 
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
-const quiet = matchMedia('(prefers-reduced-motion: reduce)');
+export const quiet = matchMedia('(prefers-reduced-motion: reduce)');
 let w, h, scale, vertical, closeView, sea, region;
 const ink = '#172e3b', white = '#fff8db', mint = '#8affcf';
 
@@ -705,4 +705,56 @@ export function draw(run, pose, time, fallTime, streak) {
     }
     splash(sx(sample.tip), sy(sample.tip), fallTime);
   }
+}
+
+// A four-step promenade over Cove stones. Each planted tip becomes the
+// next pivot. The pan, wavelets and ripples all meet again at 12 seconds.
+const cove = courses[0].first;
+const pathStones = [cove, ...[...cove.ahead].filter(b => !b.gold && b.next.length && b.r < .4).slice(0,3)];
+export function drawMenu(time) {
+  const phase = time * TAU / 12;
+  const beat = time / 3 + .06, step = Math.floor(beat), t = beat - step;
+  const side = step % 2 ? -1 : 1;
+  const swing = Math.min(1, t / .8);
+  const travel = swing*swing*(3-2*swing);
+  const slope = .19;
+  const dx = 100*Math.cos(slope), dy = 50*Math.sin(slope);
+  const zoom = Math.min(w/264, h/460);
+  const x = dx*(.5-travel);
+  const angle = Math.PI + side*slope + travel*(Math.PI-2*side*slope);
+
+  landscape(0, phase*3/1.3, 15*Math.sin(phase), 0);
+  // Sheltered water along the banks, clear in the middle for the sweep.
+  for (const end of [0,1]) at(w*end, h*end, end*Math.PI, () => {
+    ctx.scale(Math.min(w*.48,h*.65), h*.38);
+    for (const [size,fill] of [[1.1,'#67f9db21'],[.94,'#61f6ca48'],
+      [.78+.02*Math.sin(phase*2+end),'#aaf6de9c'],[.74,'#ffeba9'],[.61,'#48b589'],[.53,'#137675']]) {
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      ctx.lineTo(size,0);
+      ctx.bezierCurveTo(.81*size,.08*size,.93*size,.43*size,.49*size,.48*size);
+      ctx.bezierCurveTo(.23*size,.5*size,.29*size,.89*size,0,size);
+      path(fill);
+    }
+  });
+  at(w/2,h*.59,0,()=>{
+    ctx.scale(zoom, zoom);
+    const count = Math.ceil(w/(2*zoom*dx))+2;
+    for (let i=-count;i<=count;i++) {
+      const rock = pathStones[wrap(step+i,4)];
+      stone(rock, x+i*dx, i%2 ? -side*dy : side*dy, false, false, phase*2);
+    }
+    const contact = wrap(t-.8,1);
+    if (contact < .32) {
+      const a = contact/.32;
+      const index = t >= .8 ? 1 : 0;
+      const r = pathStones[wrap(step+index,4)].r*100;
+      ctx.globalAlpha = .65*(1-a);
+      dot(x+index*dx, (index ? -side : side)*dy, r+7+22*a, null, mint, 2);
+      ctx.globalAlpha = 1;
+    }
+    const flex = contact < .11 ? 5*Math.sin(Math.PI*contact/.11) : 0;
+    compass(x, side*dy, angle, side, false, flex, t>.34 && t<.38,
+      t>=.8 || t<.08 ? 'happy' : '');
+  });
 }
