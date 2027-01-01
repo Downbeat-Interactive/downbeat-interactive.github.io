@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#082337">
 <title>RotoStep | Downbeat Interactive</title>
-<meta name="description" content="Swing a tiny robot from stone to stone. Tap or press Space to plant your foot across 18 crossings in RotoStep.">
+<meta name="description" content="Swing a tiny robot from stone to stone. Tap or press Space to plant your foot across 18 crossings or an endless route in RotoStep.">
 <link rel="icon" href="data:,">
 <style>
 * { box-sizing: border-box }
@@ -276,11 +276,23 @@ dialog button {
   justify-content:center;
   gap:.42em;
   position:absolute;
-  left:50%; top:85%;
+  left:50%; top:79%;
   transform:translate(-50%,-50%);
   min-width:min(70cqw,7em);
   font-size:clamp(21px,min(8cqw,5cqh),38px);
   font-style:italic;
+}
+#endless {
+  position:absolute; left:50%; top:92%; transform:translate(-50%,-50%);
+  display:flex; align-items:center; justify-content:center; gap:.36em;
+  min-height:42px; padding:.4em 1.12em; border-radius:2em;
+  font-size:clamp(16px,3cqh,23px); font-style:italic;
+  background:#083149; border:2px solid #79d3da;
+}
+#endless span { color:#8affcf; font: bold 1.45em/.7 Arial }
+@container (height < 520px) {
+  #play { top:83%; left:calc(50% - min(22cqw,80px)); min-width:min(40cqw,6.6em) }
+  #endless { top:83%; left:calc(50% + min(22cqw,80px)) }
 }
 #play::before { content:''; border:.33em solid transparent; border-left:.52em solid; border-right:0 }
 .action:active { translate:0 3px; box-shadow:0 2px #c97b30,0 4px #092f47 }
@@ -432,6 +444,14 @@ dialog button {
     to { transform:scale(1) }
   }
 }
+main.endless :is(#prev,#next,#route,.distance svg), main:not(.endless) #leave { display:none }
+main.endless #leave { font-size:15px; width:auto; padding:0 .85em }
+main.endless .distance b { width:auto }
+main.endless .distance::before { content:'∞'; font-size:1.55em; color:#8affcf; line-height:1 }
+main.endless #limit { font-size:.86em }
+@media (max-width:355px) {
+  main.endless h1 { display:none }
+}
 </style>
 </head>
 <body>
@@ -446,7 +466,8 @@ dialog button {
       </svg>
       Roto<span>Step</span>
     </h1>
-    <nav aria-label="Crossings">
+    <nav aria-label="Game">
+      <button id="leave" type="button">‹ Menu</button>
       <button type="button" id="prev" aria-label="Previous crossing" aria-keyshortcuts="ArrowLeft">‹</button>
       <button type="button" id="route" aria-haspopup="dialog" title="Map · Keys 1–9">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22Z M9 2V19M15 5V22"/></svg>
@@ -476,6 +497,7 @@ dialog button {
   <div class="scene">
     <h2 id="title">Roto<em>Step</em></h2>
     <button id="play" class="action" autofocus>Play</button>
+    <button id="endless"><span aria-hidden="true">∞</span>Endless</button>
   </div>
 </dialog>
 <dialog id="map" class="sheet" aria-labelledby="mapTitle">
