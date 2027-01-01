@@ -118,14 +118,65 @@ document.querySelector('#endless').addEventListener('click', () => beginEndless(
 document.querySelector('#leave').addEventListener('click', title);
 document.querySelector('#play').addEventListener('click', () => openMap(false));
 document.querySelector('#menu').addEventListener('click', title);
-// A phone may send the winning tap's click to a newly revealed button.
-let winPress;
-win.addEventListener('pointerdown', event => { winPress = event.target; });
+// A winning press can release over a newly visible button. Require a
+// separate gesture, even when the winning key or finger was held down.
+const heading = win.querySelector('#success');
+const winNext = win.querySelector('#continue');
+const retry = win.querySelector('#retry');
+let releasing, readyAt, winPress;
+function armSummary() {
+  releasing = null;
+  readyAt = performance.now() + 220;
+  winPress = null;
+}
+function release(event) {
+  if (releasing != null && (event.pointerId ?? event.key) === releasing) armSummary();
+}
+window.addEventListener('pointerup', release, true);
+window.addEventListener('pointercancel', release, true);
+window.addEventListener('keyup', release, true);
+window.addEventListener('blur', () => { if (win.open) armSummary(); });
+
+function ready() {
+  return win.open && releasing == null && performance.now() >= readyAt;
+}
+function inside(event, button) {
+  const box = button.getBoundingClientRect();
+  return event.clientX >= box.left && event.clientX < box.right &&
+    event.clientY >= box.top && event.clientY < box.bottom;
+}
+win.addEventListener('pointerdown', event => {
+  const button = event.target.closest('button');
+  winPress = null;
+  if (!ready() || !event.isPrimary || event.button !== 0 || !button || !inside(event, button)) return;
+  winPress = { button, id:event.pointerId };
+});
+win.addEventListener('pointercancel', () => { winPress = null; });
+win.addEventListener('pointerup', event => {
+  if (winPress?.id === event.pointerId) winPress.released = inside(event, winPress.button);
+});
+function activate(button) {
+  if (button === winNext) choose(selected + 1);
+  else if (button === retry) choose(selected, 'retry');
+  else if (button.id === 'toMap') openMap(false);
+}
 win.addEventListener('click', event => {
-  if (event.detail && event.target !== winPress) return;
-  if (event.target.id === 'continue') choose(selected + 1);
-  if (event.target.id === 'retry') choose(selected, 'retry');
-  if (event.target.id === 'toMap') openMap(false);
+  const button = event.target.closest('button');
+  const press = winPress;
+  winPress = null;
+  if (!event.isTrusted || !ready() || !button || !button.getClientRects().length) return;
+  if (event.detail || event.pointerType) {
+    if (!press?.released || button !== press.button || !inside(event, button)) return;
+  } else if (button !== document.activeElement) return;
+  activate(button);
+});
+win.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' && event.code !== 'Space') return;
+  if (!ready() || event.repeat) return event.preventDefault();
+  if (event.target === heading) {
+    event.preventDefault();
+    activate(win.querySelector('.action'));
+  }
 });
 route.addEventListener('click', () => openMap(true));
 resume.addEventListener('click', resumePlay);
@@ -206,10 +257,12 @@ function choose(index, sound = 'select') {
   render();
 }
 
-function press(pointer = false) {
+function press(event) {
+  const pointer = event?.type === 'pointerdown';
   if (document.hidden || menu.open || chart.open || win.open) return;
   const endless = run.course.endless;
-  if (run.mode !== 'swing') return endless ? beginEndless(true) : choose(selected, 'retry');
+  if (run.mode === 'clear') return;
+  if (run.mode === 'miss') return endless ? beginEndless(true) : choose(selected, 'retry');
   const next = plant(run, shown);
   // Reject only a duplicate pointer miss. A legal catch, including grace, always wins.
   if (pointer && next.mode === 'miss' && performance.now()-landingTime < 80) return;
@@ -281,12 +334,14 @@ function press(pointer = false) {
         : run.longArc ? 'Long dial turn'
         : run.perfects === run.hops ? 'Flawless crossing' : 'First pass on every hop';
       document.querySelector('#dialRule').hidden = !run.course.carry;
-      // The first visible button gets dialog focus. Never wrap the final clear.
-      const final = selected === courses.length - 1;
-      win.querySelector('#continue').hidden = final;
-      win.querySelector('#retry').classList.toggle('action', final);
-      winPress = null;
+      // An older cached page may still contain only Retry and Map.
+      const final = !winNext || selected === courses.length - 1;
+      if (winNext) winNext.hidden = final;
+      retry.classList.toggle('action', final);
+      armSummary();
+      releasing = event?.pointerId ?? event?.key;
       win.showModal();
+      heading.focus({ preventScroll:true });
     } else {
       const label = run.hops ? run.hops + (run.hops === 1 ? ' hop' : ' hops') :
         run.near ? 'Just off the rim' : 'Wait for a lit stone';
@@ -298,6 +353,7 @@ function press(pointer = false) {
 }
 
 function key(event) {
+  if (event.defaultPrevented) return;
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key.toLowerCase() === 'm' && !event.repeat) {
     toggleSound();
@@ -331,7 +387,7 @@ function key(event) {
   event.preventDefault();
   if (!event.repeat && !held) {
     held = true;
-    press();
+    press(event);
   }
 }
 window.addEventListener('keydown', key);
@@ -340,7 +396,7 @@ window.addEventListener('blur', () => { held = false; });
 // Only a press starting inside the playfield may plant or retry.
 bay.addEventListener('pointerdown', event => {
   if (!chart.open && event.isPrimary && event.button === 0) {
-    press(true);
+    press(event);
     // Keep the winning touch's synthetic mouse-down from moving dialog focus.
     if (win.open) event.preventDefault();
   }
