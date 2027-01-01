@@ -202,7 +202,7 @@ const surfaces = [
   ['#ffebb1','#c59859','#5e4539'],
   ['#4f5484','#1f2549','#121631']
 ];
-function shape(rock, r, near, active, radius, closed) {
+function shape(rock, r, near, active, radius) {
   const [light, dark, base] = surfaces[region];
   const side = rock.gold ? '#ac571c' : base;
   const face = rock.gold && region!==5 ? ['#fff4a5','#ffb027'] : [light,dark];
@@ -278,9 +278,8 @@ function shape(rock, r, near, active, radius, closed) {
   ctx.restore();
   ctx.restore();
   if (region===5) {
-    const core = closed ? ['#bb9254','#724841'] :
-      rock.gold ? ['#fff9b4','#ffac25'] : ['#f9ffff','#8ab2fc'];
-    dot(0,0,radius,shade(0,-radius,0,radius,...core),closed?'#dfb16f':'#ecf7ff',1.6);
+    const core = rock.gold ? ['#fff9b4','#ffac25'] : ['#f9ffff','#8ab2fc'];
+    dot(0,0,radius,shade(0,-radius,0,radius,...core),'#ecf7ff',1.6);
     if (rock.phase!==undefined && !rock.gold) {
       const s=radius*.57;
       poly([[.28*s,-s],[-.55*s,.15*s],[-.03*s,.15*s],[-.28*s,s],[.63*s,-.23*s],[.09*s,-.23*s]],'#364885');
@@ -317,8 +316,7 @@ function iceRail(rock,x,y) {
 function stone(rock, x, y, active, near, time, sample) {
   const r = rock.r*100;
   const gold = rock.gold;
-  const closed = near && gold && rock.phase!==undefined && !sample.arcFor(rock).span;
-  if (region>0) at(x,y,0,()=>shape(rock,r,near,active,sample.radius(rock)*100,closed));
+  if (region>0) at(x,y,0,()=>shape(rock,r,near,active,sample.radius(rock)*100));
   else {
     dot(x+2,y+10,r+4,'#00234065');
     arc(x,y+5,r+8+2*Math.sin(time*2+rock.id),.36,2.63,1.8,'#c1ffff9e');
@@ -345,7 +343,7 @@ function stone(rock, x, y, active, near, time, sample) {
     }
   });
   if (gold) at(x, y, vertical ? -Math.PI/2 : 0, () => {
-    const mark = closed ? '#f6d890' : '#814413';
+    const mark = '#814413';
     for (const p of [-6,2]) {
       line(p-2, -6, p+4, 0, 3, mark);
       line(p+4, 0, p-2, 6, 3, mark);

@@ -56,7 +56,7 @@ function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.
   }
   layout({ stride, fork, stone, zigzag, rail, dial, pulse });
   end = stones.at(-1);
-  // Build the graph at full reach. A pulsing shortcut may only open at its crest.
+  // Build the route graph at full reach.
   for (const a of stones.slice().sort((a, b) => b.x-a.x)) {
     a.metres = Math.round(length * a.x / end.x);
     a.next = stones.filter(b => b.x > a.x && Math.abs(Math.hypot(b.x-a.x, b.y-a.y) - 1) <= b.r);
@@ -228,7 +228,7 @@ export const courses = [
     pulse(0, .25); pulse(0, .50); pulse(0, .75);
     stride(0, .32);
   }, 1.78, .33, 1.12),
-  crossing('Squall', 56, 'Gold opens at full swell', ({ stride, pulse, fork }) => {
+  crossing('Squall', 56, 'Gold stays within reach', ({ stride, pulse, fork }) => {
     stride(-12, .40); pulse(15, 0); pulse(0, .42);
     fork(-1, 1.8, .38, 0, 0, 1.23).phase = .15;
     pulse(30, .1); pulse(-34, .55); stride(4, .24);
@@ -261,7 +261,10 @@ export function pose(run) {
   const radius = b => {
     if (b.phase === undefined) return b.r;
     if (b === pivot) return b.r - (b.r-contact.radius)*Math.max(0, 1-age/.18)**2;
-    return b.r*(.7 + .3*Math.cos(phase+b.phase*TAU));
+    // The gold centers sit up to .235 beyond the orbit. A .32 minimum
+    // keeps even the smallest pulse reachable on every sweep.
+    const swell = Math.cos(phase+b.phase*TAU);
+    return b.gold ? .32 + (b.r-.32)*(.5+.5*swell) : b.r*(.7+.3*swell);
   };
   // Seat the new pin at the centre, freeing the other foot immediately.
   const settle = contact ? Math.max(0, 1 - age/.15)**2 : 0;

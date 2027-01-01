@@ -97,8 +97,21 @@ export function buildMap(courses, records, choose) {
     if (world.clientHeight) reveal(world.querySelector('.pin:focus') || world.querySelector('.pin[aria-current=true]'));
   }).observe(world);
 
+  const advance = document.querySelector('#advance');
+  advance.addEventListener('click', () => choose(Number(advance.value)));
+
   function open(index) {
     const best = records.map(record => record.hops);
+    // Follow the last played crossing, independent of hover or keyboard focus.
+    const inRun = !document.querySelector('#close').hidden;
+    const next = inRun || Number.isFinite(best[index]) ? index+1 : index;
+    advance.hidden = !courses[next];
+    document.querySelector('#mapTitle').hidden = !advance.hidden;
+    if (!advance.hidden) {
+      advance.value = next;
+      advance.textContent = 'Next level · ' + (next+1) + ' ›';
+      advance.setAttribute('aria-label', 'Next level · ' + (next+1) + '. ' + courses[next].name);
+    }
     const progress = document.querySelector('#progress');
     progress.textContent = best.filter(Number.isFinite).length + ' / ' + courses.length;
     progress.setAttribute('aria-label', progress.textContent + ' crossings cleared');

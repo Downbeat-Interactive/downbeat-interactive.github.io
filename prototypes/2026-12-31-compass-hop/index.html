@@ -317,6 +317,12 @@ dialog button {
 }
 #map h2 { margin:0; font:italic 900 clamp(20px,3.6vh,32px) Arial,sans-serif; letter-spacing:-.045em }
 #map .rail button { min-height:42px; padding-inline:6px; justify-self:start }
+#map #advance {
+  color:var(--navy); background:var(--gold); padding-inline:.85em;
+  min-height:36px; font-size:clamp(14px,2.4vh,18px); white-space:nowrap;
+  box-shadow:inset 0 -3px #c97b30;
+}
+#advance:active { translate:0 2px }
 #map .rail b { display:flex; gap:.4em; align-items:center; justify-self:end; color:var(--gold) }
 #map .rail b::before { content:'✓'; color:#87efc5 }
 #map .bottom { display:flex; justify-content:space-between; min-height:clamp(44px,7dvh,52px); font-size:14px }
@@ -474,6 +480,7 @@ dialog button {
   <div class="rail">
     <button id="menu">‹ Menu</button>
     <h2 id="mapTitle">Crossings</h2>
+    <button id="advance" hidden></button>
     <b id="progress" aria-label="Crossings cleared"></b>
   </div>
   <div id="world">
