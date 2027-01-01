@@ -24,7 +24,7 @@ export function buildEarlyExtras(crossing) {
       }, 2.72, .42),
 
       // Each bank breaks once. Cross through the middle or stay on the open side.
-      crossing('Estuary', 62, 'Cross between banks', ({ stone }) => {
+      crossing('Estuary', 91, 'Cross between banks', ({ stone }) => {
         stone(1, 0, .43);
         for (const x of [1.52, 3.56, 4.58, 5.60, 6.62]) stone(x, -.78, .345);
         for (const x of [1.52, 2.54, 3.56, 4.58, 6.62]) stone(x, .78, .345);
@@ -32,6 +32,12 @@ export function buildEarlyExtras(crossing) {
         stone(5.09, 0, .30, true); stone(6.11, 0, .29, true);
         stone(7.13, 0, .38);
         stone(8.13, -.23, .36); stone(9.13, 0, .41);
+        // Leave one bank early or thread the last gap on the other.
+        for (const x of [9.65, 10.67, 11.69]) stone(x, .80, .37);
+        for (const x of [10.67, 11.69, 12.71, 13.73]) stone(x, -.80, .36);
+        stone(10.16, 0, .31, true); stone(11.18, 0, .30, true);
+        stone(12.20, 0, .31, true); stone(13.22, 0, .34);
+        stone(14.24, 0, .41);
       }, 2.51, .43),
     ],
     [
