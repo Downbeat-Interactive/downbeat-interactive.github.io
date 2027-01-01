@@ -1,8 +1,8 @@
 import { TAU, courses } from './course.js';
+import { quiet } from './options.js';
 
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
-export const quiet = matchMedia('(prefers-reduced-motion: reduce)');
 let w, h, scale, vertical, closeView, sea, region;
 const ink = '#172e3b', white = '#fff8db', mint = '#8affcf';
 
@@ -872,10 +872,11 @@ export function draw(run, pose, time, fallTime, streak) {
 
 // Four Cove stones, varied only in the menu. Every stride stays exactly
 // one compass span, including the seam between the last and first stones.
-export const menuDuration = 10.24;
+export const menuDuration = 8.8;
+const touchdown = .88;
 const cove = courses[0].first;
 const pathStones = [cove, ...cove.ahead].slice(0,4).map((rock,i) => ({
-  ...rock, r:[.43,.26,.47,.31][i], height:[12,-23,4,24][i]
+  ...rock, r:[.43,.26,.47,.31][i], height:[8,-11,5,-7][i]
 }));
 const stoneAt = i => pathStones[wrap(i,4)];
 let rowWidth = 0;
@@ -891,12 +892,18 @@ export function drawMenu(time) {
   const phase = time * TAU / menuDuration;
   const beat = time * 4 / menuDuration + .06, step = Math.floor(beat), t = beat - step;
   const side = step % 2 ? -1 : 1;
-  const swing = Math.min(1, t / .8);
+  const swing = Math.min(1, t / touchdown);
   const travel = swing*swing*(3-2*swing);
   const prev = stoneAt(step-1), cur = stoneAt(step);
   const zoom = Math.min(w/264, h/510);
   const x = (prev.width*(1-travel) - cur.width*travel)/2;
-  const angle = Math.PI + prev.slope + travel*(Math.PI + cur.slope - prev.slope);
+  // Slide the stones downstream between the banks. Rotate their positions
+  // and the stride together, leaving the shadows and surveyor upright.
+  // Leave breathing room below the wide title on phones.
+  const fall = Math.min(h*.75, Math.max(w,h)*.46);
+  const heading = -Math.atan2(fall, w);
+  const dx = Math.cos(heading), dy = Math.sin(heading);
+  const angle = heading + Math.PI + prev.slope + travel*(Math.PI + cur.slope - prev.slope);
 
   landscape(0, phase*3/1.3, 15*Math.sin(phase), 0);
   // Sheltered water along the banks, clear in the middle for the sweep.
@@ -912,26 +919,27 @@ export function drawMenu(time) {
       path(fill);
     }
   });
-  at(w/2,h*.575,0,()=>{
+  at(w/2,h*.535,0,()=>{
     ctx.scale(zoom, zoom);
-    const count = Math.ceil(w/(2*zoom*90))+2;
+    const count = Math.ceil(Math.hypot(w,h)/(2*zoom*90))+2;
     const pads = [];
     for (let i=step-count;i<=step+count;i++) {
       const rock = stoneAt(i);
-      pads.push({rock, x:x+leftAt(i)-leftAt(step), y:rock.height});
+      const along = x+leftAt(i)-leftAt(step);
+      pads.push({rock, x:along*dx-rock.height*dy, y:along*dy+rock.height*dx});
     }
     stones(pads,phase*2);
-    const contact = wrap(t-.8,1);
+    const pivot = pads[count];
+    const contact = wrap(t-touchdown,1);
     if (contact < .32) {
       const a = contact/.32;
-      const index = t >= .8 ? 1 : 0;
-      const hit = stoneAt(step+index);
+      const hit = t >= touchdown ? pads[count+1] : pivot;
       ctx.globalAlpha = .65*(1-a);
-      dot(x+index*cur.width, hit.height, hit.r*100+7+22*a, null, mint, 2);
+      dot(hit.x, hit.y, hit.rock.r*100+7+22*a, null, mint, 2);
       ctx.globalAlpha = 1;
     }
     const flex = contact < .11 ? 5*Math.sin(Math.PI*contact/.11) : 0;
-    compass(x, cur.height, angle, side, false, flex, t>.34 && t<.38,
-      t>=.8 || t<.08 ? 'happy' : '');
+    compass(pivot.x, pivot.y, angle, side, false, flex, t>.34 && t<.38,
+      t>=touchdown || t<.08 ? 'happy' : '');
   });
 }

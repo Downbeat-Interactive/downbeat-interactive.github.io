@@ -1,7 +1,8 @@
 import { newEndless, advanceEndless, endlessBest } from './endless.js';
 import { buildMap } from './map.js';
 import { start, pose, plant, courses } from './course.js';
-import { draw, resize, departure, drawMenu, menuDuration, quiet } from './paint.js';
+import { draw, resize, departure, drawMenu, menuDuration } from './paint.js';
+import { quiet, settings } from './options.js';
 import { play, toggleSound } from './sound.js';
 
 const bay = document.querySelector('#bay');
@@ -298,7 +299,7 @@ function key(event) {
     event.preventDefault();
     return;
   }
-  if (menu.open || win.open) return;
+  if (menu.open || settings.open || win.open) return;
   if (chart.open) {
     if (!event.repeat && /^[1-9]$/.test(event.key)) choose(Number(event.key)-1);
     return;
@@ -376,7 +377,7 @@ function animate(now) {
   if (!document.hidden) {
     if (dpi !== devicePixelRatio) fit();
     const dt = Math.min(.06, Math.max(0, now - last) / 1000);
-    if (menu.open && dpi && !quiet.matches) {
+    if (menu.open && !settings.open && dpi && !quiet.matches) {
       menuTime = (menuTime + dt) % menuDuration;
       drawMenu(menuTime);
     }

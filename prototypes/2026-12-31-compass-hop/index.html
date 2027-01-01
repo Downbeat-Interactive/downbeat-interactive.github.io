@@ -297,6 +297,62 @@ dialog button {
 #play::before { content:''; border:.33em solid transparent; border-left:.52em solid; border-right:0 }
 .action:active { translate:0 3px; box-shadow:0 2px #c97b30,0 4px #092f47 }
 #start #sound { right:12px; top:12px; width:44px; height:44px; background:#05284480; border-radius:50%; color:white }
+#options {
+  position:absolute;
+  left:12px; top:12px;
+  display:flex; align-items:center; gap:7px;
+  height:44px; padding:0 15px;
+  background:#052844cf; color:white;
+  border-radius:24px;
+}
+#options svg { width:20px; height:20px }
+#settings {
+  width:min(376px,94vw);
+  max-height:95dvh;
+  padding:clamp(16px,4dvh,26px) clamp(14px,5vw,26px);
+  border:2px solid #ffdf8f;
+  border-radius:24px;
+  box-shadow:0 10px 50px #05162ca8;
+  touch-action:pan-y;
+}
+#settings h2 {
+  text-align:center; color:var(--gold);
+  margin:0 0 .44em;
+  font:italic 1000 clamp(27px,5dvh,36px) Arial,sans-serif;
+  letter-spacing:-.045em;
+}
+#settings .setting {
+  display:flex; align-items:center; justify-content:space-between; gap:6px;
+  width:100%; min-height:clamp(48px,8dvh,62px);
+  border-radius:0;
+  font-weight:700; cursor:pointer;
+}
+.setting + .setting { border-top:1px solid #285066 }
+.setting span {
+  width:76px; padding:5px;
+  display:flex; gap:6px; align-items:center; justify-content:space-between;
+  color:var(--paper); background:#295167; border-radius:24px;
+  font-size:14px;
+}
+.setting span::before { content:''; width:24px; height:24px; border-radius:50%; background:currentColor }
+.setting span::after { content:'Off'; margin-right:8px }
+.setting[aria-checked=true] span { background:var(--gold); color:var(--navy); flex-direction:row-reverse }
+.setting[aria-checked=true] span::after { content:'On'; margin:0 0 0 8px }
+#motion {
+  font:inherit; font-size:15px; color:inherit;
+  border:0; border-radius:20px; background:#21506a;
+  padding:0 8px 0 12px; min-height:44px; cursor:pointer;
+}
+#motion:focus-visible { outline:3px solid white; outline-offset:3px }
+#back { display:block; margin:.92em auto 7px; min-width:8em; min-height:44px }
+@media (max-height:400px) {
+  #settings { padding-block:9px 12px }
+  #settings h2 { margin-bottom:.15em }
+  #back { margin-top:.4em }
+}
+@media (max-height:430px) and (max-width:530px) {
+  #options { padding-inline:12px; font-size:0; gap:0 }
+}
 #map[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto }
 .rail {
   min-height:clamp(46px,8dvh,64px);
@@ -384,6 +440,7 @@ dialog button {
 .pin:focus-visible span { background:#fff5c7; color:var(--navy); box-shadow:0 0 0 2px #102b49 }
 .pin:active b { translate:0 3px }
 @media (hover:hover) { .pin:hover b, .action:hover { filter:brightness(1.1); translate:0 -2px } }
+.reduced :is(.pin:hover b, .pin:active b, .action:hover, .action:active, #advance:active) { translate:none }
 @media (max-aspect-ratio:1/1) {
   #atlas { height:max(116.667%,clamp(1155px,233.333%,2030px)) }
   #north { transform:none }
@@ -434,16 +491,14 @@ dialog button {
   #score { padding:5px 0 }
   #rules { margin:.55em 0 }
 }
-@media (prefers-reduced-motion:no-preference) {
-  #win[open] .earned { animation:settle .34s ease-out backwards }
-  #rating g:nth-child(2) .medal { animation-delay:.1s }
-  #rating g:nth-child(3) .medal { animation-delay:.2s }
-  @keyframes settle {
-    from { opacity:0; transform:translateY(-6px) scale(.62) }
-    62% { opacity:1; transform:scale(1.1) }
-    82% { transform:scale(.96) }
-    to { transform:scale(1) }
-  }
+:root:not(.reduced) #win[open] .earned { animation:settle .34s ease-out backwards }
+#rating g:nth-child(2) .medal { animation-delay:.1s }
+#rating g:nth-child(3) .medal { animation-delay:.2s }
+@keyframes settle {
+  from { opacity:0; transform:translateY(-6px) scale(.62) }
+  62% { opacity:1; transform:scale(1.1) }
+  82% { transform:scale(.96) }
+  to { transform:scale(1) }
 }
 main.endless :is(#prev,#next,#route,.distance svg), main:not(.endless) #leave { display:none }
 main.endless #leave { font-size:15px; width:auto; padding:0 .85em }
@@ -499,7 +554,26 @@ main.endless #limit { font-size:.86em }
     <h2 id="title">Roto<em>Step</em></h2>
     <button id="play" class="action" autofocus>Play</button>
     <button id="endless"><span aria-hidden="true">∞</span>Endless</button>
+    <button id="options" aria-haspopup="dialog" aria-label="Options">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M2 6H6 M12 6H22 M2 18H12 M18 18H22"/>
+        <circle cx="9" cy="6" r="3"/><circle cx="15" cy="18" r="3"/>
+      </svg>Options
+    </button>
   </div>
+</dialog>
+<dialog id="settings" aria-labelledby="settings-title">
+  <h2 id="settings-title">Options</h2>
+  <button id="music" class="setting" role="switch" aria-checked="true" autofocus>Music<span aria-hidden="true"></span></button>
+  <button id="effects" class="setting" role="switch" aria-checked="true">Sound Effects<span aria-hidden="true"></span></button>
+  <label class="setting" for="motion">Reduced Motion
+    <select id="motion">
+      <option value="system">System</option>
+      <option value="on">On</option>
+      <option value="off">Off</option>
+    </select>
+  </label>
+  <button id="back" class="action">Back</button>
 </dialog>
 <dialog id="map" class="sheet" aria-labelledby="mapTitle">
   <div class="rail">

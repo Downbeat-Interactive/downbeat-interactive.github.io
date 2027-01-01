@@ -1,10 +1,70 @@
 // Short, original mechanical sounds. One mono buffer per gesture, generated
 // on first use. Fast retries release the preceding tail instead of stacking.
 const toggle = document.querySelector('#sound');
-const key = 'compass-hop:muted';
+const music = document.querySelector('#music');
+const effects = document.querySelector('#effects');
+const key = 'compass-hop:muted', mixKey = 'compass-hop:mix';
+// Two independent bits. Keep the last audible pair separate from master mute.
+const MUSIC = 1, EFFECTS = 2;
+const MUSIC_GAIN = .30;
 const clips = new Map();
-let context, voice, muted = false;
-try { muted = localStorage.getItem(key) === '1'; } catch { /* optional */ }
+let context, output, musicLevel, voice, pendingMusic;
+let requested = false, activated = false;
+let mix = MUSIC | EFFECTS, muted = false;
+try {
+  muted = localStorage.getItem(key) === '1';
+  const saved = Number(localStorage.getItem(mixKey));
+  if ([MUSIC, EFFECTS, MUSIC | EFFECTS].includes(saved)) mix = saved;
+} catch { /* storage optional */ }
+const activeMix = () => muted ? 0 : mix;
+const enabled = channel => Boolean(activeMix() & channel);
+
+// Only a trusted gesture can unlock the first sound. Changing screens and
+// retrying a crossing share the same context and the same musical playhead.
+for (const type of ['click', 'pointerdown', 'keydown']) {
+  window.addEventListener(type, event => { if (event.isTrusted) activated = true; }, true);
+}
+
+function canPlayMusic() {
+  return enabled(MUSIC) && !document.hidden && context.state === 'running';
+}
+
+async function startMusic() {
+  if (!canPlayMusic()) return;
+  try {
+    if (!requested) {
+      requested = true;
+      const url = new URL('./quarter-turn.mp3', import.meta.url);
+      const response = await fetch(url, { mode:'same-origin' });
+      if (!response.ok) return;
+      pendingMusic = await context.decodeAudioData(await response.arrayBuffer());
+    }
+    // A mute or tab change during the download defers playback until visible.
+    if (!pendingMusic || !canPlayMusic()) return;
+    const loop = context.createBufferSource();
+    loop.buffer = pendingMusic;
+    pendingMusic = null;
+    loop.loop = true; // Use the full decoded buffer, including at resampled rates.
+    loop.connect(musicLevel);
+    loop.start();
+  } catch { /* Effects remain available without the soundtrack. */ }
+}
+
+function unlock() {
+  if (!activated || muted || document.hidden) return false;
+  if (!context) {
+    const audio = new AudioContext({ latencyHint:'interactive' });
+    output = audio.createGain();
+    musicLevel = audio.createGain();
+    musicLevel.gain.value = enabled(MUSIC) ? MUSIC_GAIN : 0;
+    musicLevel.connect(output).connect(audio.destination);
+    context = audio;
+    context.addEventListener('statechange', startMusic);
+  }
+  if (context.state !== 'running') context.resume().catch(() => {});
+  startMusic();
+  return true;
+}
 
 function make(kind, accent) {
   const rate = context.sampleRate;
@@ -100,10 +160,8 @@ function release() {
 }
 
 export function play(kind, streak = 0) {
-  if (!kind || muted || document.hidden) return;
   try {
-    context ??= new AudioContext({ latencyHint:'interactive' });
-    if (context.state !== 'running') context.resume().catch(() => {});
+    if (!kind || !unlock() || !enabled(EFFECTS)) return;
     release();
     const accent = kind === 'charge' ? streak : kind === 'perfect' ? Math.min(5, Math.max(0, streak-1)) : 0;
     const clip = accent ? kind + accent : kind;
@@ -112,7 +170,7 @@ export function play(kind, streak = 0) {
     voice = { source, level };
     source.buffer = clips.get(clip);
     source.playbackRate.value = accent ? 1 + accent*.055 : .968 + Math.random()*.064;
-    source.connect(level).connect(context.destination);
+    source.connect(level).connect(output);
     source.onended = () => {
       level.disconnect();
       if (voice?.source === source) voice = null;
@@ -121,17 +179,54 @@ export function play(kind, streak = 0) {
   } catch { /* A browser without audio can still play. */ }
 }
 
-export function toggleSound() {
-  muted = !muted;
-  if (muted) release();
-  else play('select');
-  toggle.setAttribute('aria-pressed', String(!muted));
-  try { localStorage.setItem(key, muted ? '1' : '0'); } catch { /* optional */ }
+function pause() {
+  if (!context) return;
+  output.gain.cancelScheduledValues(context.currentTime);
+  output.gain.value = 0;
+  voice?.level.disconnect();
+  release();
+  context.suspend().catch(() => {});
 }
-toggle.setAttribute('aria-pressed', String(!muted));
+
+function sync() {
+  toggle.setAttribute('aria-pressed', String(!muted));
+  music.setAttribute('aria-checked', String(enabled(MUSIC)));
+  effects.setAttribute('aria-checked', String(enabled(EFFECTS)));
+  if (!context) return;
+  if (muted || document.hidden) return pause();
+  if (!enabled(EFFECTS)) release();
+  const now = context.currentTime;
+  musicLevel.gain.setTargetAtTime(enabled(MUSIC) ? MUSIC_GAIN : 0, now, .008);
+  output.gain.setTargetAtTime(1, now, .004);
+  context.resume().catch(() => {});
+  startMusic();
+}
+
+// The speaker and M restore the last nonempty mix. While globally muted,
+// turning on one switch enables only that channel.
+function setMix(next) {
+  const previous = activeMix();
+  muted = !next;
+  if (next) mix = next;
+  try {
+    localStorage.setItem(key, muted ? '1' : '0');
+    localStorage.setItem(mixKey, String(mix));
+  } catch { /* session only */ }
+  sync();
+  if (next & ~previous) play('select');
+}
+
+export function toggleSound() { setMix(muted ? mix : 0); }
+music.addEventListener('click', () => setMix(activeMix() ^ MUSIC));
+effects.addEventListener('click', () => setMix(activeMix() ^ EFFECTS));
 toggle.addEventListener('click', toggleSound);
-document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
+sync();
+document.addEventListener('visibilitychange', sync);
+window.addEventListener('pagehide', pause);
+window.addEventListener('pageshow', sync);
 // Some touch browsers grant audio only on release, after pointerdown.
-window.addEventListener('pointerup', () => {
-  if (!muted && context?.state === 'suspended') context.resume().catch(() => {});
+window.addEventListener('pointerup', event => {
+  if (event.isTrusted && !muted && !document.hidden && context?.state === 'suspended') {
+    context.resume().catch(() => {});
+  }
 });
