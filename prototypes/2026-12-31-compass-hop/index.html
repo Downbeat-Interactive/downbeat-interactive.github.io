@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#082337">
 <title>RotoStep | Downbeat Interactive</title>
-<meta name="description" content="Swing a tiny robot from stone to stone. Tap or press Space to plant your foot across 21 crossings or an endless route in RotoStep.">
+<meta name="description" content="Swing a tiny robot from stone to stone. Tap or press Space to plant your foot across 42 crossings or an endless route in RotoStep.">
 <link rel="icon" href="data:,">
 <style>
 * { box-sizing: border-box }
@@ -180,7 +180,8 @@ footer:has(#landing:not([hidden])) > :is(#keyboard, #or, #tap, #cue) { display: 
   header h1 { font-size: 0 }
   header h1 svg { width: 28px; margin: 0 }
   header { --tab-height: 35px }
-  #route { padding: 0 .28em; width: 8.4em }
+  #route { padding: 0 .28em; width: 8.4em; gap:.2em }
+  #route span { font-size:.93em }
   .distance { font-size: clamp(13px, 3.9vw, 16px) }
   #landing { font-size: clamp(14px, 4.3vw, 18px) }
 }
@@ -391,10 +392,11 @@ dialog button {
   scrollbar-width:thin; scrollbar-color:#ffe199 #082337;background:#208da8;
   scroll-padding-block:55px 85px;
 }
-#atlas { position:relative; height:max(116.667%, min(233.333%, 710px)); container-type:size; isolation:isolate }
+#atlas { position:relative; overflow:clip; height:clamp(1400px, 233.333%, 2240px); container-type:size; isolation:isolate }
 .terrain { height:42.858% }
 #land { top:57.142% }
-#north { top:14.285%; transform:scaleX(-1) }
+#north { top:14.285% }
+.terrain g { transform:matrix(0,-.5,2,0,0,600) }
 #works { display:block; width:100%; height:14.286% }
 #trail { z-index:1; overflow:visible }
 #trail path { fill:none; stroke:#13294188; stroke-width:8px; stroke-linecap:round; vector-effect:non-scaling-stroke }
@@ -403,11 +405,11 @@ dialog button {
 .landmark, .pin { position:absolute; transform:translate(-50%,-50%) }
 .landmark { aspect-ratio:1; pointer-events:none }
 .pin {
-  --disc:clamp(33px,min(5.0cqw,5.83cqh),68px);
+  --disc:clamp(33px,min(5.0cqw,3.1cqh),68px);
   z-index:3;
   width:clamp(66px,10cqw,122px);
   height:var(--disc);
-  font-size:clamp(12px,min(1.6cqw,2.1cqh),18px);
+  font-size:clamp(12px,min(1.6cqw,1.3cqh),18px);
   white-space:nowrap;
 }
 .pin b {
@@ -441,11 +443,9 @@ dialog button {
 .pin:active b { translate:0 3px }
 @media (hover:hover) { .pin:hover b, .action:hover { filter:brightness(1.1); translate:0 -2px } }
 .reduced :is(.pin:hover b, .pin:active b, .action:hover, .action:active, #advance:active) { translate:none }
-@media (max-aspect-ratio:1/1) {
-  #atlas { height:max(116.667%,clamp(1155px,233.333%,2030px)) }
-  #north { transform:none }
-  .terrain g { transform:matrix(0,-.5,2,0,0,600) }
-  .pin { --disc:clamp(33px,min(13cqw,3.34cqh),60px); width:27cqw; font-size:clamp(12px,3.6cqw,17px) }
+@media (max-aspect-ratio:1/1), (max-width:680px) {
+  #atlas { height:clamp(2170px, 350%, 3080px) }
+  .pin { --disc:clamp(33px,min(13cqw,2.24cqh),60px); width:29cqw; font-size:clamp(12px,3.6cqw,17px) }
 }
 @media (max-height:630px) and (max-aspect-ratio:1/1), (max-height:440px) {
   .pin span { margin-top:3px }

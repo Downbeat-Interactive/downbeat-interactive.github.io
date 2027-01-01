@@ -222,11 +222,13 @@ const surfaces = [
   ['#ffebb1','#c59859','#5e4539'],
   ['#4f5484','#1f2549','#121631']
 ];
-function faceColors(rock) {
+// Endless mixes campaign stones on the same water background.
+const skinOf = rock => rock.skin ?? region;
+function faceColors(rock, region = skinOf(rock)) {
   return rock.gold && region!==5 ? ['#fff4a5','#ffb027'] : surfaces[region].slice(0,2);
 }
 
-function finishHull(rock,hull) {
+function finishHull(rock,hull, region = skinOf(rock)) {
   ctx.lineWidth = 7;
   ctx.strokeStyle = rock.gold ? '#ac571c' : surfaces[region][2];
   ctx.fillStyle = shade(-52,-95,65,86,...faceColors(rock));
@@ -234,7 +236,7 @@ function finishHull(rock,hull) {
   ctx.fill(hull);
 }
 
-function support(rock, r) {
+function support(rock, r, region = skinOf(rock)) {
   ctx.save();
   ctx.scale(r/100,r/100);
   let hull = cloud;
@@ -267,7 +269,7 @@ function support(rock, r) {
   return hull;
 }
 
-function shape(rock, r, near, active, radius, hull) {
+function shape(rock, r, near, active, radius, hull, region = skinOf(rock)) {
   ctx.save();
   ctx.scale(r/100,r/100);
   if (region===1 || region===2) {
@@ -354,7 +356,8 @@ function iceRail(rock,x,y) {
 // Three lit teeth on a flywheel signal a powered shortcut.
 function machine(rock, r, near, active, sample) {
   const { power, pivot } = sample;
-  const live = power === 3 && (pivot.key || pivot.junction || pivot.rush) === rock;
+  const charge = (pivot.key || pivot.junction || pivot.rush) === rock ? power : 0;
+  const live = charge === 3;
   const locked = rock.gate && !live && rock !== pivot;
   const face = rock.gate ? ['#fff4ae','#ffb41b'] : rock.reach ? ['#c4fffa','#41decb']
     : rock.key ? ['#ffedb7','#ffac47'] : rock.rush ? ['#ecf6ff','#9ccaff'] : ['#fff3dc','#ebc396'];
@@ -382,12 +385,18 @@ function machine(rock, r, near, active, sample) {
         line(a+4,0,a-4,9,3.6,paint);
       }
     });
-    const lit = rock === pivot ? power : rock.gate && live ? 3 : 0;
-    for(let i=0;i<3;i++) dot((i-1)*11,r-6,4.2,i<lit?mint:'#687386',ink,2);
   }
   if (locked) {
     line(-r*.7,r*.7,r*.7,-r*.7,6,ink);
     line(-r*.7,r*.7,r*.7,-r*.7,3,'#ff976b');
+  }
+  if ((rock.rush && rock === pivot) || rock.gate==='rush') {
+    // Only the matching gate fills, even with another gate on screen.
+    const lit = rock === pivot ? power : charge;
+    for (let i=0; i<3; i++) {
+      dot((i-1)*12,r-6,5,i<lit?mint:'#465468',ink,2);
+      if (i<lit) dot((i-1)*12,r-6,2,white);
+    }
   }
 }
 
@@ -410,6 +419,7 @@ function stones(pads, time, sample) {
   }
   for (const pad of pads) {
     const { rock, x, y, active } = pad;
+    const region = skinOf(rock);
     const r = rock.r*100;
     if (region===6) {
       dot(x,y+6,r+3,'#613346',ink,2);
@@ -431,6 +441,7 @@ function stones(pads, time, sample) {
 function stone({rock, x, y, active, near, hull}, sample) {
   const r = rock.r*100;
   const gold = rock.gold;
+  const region = skinOf(rock);
   if (region===6) at(x,y,0,()=>machine(rock,r,near,active,sample));
   else if (region>0) at(x,y,0,()=>shape(rock,r,near,active,sample.radius(rock)*100,hull));
   else {
@@ -466,7 +477,9 @@ function stone({rock, x, y, active, near, hull}, sample) {
 // Follow the unique shortest continuation, including Glyph's gold forks.
 // As in plant(), the freed foot starts back at the previous pad centre.
 function shortTurn(sample, dial) {
-  const exits = dial.next.filter(b => b.minimum + 1 === dial.minimum);
+  // Endless has no finish costs. Only preview an unambiguous exit.
+  const exits = dial.minimum == null ? dial.next
+    : dial.next.filter(b => b.minimum + 1 === dial.minimum);
   if (exits.length !== 1) return 0;
   const incoming = sample.arcFor(dial, sample.pivot.x, sample.level(sample.pivot));
   const outgoing = sample.arcFor(exits[0], dial.x, sample.level(dial));
@@ -798,7 +811,17 @@ export function draw(run, pose, time, fallTime, streak) {
   const turn = vertical ? -Math.PI/2 : 0;
   // Keep the camera steady as the drifting pin and free foot move together.
   const cross = a => 100*((a.drift || a.slide ? sample.level(a) : a.y)-cy);
-  const inset = run.course.region===6 ? 174 : 145;
+  // Pull back over several strides before the first possible spring.
+  // Use the continuous camera position, including during a landing pan.
+  let inset = run.course.region===6 ? 174 : 145;
+  if (run.course.endless) {
+    const wide = Math.min(1, Math.max(0, (cx-25)/6));
+    const zoom = scale*(1-.16*wide);
+    ctx.setTransform(zoom,0,0,zoom,0,0);
+    w = canvas.width/zoom;
+    h = canvas.height/zoom;
+    inset += 29*wide;
+  }
   const sx = a => vertical ? w/2 + cross(a) : inset + 100*(a.x-cx);
   const sy = a => vertical ? h-inset - 100*(a.x-cx) : h/2 + cross(a);
   const x = sx(sample), y = sy(sample), angle = sample.heading + turn;
@@ -809,14 +832,19 @@ export function draw(run, pose, time, fallTime, streak) {
   for (const p of run.wake || []) {
     dissolve(sx(p),sy(p),p.r*100,run.elapsed+age+fallTime-p.time);
   }
-  if (region===3) {
+  if (region===3 || run.course.endless) {
     for (const a of [pivot,...pivot.ahead]) {
       if (!a.slide) continue;
       const track = { x:a.x, y:a.y };
       iceRail(a,sx(track),sy(track));
     }
   }
-  if (region===6) {
+  if (region===6 || run.course.endless) {
+    const gate = pivot.rush || pivot.junction;
+    if (gate?.gate === 'rush' && sample.power === 3 && mode === 'swing') {
+      const pulse = quiet.matches ? 0 : .5 - .5*Math.cos(now*6);
+      dot(sx(gate),sy(gate),gate.r*100+8+4*pulse,null,mint,3+pulse);
+    }
     for (const pad of [pivot, ...pivot.ahead]) {
       if (!pad.key) continue;
       const gate = pad.key;
@@ -842,7 +870,7 @@ export function draw(run, pose, time, fallTime, streak) {
   pads.push({rock:pivot, x:sx(pivot), y:sy(pivot)});
   stones(pads,now,sample);
   if (mode === 'swing') {
-    if (region===4) {
+    if (region===4 || run.course.endless) {
       for (const pad of pads) if (pad.near && pad.rock.split) dialEdge(sample, pad, turn);
     }
     forecast(run, sample, sx(pivot), sy(pivot), turn);
@@ -876,7 +904,7 @@ export function draw(run, pose, time, fallTime, streak) {
 // one compass span, including the seam between the last and first stones.
 export const menuDuration = 8.8;
 const touchdown = .88;
-const cove = courses[0].first;
+const cove = courses.find(c => c.name === 'Cove').first;
 const pathStones = [cove, ...cove.ahead].slice(0,4).map((rock,i) => ({
   ...rock, r:[.43,.26,.47,.31][i], height:[8,-11,5,-7][i]
 }));
