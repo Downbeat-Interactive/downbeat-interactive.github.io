@@ -189,21 +189,22 @@ function charge(pad, power, late) {
 
 const originals = [
   crossing('Cove', 80, 'Gold skips a hop', ({ stride, fork }) => {
-    stride(-8, .51);
+    stride(-8, .51).turn = -1;
     stride(22, .415);
-    stride(-14, .38);
+    stride(-14, .38).turn = -1;
     fork(-1, 1.8, .236);
     stride(27, .37);
-    stride(-21, .355);
+    stride(-21, .355).turn = -1;
     stride(10, .34);
-    fork(1, 1.84, .213);
-    stride(-24, .33);
-    stride(5, .345);
+    // The middle shortcut reverses into a quick pair on the far bank.
+    fork(1, 1.84, .213).turn = -1;
+    stride(-35, .33).turn = -1;
+    stride(35, .345);
     fork(-1, 1.76, .2);
-    stride(29, .335);
-    stride(-23, .32);
-    stride(2, .415);
-  }, 2.63, .43),
+    stride(19, .335);
+    stride(-23, .32).turn = -1;
+    stride(9, .415);
+  }, 2.44, .41),
   crossing('Pearls', 50, 'Aim for the brass marks', ({ stride, fork }) => {
     // The orbit grazes alternating inside and outside edges of the disks.
     stride(-15, .44);
@@ -283,14 +284,15 @@ const originals = [
     stride(0, .33);
     stride(22, .30, -.21);
     stride(-21, .30, .21);
-    stride(0, .30, -.24);
-    stride(0, .31);
-    stride(0, .38);
+    // Opposing currents pull the pair apart. Reverse out of the trough.
+    stride(32, .32, -.17);
+    stride(-32, .32, .17).turn = -1;
+    stride(31, .35, -.15);
     // Catch the switchback into the returning tide. The gold pair
     // closes together just as the outer line holds steady.
     stride(-34, .34, .18).turn = -1;
     stride(34, .34, -.18); stride(0, .36);
-    fork(-1, 1.77, .285, -.18, 1).crumble = true;
+    fork(-1, 1.77, .285, -.11, 1).crumble = true;
     stride(-16, .32, .19); stride(14, .39);
   }, 2.12, .26, 2.65),
   crossing('Ladder', 79, 'Zigzag or skip a rung', ({ stride, zigzag }) => {
@@ -415,6 +417,7 @@ const originals = [
     const gust = pulse(0, 0);
     gust.sweep = zigzag(4, 58.5, .40, .5)[1];
     gust.sweep.swept = true;
+    gust.sweepOffset = .05;
     zigzag(2, 29, .385, .55); zigzag(2, 45, .385, .05); stride(0, .32);
   }, 1.57, .30, .95),
   crossing('Vault', 99, 'Spring over the long bank', ({ stride, vault, zigzag }) => {
@@ -649,7 +652,7 @@ export function pose(run) {
   const tip = { x: x + reach*Math.cos(heading), y: y + reach*Math.sin(heading) };
   // A striped bar sweeps the trailing side of horizontal skips. Its phase
   // follows the swing, so every pass still has a clean centre and bypass.
-  const bar = pivot.sweep ? .39 - .22*Math.cos(heading-.42) : 0;
+  const bar = pivot.sweep ? .39 + (pivot.sweepOffset || 0) - .22*Math.cos(heading-.42) : 0;
   const blocked = b => b === pivot.sweep && tip.y >= b.y+bar;
   const gap = b => Math.hypot(b.x-tip.x, level(b)-tip.y) - radius(b);
   const next = targets(pivot, run.power);

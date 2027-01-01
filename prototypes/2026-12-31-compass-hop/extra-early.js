@@ -33,10 +33,14 @@ export function buildEarlyExtras(crossing) {
         stone(7.13, 0, .38);
         stone(8.13, -.23, .36); stone(9.13, 0, .41);
         // Leave one bank early or thread the last gap on the other.
-        for (const x of [9.65, 10.67, 11.69]) stone(x, .80, .37);
+        for (const x of [9.65, 10.67, 11.69]) stone(x, .87, .37);
         for (const x of [10.67, 11.69, 12.71, 13.73]) stone(x, -.80, .36);
-        stone(10.16, 0, .31, true); stone(11.18, 0, .30, true);
-        stone(12.20, 0, .31, true); stone(13.22, 0, .34);
+        // The direct cut now crosses the seam twice. The high bank
+        // avoids the quick return but costs another hop.
+        stone(10.16, .08, .31, true).turn = -1;
+        stone(11.18, .30, .30, true);
+        stone(12.20, -.24, .31, true).turn = -1;
+        stone(13.22, .20, .34);
         stone(14.24, 0, .41);
       }, 2.51, .43),
     ],
