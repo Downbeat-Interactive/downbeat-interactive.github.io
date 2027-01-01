@@ -203,7 +203,9 @@ function render() {
   shown = pose(run);
   const label = run.mode !== 'swing' ? outcome.textContent + ' Retry'
     : !shown.hit ? sky[run.course.region]
-    : shown.hit.reach ? 'Plant on spring' : shown.hit.key ? 'Plant on switch'
+    : shown.hit.tempo ? (shown.hit.tempo < 2 ? 'Plant to speed up' : 'Plant to ease the swing')
+    : shown.hit.crumble ? 'Plant on crumbling gold' : shown.hit.gear ? 'Plant to shift the gears'
+    : shown.hit.reach < 1 ? 'Plant for a short stride' : shown.hit.reach ? 'Plant on spring' : shown.hit.key ? 'Plant on switch'
     : shown.hit.rush ? 'Plant on chain' : shown.hit.gold ? 'Plant on shortcut' : shown.hit.slide ? 'Plant on sliding ice' : 'Plant on stone';
   const spin = shown.hit && shown.turnFor(shown.hit);
   const action = spin && run.mode === 'swing' && (shown.hit.split || spin !== run.pivot.turn)
@@ -288,9 +290,13 @@ function press(event) {
     play(boost ? 'charge' : streak ? 'perfect' : run.contact.edge ? 'edge' : 'plant', boost || streak);
     if (credit === 2) landing.textContent += ' (+2)';
     else if (endless && streak && !pad.rush) landing.textContent += ' · Bigger pads!';
+    if (pad.tempo && streak) landing.textContent += pad.tempo < 2 ? ' · Faster' : ' · Slower';
     if (pad.rush && streak) landing.textContent += boost ? ' · ' + boost + '/3' : ' · Chain reset';
     const gate = pad.junction || pad.key;
-    const hint = pad.reach ? 'Long stride' : gate ? run.power === 3 ? 'Gold open' : 'Take the outer lane'
+    const hint = pad.crumble ? 'Leave on this pass' : pad.gear ? 'Gear shifted · Gold open'
+      : pad.next.some(b => b.gear) ? 'Diamond shifts the gears'
+      : pad.reach < 1 ? 'Short stride' : pad.next.some(b => b.reach < 1) ? 'Purple shortens one stride'
+      : pad.reach ? 'Long stride' : gate ? run.power === 3 ? 'Gold open' : 'Take the outer lane'
       : pad.rush ? (boost ? 'Chain ' + boost + '/3' : 'Chain reset') : pad.next.some(b => b.key) ? 'Diamond opens gold'
       : pad.next.some(b => b.reach) ? 'Coil extends one stride' : !endless ? run.course.hint
       : pad.next.some(b => b.rush) ? '3 first passes open gold'
@@ -302,8 +308,8 @@ function press(event) {
   } else {
     const clear = run.mode === 'clear';
     play(clear ? 'clear' : (run.near ? 'rim' : 'miss') + run.course.region);
-    outcome.textContent = clear ? 'Across!' : run.near ? run.reason :
-      miss[run.course.region];
+    outcome.textContent = clear ? 'Across!' : (run.near || run.age > run.breakAt)
+      ? run.reason : miss[run.course.region];
     if (endless) {
       const best = endlessBest();
       details.textContent = run.pivot.metres + ' m · Best ' + best.metres + ' m' +
@@ -457,6 +463,8 @@ function animate(now) {
     water += dt;
     if (run.mode === 'miss') splash += dt;
     else run.age += dt;
+    // Expire on the active simulation clock, including the full rim grace.
+    if (run.mode === 'swing' && run.age > run.breakAt) press();
     last = now;
     render();
   }
