@@ -15,6 +15,7 @@ function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.
   let end = first;
   function stride(angle, radius, drift = 0, reach = 1) {
     end = stone(end.x + reach*Math.cos(angle*unit), end.y + reach*Math.sin(angle*unit), radius, false, drift);
+    return end;
   }
   function rail(distance, angle = 0) {
     stride(angle, .285);
@@ -28,19 +29,23 @@ function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.
   function pulse(angle, phase) {
     stride(angle, .39);
     end.phase = phase;
+    return end;
   }
   // Bend back towards the next rung. Wide pads keep the early catch forgiving.
   function zigzag(count, angle = 42, radius = .40, phase) {
     // Use the centre line to avoid whipping the camera from side to side.
     const track = end.y - Math.sin(angle*unit)/2;
     end.track = track;
+    const bank = [];
     for (let i=0; i<count; i++) {
       const side = i%2 ? 1 : -1;
       stride(side*angle, radius);
       end.turn = side;
       if (phase !== undefined) end.phase = phase + i*.33;
       end.track = track;
+      bank.push(end);
     }
+    return bank;
   }
   // The outer line takes one extra hop. On Drift the inside line moves.
   function fork(side, width, radius, drift = 0, extra = 0, reach = 1) {
@@ -56,22 +61,27 @@ function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.
     end = stone(x + width + extra, y, .36);
     return shortcut;
   }
-  function spring(angle, exit) {
-    stride(angle, .34);
-    end.reach = 1.42;
-    stride(exit, .40, 0, end.reach);
+  function spring(angle, exit, reach = 1.42) {
+    stride(angle, reach < 1 ? .31 : .34);
+    end.reach = reach;
+    stride(exit, reach < 1 ? .30 : .40, 0, reach);
   }
   // Both approaches lead to the same junction. The narrower side
   // powers the inside stone. The three-step outside lane is always open.
-  function relay(side) {
+  function relay(side, linked = false) {
     const { x, y } = end;
     const key = stone(x+.88, y+side*.475, .245);
     key.turn = side;
     stone(x+.88, y-side*.475, .386);
+    const from = stones.length;
     const joint = end = stone(x+1.76, y, .33);
     const gate = fork(-side, 1.86, .265);
     gate.gate = 'key';
     key.key = joint.junction = gate;
+    if (linked) {
+      key.gear = stones.slice(from);
+      for (const b of key.gear) b.shift = side*.46;
+    }
   }
   function springFork(reverse = false) {
     const { x, y } = end;
@@ -204,15 +214,17 @@ const originals = [
     fork(-1, 1.8, .315);
     for (const a of [0, 42, -42, 37, -37, 4]) stride(a, .415);
   }, 1.97, .35),
-  crossing('Bounce', 50, 'Swing flips on the bends', ({ stride, zigzag }) => {
+  crossing('Bounce', 50, 'Red speeds up · Blue eases', ({ stride, zigzag }) => {
     stride(0, .45);
-    zigzag(4);
-    stride(0, .43);
+    const first = zigzag(4);
+    first[1].tempo = 1.58;
+    first[2].tempo = 2.12;
+    stride(0, .43).tempo = 1.52;
     stride(0, .42);
     // Break the steady bounce with a longer arc and a tight pair.
-    zigzag(2, 42, .35);
-    zigzag(2, 22, .325);
-    zigzag(2, 47, .32);
+    zigzag(2, 42, .35)[0].tempo = 2.08;
+    zigzag(2, 22, .325)[0].tempo = 1.49;
+    zigzag(2, 47, .32)[0].tempo = 2.02;
     stride(0, .40);
   }, 2.05, .33),
   crossing('Riptide', 55, 'Catch the moving pairs', ({ stride, fork }) => {
@@ -371,13 +383,16 @@ const additions = [
       zigzag(2, 42, .40, .5); stride(8,.33);
       zigzag(4, 38, .40, .25);
     }, 1.82,.29,1.24),
-    crossing('Thunder', 58, 'Skim a rung or follow the bend', ({ stride, zigzag, pulse }) => {
+    crossing('Thunder', 58, 'Skip before red or go wide', ({ stride, zigzag, pulse }) => {
       // Break the straight-through skip rhythm at each bank. Keep the
       // straight reach close to one span even at minimum pulse.
-      stride(0,.41); pulse(32,0);
-      zigzag(4,58.5,.40,.25);
-      stride(26,.34); pulse(-31,.5);
-      zigzag(6,58.5,.40,0);
+      stride(0,.41);
+      const first = pulse(32,0);
+      first.sweep = zigzag(4,58.5,.40,.25)[1];
+      stride(26,.34);
+      const second = pulse(-31,.5);
+      second.sweep = zigzag(6,58.5,.40,0)[1];
+      first.sweep.swept = second.sweep.swept = true;
       stride(-33,.34);
     }, 1.83,.31,1.23),
     crossing('Monsoon', 74, 'Link the skips between pulses', ({ stride, zigzag, pulse, fork }) => {
@@ -389,10 +404,10 @@ const additions = [
     }, 1.8,.31,1.07),
   ],
   [
-    crossing('Winder', 51, 'Take the coil or the wide lane', ({ stride, spring, springFork }) => {
+    crossing('Winder', 51, 'Purple shortens one stride', ({ stride, spring, springFork }) => {
       stride(0,.43); springFork(true); stride(-22,.31);
-      spring(28,-27); stride(12,.34); springFork(true);
-      stride(0,.33); spring(-24,22); stride(0,.38);
+      spring(28,-27,.74); stride(12,.34); springFork(true);
+      stride(0,.33); spring(-24,22,.74); stride(0,.38);
     }, 1.81,.30),
     crossing('Clutch', 62, 'Three chevrons open gold', ({ stride, chargeFork, zigzag }) => {
       // Mirror the approach: lead the first charge with a fast cut,
@@ -403,7 +418,7 @@ const additions = [
     }, 1.76,.29),
     crossing('Dynamo', 96, 'Link the machines', ({ stride, spring, chargeFork, relay, sprint }) => {
       stride(0,.41); chargeFork(-1);
-      spring(19,-37); stride(14,.32); relay(-1);
+      spring(19,-37); stride(14,.32); relay(-1,true);
       stride(0,.32); sprint(4,42); stride(0,.33);
       spring(-23,21); stride(-16,.31); chargeFork(1);
       stride(0,.36);
@@ -443,7 +458,11 @@ export function pose(run) {
   const tide = Math.sin(phase);
   const progress = Math.min(1, age/(period*.57));
   const slide = (pivot.slide || 0)*progress*progress*(3-2*progress);
-  const level = b => b.y + b.drift*tide + (b === pivot ? slide : 0);
+  // The optional gear translates its entire bank together. The route graph
+  // is shared, so only the run stores whether the gear was engaged.
+  const u = Math.min(1,age/.36);
+  const lift = pivot.gear ? u*u*(3-2*u) : run.engaged ? 1 : 0;
+  const level = b => b.y + b.drift*tide + (b === pivot ? slide : 0) + (b.shift || 0)*lift;
   // Forecast, feedback and collision all read the same moving rim.
   const radius = b => {
     if (b.phase === undefined) return b.r;
@@ -451,6 +470,8 @@ export function pose(run) {
     // The gold centers sit up to .235 beyond the orbit. A .32 minimum
     // keeps even the smallest pulse reachable on every sweep.
     const swell = Math.cos(phase+b.phase*TAU);
+    // Leave the centre and a full early catch on swept Thunder skips.
+    if (b.swept) return b.r*(.86+.14*swell);
     return b.gold ? .32 + (b.r-.32)*(.5+.5*swell) : b.r*(.7+.3*swell);
   };
   // Seat the new pin at the centre, freeing the other foot immediately.
@@ -464,9 +485,13 @@ export function pose(run) {
   const heading = angle + spin + (contact ? contact.error * turn*turn * (3-2*turn) : 0);
   const reach = pivot.reach || 1;
   const tip = { x: x + reach*Math.cos(heading), y: y + reach*Math.sin(heading) };
+  // A striped bar sweeps the trailing side of horizontal skips. Its phase
+  // follows the swing, so every pass still has a clean centre and bypass.
+  const bar = pivot.sweep ? .39 - .22*Math.cos(heading-.42) : 0;
+  const blocked = b => b === pivot.sweep && tip.y >= b.y+bar;
   const gap = b => Math.hypot(b.x-tip.x, level(b)-tip.y) - radius(b);
   const next = targets(pivot, run.power);
-  const hit = next.find(b => gap(b) <= 0);
+  const hit = next.find(b => gap(b) <= 0 && !blocked(b));
   // Judge timing within the usable arc, including an off-centre pass.
   function arcFor(b, fromX = x, fromY = y) {
     const dx = b.x-fromX, dy = level(b)-fromY, d = Math.hypot(dx, dy);
@@ -484,7 +509,7 @@ export function pose(run) {
     arc.bearing += turnFor(hit)*arc.span;
   }
   const perfect = !!arc && Math.cos(heading-arc.bearing) >= Math.cos(.4*arc.span);
-  return { x, y, heading, tip, hit, reach, next, pivot, power: run.power, perfect, level, gap, arcFor, radius, turnFor };
+  return { x, y, heading, tip, hit, reach, next, pivot, power: run.power, perfect, level, gap, bar, blocked, arcFor, radius, turnFor };
 }
 
 // Replay just the chosen pad against the same active clock and contact
@@ -517,17 +542,29 @@ function missedPasses(run, target) {
   return count;
 }
 
+// Only the two drifting gold exits crumble. Find the end of the first
+// real pass on their moving orbit, then honour the ordinary rim grace.
+function breakTime(run) {
+  let opened = false;
+  for (let t = 0; t <= run.period; t += .004) {
+    if (pose({ ...run, age:t }).hit) opened = true;
+    else if (opened) return t + grace;
+  }
+  return Infinity;
+}
+
 // A press up to 20 ms either side of a real crossing can catch its rim.
 // Sample the same orbit and tide. The drawn pose and perfect arc stay exact.
 export function plant(run, sample) {
   const { tip, heading, perfect, level, gap } = sample;
+  if (run.age > run.breakAt) return { ...run, mode:'miss', reason:'Crumbled!' };
   let hit = sample.hit;
   if (!hit) {
     for (const offset of [-grace, grace]) {
       const age = run.age + offset;
       if (age < 0) continue;
       const pad = pose({ ...run, age }).hit;
-      if (pad && gap(pad) <= .12) {
+      if (pad && !sample.blocked(pad) && gap(pad) <= .12) {
         hit = pad;
         break;
       }
@@ -543,6 +580,7 @@ export function plant(run, sample) {
       const target = Math.atan2(level(near)-sample.y, near.x-sample.x);
       reason = run.pivot.turn*Math.sin(target-heading) > 0 ? 'Too early!' : 'Too late!';
     }
+    if (near && sample.blocked(near) && gap(near) <= 0) reason = 'Swept!';
     return { ...run, mode: 'miss', near, reason };
   }
   const { course } = run;
@@ -559,14 +597,17 @@ export function plant(run, sample) {
   const progress = course.endless ? 1 + (hit.skip || 0) : run.pivot.remaining - hit.remaining;
   const shortest = hit === course.end && run.hops + 1 === course.first.minimum;
   const stars = !shortest ? 0 : passes >= 2 ? 1 : passes || longArc ? 2 : 3;
-  return {
+  const landed = {
     passes, longArc, stars, power,
     course, pivot: course.carry || hit.split ? { ...hit, turn: sample.turnFor(hit) } : hit,
     previous: run.pivot, angle: bearing + Math.PI,
     contact: { x: tip.x, dy: tip.y-level(hit), perfect, credit: perfect ? progress : 0, radius: sample.radius(hit),
       error: Math.atan2(Math.sin(heading-bearing), Math.cos(heading-bearing)) },
-    period: course.pace - course.gain * hit.metres / course.length, age: 0, elapsed: run.elapsed+run.age,
+    period: hit.tempo || course.pace - course.gain * hit.metres / course.length, age: 0, elapsed: run.elapsed+run.age,
     hops: run.hops + 1, perfects: run.perfects + Number(perfect),
     mode: hit === course.end ? 'clear' : 'swing',
   };
+  if (hit.gear || run.engaged) landed.engaged = true;
+  if (hit.crumble) landed.breakAt = breakTime(landed);
+  return landed;
 }
