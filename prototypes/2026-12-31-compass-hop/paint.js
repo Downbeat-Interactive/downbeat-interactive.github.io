@@ -67,6 +67,12 @@ function at(x, y, angle, paint) {
   ctx.restore();
 }
 const wrap = (n, size) => ((n % size) + size) % size;
+// Give each storm drop a stable path, independent of frame rate.
+const rain = Array.from({ length: 79 }, (_, i) => {
+  const unit = n => wrap(Math.sin((i+1)*12.9898 + n*78.233)*43758.5453, 1);
+  return { x: unit(0), y: unit(1), speed: 110 + unit(2)*100,
+    slant: .22 + unit(3)*.2, length: 7 + unit(4)*8 };
+});
 // Soft parallax is confined to the scenery. Every region uses the same
 // light landing face, brass timing band and high-contrast mint hit ring.
 function landscape(place, time, dx, dy) {
@@ -146,10 +152,11 @@ function landscape(place, time, dx, dy) {
       dot(x,y,43+(i%4)*6,'#1116373b');
       dot(x+51,y+17,38,'#1116373b');
     }
-    for (let i=0;i<79;i++) {
-      const x=wrap(i*31.94-dx*.5-time*28,w+35)-10;
-      const y=wrap(i*139.8-dy*.5+time*61,h+35)-15;
-      line(x,y,x-5,y+11,1.4,i%3?'#bde6ff35':'#ffdff050');
+    for (let i=0;i<rain.length;i++) {
+      const drop = rain[i], fall = time*drop.speed;
+      const x = wrap(drop.x*(w+35)-dx*.5-fall*drop.slant,w+35)-10;
+      const y = wrap(drop.y*(h+35)-dy*.5+fall,h+35)-15;
+      line(x,y,x-drop.length*drop.slant,y+drop.length,1.4,i%3?'#bde6ff35':'#ffdff050');
     }
     return;
   }
