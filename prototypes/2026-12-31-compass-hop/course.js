@@ -577,19 +577,30 @@ const shortRoutes = {
   Riptide:13, Vesper:12, Glyph:14, Orbit:16, Eclipse:20, Squall:15,
   Thunder:15, Vault:15, Winder:15, Relay:17, Clutch:18, Rush:27, Dynamo:36,
 };
-function preserveShortRecord(course) {
-  const name = course.name;
-  if (!shortRoutes[name]) return;
+// Snapshot before the map reads records, including attempts that never
+// cleared. Keep the original serialized perfect/streak pair and stars.
+// A null hop count is an attempt, never a clear or a mastery award.
+function preserveShortRecord(name, starting = false) {
+  const limit = shortRoutes[name];
+  if (!limit) return;
   try {
     const archive = 'compass-hop:short:' + name;
-    if (localStorage.getItem(archive) !== null) return;
+    const started = 'compass-hop:extended:' + name;
+    if (localStorage.getItem(archive) !== null || localStorage.getItem(started) !== null) return;
     const hops = Number(localStorage.getItem('compass-hop:best:' + name));
-    if (!Number.isInteger(hops) || hops < 1 || hops > shortRoutes[name]) return;
-    const stars = localStorage.getItem('compass-hop:stars:' + name);
+    if (hops > limit) return; // A clear on the longer course.
+    const cleared = Number.isInteger(hops) && hops > 0;
     const perfect = localStorage.getItem('compass-hop:perfect:' + name);
-    localStorage.setItem(archive, JSON.stringify({ hops, stars, perfect }));
+    if (cleared || perfect !== null) {
+      const stars = cleared ? localStorage.getItem('compass-hop:stars:' + name) : null;
+      localStorage.setItem(archive, JSON.stringify({ hops: cleared ? hops : null, stars, perfect }));
+    } else if (starting) {
+      // A fresh player's first miss must not become history on retry.
+      localStorage.setItem(started, '1');
+    }
   } catch { /* Storage may be unavailable. */ }
 }
+for (const name of Object.keys(shortRoutes)) preserveShortRecord(name);
 
 export function locationIndex(value) {
   if (value === null) return 0;
@@ -598,7 +609,7 @@ export function locationIndex(value) {
 }
 
 export function start(course = courses[0]) {
-  preserveShortRecord(course);
+  preserveShortRecord(course.name, true);
   return { course, pivot: course.first, angle: -1.69, period: 3.35, hops: 0,
     perfects: 0, power: 0, passes: 0, longArc: false, age: 0, elapsed: 0, mode: 'swing' };
 }
