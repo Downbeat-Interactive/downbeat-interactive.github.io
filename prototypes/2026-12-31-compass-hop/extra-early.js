@@ -63,11 +63,11 @@ export function buildEarlyExtras(crossing) {
       }, 2.02, .31, 1.86),
 
       // Gold carries the pin back and forth while the outer shoulders stay put.
-      crossing('Tugboat', 66, 'Ride gold or go wide', ({ stride, fork, zigzag }) => {
-        stride(0, .43); fork(1, 1.76, .30, .17, 1);
+      crossing('Tugboat', 66, 'Cracked gold lasts one pass', ({ stride, fork, zigzag }) => {
+        stride(0, .43); fork(1, 1.76, .30, .17, 1).crumble = true;
         stride(0, .37); zigzag(2, 42, .355);
         stride(0, .36, -.17); stride(0, .385);
-        fork(-1, 1.72, .29, -.17, 1);
+        fork(-1, 1.72, .29, -.17, 1).crumble = true;
         stride(0, .37); zigzag(2, 45, .35); stride(0, .40);
       }, 2.04, .29, 2.08),
     ],
