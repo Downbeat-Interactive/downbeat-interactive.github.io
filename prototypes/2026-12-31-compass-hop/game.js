@@ -31,8 +31,8 @@ let streak = 0, longest = 0;
 const keyFor = course => 'compass-hop:best:' + course.name;
 const starsKey = course => 'compass-hop:stars:' + course.name;
 const perfectKey = course => 'compass-hop:perfect:' + course.name;
-const sky = ['Over water', 'Over lava', 'Above clouds', 'Over ice', 'Above the ruins', 'In the storm'];
-const miss = ['Splash!', 'Sizzle!', 'Whoosh!', 'Crack!', 'Tumble!', 'Zap!'];
+const sky = ['Over water', 'Over lava', 'Above clouds', 'Over ice', 'Above the ruins', 'In the storm', 'Over the gears'];
+const miss = ['Splash!', 'Sizzle!', 'Whoosh!', 'Crack!', 'Tumble!', 'Zap!', 'Clank!'];
 const records = courses.map((course, i) => {
   course.region = Math.floor(i/3);
   const record = { hops: Infinity, stars: 0, perfects: null, streak: null };
@@ -145,7 +145,8 @@ function render() {
   shown = pose(run);
   const label = run.mode !== 'swing' ? outcome.textContent + ' Retry'
     : !shown.hit ? sky[run.course.region]
-    : shown.hit.gold ? 'Plant on shortcut' : shown.hit.slide ? 'Plant on sliding ice' : 'Plant on stone';
+    : shown.hit.reach ? 'Plant on spring' : shown.hit.key ? 'Plant on switch'
+    : shown.hit.rush ? 'Plant on chain' : shown.hit.gold ? 'Plant on shortcut' : shown.hit.slide ? 'Plant on sliding ice' : 'Plant on stone';
   const spin = shown.hit && shown.turnFor(shown.hit);
   const action = spin && run.mode === 'swing' && (shown.hit.split || spin !== run.pivot.turn)
     ? label + (spin === run.pivot.turn ? ', keep ' : ', reverse ') + (spin < 0 ? 'anticlockwise' : 'clockwise') : label;
@@ -163,6 +164,7 @@ function choose(index, sound = 'select') {
   if (sound) bay.focus({ preventScroll: true });
   play(sound);
   selected = index;
+  const refit = (run.course.region === 6) !== (courses[index].region === 6);
   run = start(courses[index]);
   streak = longest = 0;
   last = performance.now();
@@ -174,6 +176,7 @@ function choose(index, sound = 'select') {
   metres.textContent = 0;
   result.hidden = true;
   cue.textContent = 'when the red tip is over a stone';
+  if (refit) fit();
   render();
 }
 
@@ -197,8 +200,15 @@ function press(pointer = false) {
   result.hidden = run.mode === 'swing';
   if (result.hidden) {
     if (streak) landing.textContent = streak === 1 ? '✦ Perfect!' : '✦ Perfect ×' + streak;
-    play(streak ? 'perfect' : run.contact.edge ? 'edge' : 'plant', streak);
-    cue.textContent = 'to plant · ' + run.course.hint;
+    const pad = run.pivot;
+    const boost = pad.rush && run.power;
+    play(boost ? 'charge' : streak ? 'perfect' : run.contact.edge ? 'edge' : 'plant', boost || streak);
+    if (pad.rush && streak) landing.textContent += boost ? ' · ' + boost + '/3' : ' · Chain reset';
+    const gate = pad.junction || pad.key;
+    const hint = pad.reach ? 'Long stride' : gate ? run.power === 3 ? 'Gold open' : 'Take the outer lane'
+      : pad.rush ? (boost ? 'Chain ' + boost + '/3' : 'Chain reset') : pad.next.some(b => b.key) ? 'Diamond opens gold'
+      : pad.next.some(b => b.reach) ? 'Coil extends one stride' : run.course.hint;
+    cue.textContent = 'to plant · ' + hint;
   } else {
     const clear = run.mode === 'clear';
     play(clear ? 'clear' : (run.near ? 'rim' : 'miss') + run.course.region);
@@ -290,7 +300,7 @@ function fit() {
   const viewport = window.visualViewport;
   const height = viewport?.scale === 1 && viewport.height ? viewport.height : innerHeight;
   if (height > 0) document.documentElement.style.setProperty('--visible-height', height + 'px');
-  if (!resize()) {
+  if (!resize(!menu.open && run.course.region === 6)) {
     dpi = 0;
     return;
   }

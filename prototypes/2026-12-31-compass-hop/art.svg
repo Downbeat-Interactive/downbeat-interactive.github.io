@@ -165,4 +165,26 @@
   <use href="#cut" fill="none" stroke="#ffe99a" stroke-width="4"/>
   <path d="M11 39 37 34 49 10" fill="none" stroke="#fffde1" stroke-width="4" stroke-linecap="round"/>
 </g>
+<g id="foundry">
+  <path fill="#32627b" d="M0 0H1200V200H0Z"/>
+  <path fill="#27465f" d="M0 75H69V36H83V82H125V63H175V18H196V59H267V91H322V32H377V87H413V44H485V70H554V54H673V79H866V32H983V61H1034V20H1056V64H1200V200H0Z"/>
+  <path fill="#9e4f40" stroke="#fcad65" stroke-width="8" d="M-8 172H80L150 95H368L431 156H540L650 71H827L934 159H1028L1140 62H1208V208H-8Z"/>
+  <path fill="none" stroke="#ed8952" stroke-width="22" d="M0 154H1200M0 186H1200"/>
+  <path fill="none" stroke="#ffce79" stroke-width="5" d="M0 148H1200M0 180H1200"/>
+  <path fill="none" stroke="#713645" stroke-width="8" stroke-dasharray="12 83" d="M0 154H1200M0 186H1200"/>
+</g>
+<g id="mill">
+  <circle cx="60" cy="60" r="42" fill="#91483a" stroke="#633844" stroke-width="13"/>
+  <circle cx="60" cy="58" r="42" fill="#3c4351" stroke="#ffba60" stroke-width="12"/>
+  <circle cx="60" cy="58" r="47" fill="none" stroke="#ffba60" stroke-dasharray="14 12.85" stroke-width="19"/>
+  <path stroke="#e08c4a" stroke-width="12" d="M21 58H99M60 19V97"/>
+  <circle cx="60" cy="58" r="17" fill="#633844" stroke="#ffe298" stroke-width="9"/>
+</g>
+<g id="clock">
+  <path fill="#804235" stroke="#4c3036" stroke-width="4" d="M31 115V41H89V115Z"/>
+  <path fill="#5cd7c4" stroke="#132c47" stroke-width="4" d="M15 48 60 4 105 48Z"/>
+  <path stroke="#efb554" stroke-width="8" d="M44 84V111M60 84V111M76 84V111"/>
+  <circle cx="60" cy="61" r="29" fill="#fff1bc" stroke="#d77b39" stroke-width="7"/>
+  <path d="M60 41V61L76 65" fill="none" stroke="#16354e" stroke-linecap="round" stroke-width="6"/>
+</g>
 </svg>

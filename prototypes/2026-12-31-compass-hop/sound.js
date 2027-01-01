@@ -71,7 +71,7 @@ function make(kind, accent) {
         layer(.034, .1, .35, 3900, 940, true);
         layer(.045, .08, .13, 1010, 485);
       }
-      if (kind === 'perfect' || kind === 'clear') {
+      if (kind === 'perfect' || kind === 'charge' || kind === 'clear') {
         layer(.012, .19, .15, 1100, 1080);
         layer(.012, .115, .064, 2240, 2150);
         if (accent) {
@@ -105,7 +105,7 @@ export function play(kind, streak = 0) {
     context ??= new AudioContext({ latencyHint:'interactive' });
     if (context.state !== 'running') context.resume().catch(() => {});
     release();
-    const accent = kind === 'perfect' ? Math.min(5, Math.max(0, streak-1)) : 0;
+    const accent = kind === 'charge' ? streak : kind === 'perfect' ? Math.min(5, Math.max(0, streak-1)) : 0;
     const clip = accent ? kind + accent : kind;
     if (!clips.has(clip)) clips.set(clip, make(kind, accent));
     const source = context.createBufferSource(), level = context.createGain();

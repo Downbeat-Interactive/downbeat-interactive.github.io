@@ -54,16 +54,65 @@ function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.
     end = stone(x + width + extra, y, .36);
     return shortcut;
   }
-  layout({ stride, fork, stone, zigzag, rail, dial, pulse });
+  function spring(angle, exit) {
+    stride(angle, .34);
+    end.reach = 1.42;
+    stride(exit, .40, 0, end.reach);
+  }
+  // Both approaches lead to the same junction. The narrower side
+  // powers the inside stone. The three-step outside lane is always open.
+  function relay(side) {
+    const { x, y } = end;
+    const key = stone(x+.88, y+side*.475, .245);
+    stone(x+.88, y-side*.475, .386);
+    const joint = end = stone(x+1.76, y, .33);
+    const gate = fork(-side, 1.86, .265);
+    gate.gate = 'key';
+    key.key = joint.junction = gate;
+  }
+  function springFork() {
+    const { x, y } = end;
+    stone(x+.55, y-.835, .285).reach = 1.42;
+    const exit = x+.55 + Math.sqrt(1.42**2 - .835**2);
+    stone(x+.35, y+.937, .39);
+    stone(exit-.35, y+.937, .355);
+    end = stone(exit, y, .36);
+  }
+  function sprint(count, angle) {
+    const from = stones.length;
+    zigzag(count, angle, .36);
+    const series = stones.slice(from);
+    const last = end;
+    const gate = fork(1, 1.86, .285);
+    gate.gate = 'rush';
+    for (const pad of series) pad.rush = gate;
+    last.junction = gate;
+  }
+  layout({ stride, fork, stone, zigzag, rail, dial, pulse, spring, springFork, relay, sprint });
   end = stones.at(-1);
   // Build the route graph at full reach.
   for (const a of stones.slice().sort((a, b) => b.x-a.x)) {
     a.metres = Math.round(length * a.x / end.x);
-    a.next = stones.filter(b => b.x > a.x && Math.abs(Math.hypot(b.x-a.x, b.y-a.y) - 1) <= b.r);
-    a.minimum = a === end ? 0 : 1 + Math.min(...a.next.map(b => b.minimum));
+    a.next = stones.filter(b => b.x > a.x && Math.abs(Math.hypot(b.x-a.x, b.y-a.y) - (a.reach || 1)) <= b.r);
+    if (a.junction) a.bypass = a.next.filter(b => !b.gate);
+    // Solve backwards with the power actually carried into each pad.
+    // Taking a first pass maximises charge, so waiting cannot improve cost.
+    a.cost = [0,1,2,3].map(power => a === end ? 0 : 1 + Math.min(
+      ...targets(a, power).map(b => b.cost[charge(b, power, false)])));
+    a.minimum = a.cost[0];
     a.ahead = new Set(a.next.flatMap(b => [b, ...b.ahead]));
   }
   return { name, length, first, end, hint, pace, gain, wave, carry: stones.some(b => b.split) };
+}
+
+function targets(pad, power) {
+  return pad.junction && power < 3 ? pad.bypass : pad.next;
+}
+
+function charge(pad, power, late) {
+  if (pad.key) return 3;
+  if (pad.rush) return late ? 0 : Math.min(3, power + 1);
+  return pad.junction ? power : 0;
 }
 
 export const courses = [
@@ -243,11 +292,29 @@ export const courses = [
     pulse(0, 0); zigzag(2, 25, .365, .5);
     zigzag(4, 45, .385, .1); stride(0, .32);
   }, 1.57, .30, .95),
+  crossing('Vault', 54, 'Coils extend one stride', ({ stride, spring, springFork }) => {
+    stride(-8, .40); spring(8, -10);
+    stride(24, .29); spring(-18, -6);
+    springFork();
+    spring(-10, -31); stride(33, .29);
+    spring(5, -5); stride(0, .34);
+  }, 1.92, .29),
+  crossing('Relay', 68, 'Diamond opens the gold pad', ({ stride, relay, spring }) => {
+    stride(0, .39); relay(-1);
+    spring(-14, 21); stride(-6, .31);
+    relay(1); spring(15, -26); stride(0, .35);
+  }, 1.82, .29),
+  crossing('Rush', 90, 'Chain 3 first passes', ({ stride, sprint, relay, spring }) => {
+    stride(0, .39); sprint(6, 40);
+    spring(-16, 26); stride(-8, .31);
+    relay(1); stride(4, .30);
+    sprint(4, 46); stride(0, .34);
+  }, 1.72, .27),
 ];
 
 export function start(course = courses[0]) {
   return { course, pivot: course.first, angle: -1.69, period: 3.35, hops: 0,
-    perfects: 0, passes: 0, longArc: false, age: 0, elapsed: 0, mode: 'swing' };
+    perfects: 0, power: 0, passes: 0, longArc: false, age: 0, elapsed: 0, mode: 'swing' };
 }
 
 export function pose(run) {
@@ -275,13 +342,15 @@ export function pose(run) {
   const turn = Math.max(0, 1 - age/.39);
   const spin = run.mode === 'clear' ? 0 : pivot.turn * TAU * age / period;
   const heading = angle + spin + (contact ? contact.error * turn*turn * (3-2*turn) : 0);
-  const tip = { x: x + Math.cos(heading), y: y + Math.sin(heading) };
+  const reach = pivot.reach || 1;
+  const tip = { x: x + reach*Math.cos(heading), y: y + reach*Math.sin(heading) };
   const gap = b => Math.hypot(b.x-tip.x, level(b)-tip.y) - radius(b);
-  const hit = pivot.next.find(b => gap(b) <= 0);
+  const next = targets(pivot, run.power);
+  const hit = next.find(b => gap(b) <= 0);
   // Judge timing within the usable arc, including an off-centre pass.
   function arcFor(b, fromX = x, fromY = y) {
     const dx = b.x-fromX, dy = level(b)-fromY, d = Math.hypot(dx, dy);
-    const span = Math.acos(Math.min(1, (1 + d*d - radius(b)**2)/(2*d)));
+    const span = Math.acos(Math.min(1, (reach*reach + d*d - radius(b)**2)/(2*reach*d)));
     return { bearing: Math.atan2(dy, dx), span };
   }
   function turnFor(b) {
@@ -295,7 +364,7 @@ export function pose(run) {
     arc.bearing += turnFor(hit)*arc.span;
   }
   const perfect = !!arc && Math.cos(heading-arc.bearing) >= Math.cos(.4*arc.span);
-  return { x, y, heading, tip, hit, perfect, level, gap, arcFor, radius, turnFor };
+  return { x, y, heading, tip, hit, reach, next, pivot, power: run.power, perfect, level, gap, arcFor, radius, turnFor };
 }
 
 // Replay just the chosen pad against the same active clock and contact
@@ -304,7 +373,7 @@ const grace = .020;
 function missedPasses(run, target) {
   const until = run.age - grace;
   const inside = age => pose({ ...run, age }).hit === target;
-  let count = run.passes;
+  let count = 0;
   let opened = inside(0) ? 0 : null;
   for (let t = 0; t < until && count < 2;) {
     const end = Math.min(until, t + .008);
@@ -346,7 +415,7 @@ export function plant(run, sample) {
   }
   if (!hit) {
     let near;
-    for (const b of run.pivot.next) {
+    for (const b of sample.next) {
       if (gap(b) <= .17 && (!near || gap(b) < gap(near))) near = b;
     }
     let reason = 'Splash!';
@@ -358,7 +427,9 @@ export function plant(run, sample) {
   }
   const { course } = run;
   const bearing = Math.atan2(level(hit)-level(run.pivot), hit.x-run.pivot.x);
-  const passes = missedPasses(run, hit);
+  const missed = run.passes < 2 || hit.rush ? missedPasses(run, hit) : 0;
+  const passes = Math.min(2, run.passes + missed);
+  const power = charge(hit, run.power, missed > 0);
   // Only the dial lets the player choose. Judge the outgoing arc between
   // pad centres, allowing either turn for a straight line.
   const longArc = run.longArc || (!!run.pivot.split &&
@@ -366,7 +437,7 @@ export function plant(run, sample) {
   const shortest = hit === course.end && run.hops + 1 === course.first.minimum;
   const stars = !shortest ? 0 : passes >= 2 ? 1 : passes || longArc ? 2 : 3;
   return {
-    passes, longArc, stars,
+    passes, longArc, stars, power,
     course, pivot: course.carry ? { ...hit, turn: sample.turnFor(hit) } : hit,
     previous: run.pivot, angle: bearing + Math.PI,
     contact: { x: tip.x, dy: tip.y-level(hit), perfect, radius: sample.radius(hit),

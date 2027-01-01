@@ -12,7 +12,8 @@ const landmarks = [
   ['cloud',17,77,19,82,12], ['balloon',19,94,61,19,9],
   ['iceberg',24,92,25,21,75], ['iceberg',14,78,81,86,75], ['seal',16,85,54,68,92],
   ['temple',24,40,25,80,41], ['pillar',14,62,32,26,62], ['pillar',15,48,82,13,43],
-  ['thunder',20,6,62,84,10], ['thunder',15,24,17,50,29], ['stormEye',18,29,82,18,12]
+  ['thunder',20,6,62,84,10], ['thunder',15,24,17,50,29], ['stormEye',18,29,82,18,12],
+  ['mill',21,8,53,4,22], ['clock',18,68,62,68,19], ['mill',15,95,74,95,82]
 ];
 const ns = 'http://www.w3.org/2000/svg';
 const el = tag => document.createElement(tag);
@@ -31,7 +32,7 @@ export function buildMap(courses, records, choose) {
     icon.setAttribute('viewBox', '0 0 120 120');
     icon.setAttribute('aria-hidden', 'true');
     icon.setAttribute('class', 'landmark');
-    icon.style.width = 'min(' + size/2 + 'cqh,' + size + 'cqw)';
+    icon.style.width = 'min(' + size*3/7 + 'cqh,' + size + 'cqw)';
     use.setAttribute('href', './art.svg#' + name);
     icon.append(use);
     atlas.append(icon);
@@ -70,17 +71,22 @@ export function buildMap(courses, records, choose) {
   function layout() {
     const vertical = portrait.matches;
     const half = vertical ? tall : wide;
-    const coords = half.map(([x,y])=>[x,50+y/2]).concat(half.map(([x,y])=>[100-x,y/2]));
+    // Each original panel spans three bands. The northern works occupy one.
+    const coords = half.map(([x,y])=>[x,(400+3*y)/7])
+      .concat(half.map(([x,y])=>[100-x,(100+3*y)/7]),
+        vertical ? [[17,7],[50,5],[83,7]] : [[22,5.6],[51,5.6],[84,5.6]]);
     landmarks.forEach(([, ,x,y,u,v], i) => {
-      const from = i<11 ? 50 : 0;
-      position(art[i],vertical ? [u,from+v/2] : [x,from+y/2]);
+      const start = i<11 ? 400 : i<20 ? 100 : 0;
+      const size = i<20 ? 3 : 1;
+      position(art[i],[vertical ? u : x, (start + size*(vertical ? v : y))/7]);
     });
     nodes.forEach((node,i) => {
       position(node, coords[i]);
       if (!i) return;
       const [x,y] = coords[i-1], [u,v] = coords[i];
       const bend = vertical && i%3===0 ? (x<50 ? -9 : 9) : (i%2 ? -4 : 4);
-      const d = 'M'+x+' '+y+' Q'+((x+u)/2+bend)+' '+((y+v)/2)+' '+u+' '+v;
+      const mid = !vertical && i===20 ? .5 : (y+v)/2;
+      const d = 'M'+x+' '+y+' Q'+((x+u)/2+bend)+' '+mid+' '+u+' '+v;
       for (const line of links[i-1]) line.setAttribute('d',d);
     });
   }
@@ -92,8 +98,9 @@ export function buildMap(courses, records, choose) {
     // Frame a complete half of the route where it fits. On very short
     // screens keep the active pin and its label in the visible strip.
     const top = world.scrollHeight - world.clientHeight;
-    world.scrollTop = top > world.clientHeight + 24 ? pin.offsetTop - world.clientHeight/2 :
-      nodes.indexOf(pin) < 9 ? top : 0;
+    const i = nodes.indexOf(pin);
+    world.scrollTop = top > world.clientHeight*1.4 ? pin.offsetTop - world.clientHeight/2 :
+      i < 9 ? top : i < 18 ? world.scrollHeight/7 : 0;
   }
   new ResizeObserver(() => {
     if (world.clientHeight) reveal(world.querySelector('.pin:focus') || world.querySelector('.pin[aria-current=true]'));
@@ -142,7 +149,7 @@ export function buildMap(courses, records, choose) {
     const target = nodes[jump[event.key] ?? (i+delta+nodes.length)%nodes.length];
     target.focus({ preventScroll:true });
     const y=target.offsetTop-world.scrollTop;
-    if (!delta || y<50 || y>world.clientHeight-84) reveal(target);
+    if (!delta || (i===17 && target===nodes[18]) || y<50 || y>world.clientHeight-84) reveal(target);
   });
   return open;
 }

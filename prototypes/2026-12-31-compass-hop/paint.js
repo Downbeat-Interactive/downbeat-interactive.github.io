@@ -6,7 +6,7 @@ export const quiet = matchMedia('(prefers-reduced-motion: reduce)');
 let w, h, scale, vertical, closeView, sea, region;
 const ink = '#172e3b', white = '#fff8db', mint = '#8affcf';
 
-export function resize() {
+export function resize(extended = false) {
   const { width, height } = canvas.getBoundingClientRect();
   // Background tabs and rotating phones can report an empty box temporarily.
   if (!width || !height) return false;
@@ -20,6 +20,7 @@ export function resize() {
   scale = dpr * (closeView
     ? Math.min(across/298, along/425)
     : Math.min(Math.min(width, height)/364, Math.max(width, height)/470));
+  if (extended) scale *= .84;
   w = canvas.width/scale;
   h = canvas.height/scale;
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -85,11 +86,30 @@ function landscape(place, time, dx, dy) {
       ['#13999e', '#16567f', '#0e285c'],
       ['#437f62', '#23534c', '#122f3f'],
       ['#514588', '#2a376d', '#171636'],
+      ['#683c49', '#38334c', '#152a40'],
     ];
     sea = shade(0, 0, w*.48, h, ...sky[region]);
   }
   ctx.fillStyle = sea;
   ctx.fillRect(0, 0, w, h);
+  if (region === 6) {
+    // Slow brass wheels below the catwalk.
+    for (let i=0;i<16;i++) {
+      const x = wrap(i*154.7 - dx*.46, w+220)-110;
+      const y = wrap(i*105.3 - dy*.46, h+220)-110;
+      at(x,y,(i%2 ? -1 : 1)*time*.09,()=>{
+        ctx.scale(.5+i%4*.17,.5+i%4*.17);
+        dot(0,0,70,null,'#ef955429',12);
+        for(let k=0;k<12;k++) {
+          ctx.rotate(TAU/12);
+          line(78,0,83,0,11,'#ef955429');
+          if(k%3===0) line(16,0,62,0,11,'#ef95541a');
+        }
+        dot(0,0,12,null,'#f9ae5924',7);
+      });
+    }
+    return;
+  }
   if (region === 1) {
     // Slow ribbons of molten rock, with a broken crust along the banks.
     ctx.save();
@@ -313,10 +333,54 @@ function iceRail(rock,x,y) {
   });
 }
 
+// Coils stretch a leg. A diamond and its wired shutter share a symbol.
+// Three lit teeth on a flywheel signal a powered shortcut.
+function machine(rock, r, near, active, sample) {
+  const { power, pivot } = sample;
+  const live = power === 3 && (pivot.key || pivot.junction || pivot.rush) === rock;
+  const locked = rock.gate && !live && rock !== pivot;
+  const face = rock.gate ? ['#fff4ae','#ffb41b'] : rock.reach ? ['#c4fffa','#41decb']
+    : rock.key ? ['#ffedb7','#ffac47'] : rock.rush ? ['#ecf6ff','#9ccaff'] : ['#fff3dc','#ebc396'];
+  dot(0,6,r+3,'#613346',ink,2);
+  dot(0,1,r+3,'#d7834e',ink,2);
+  dot(0,0,r,locked ? '#20364b' : shade(0,-r,0,r,...face),ink,2);
+  if (near || locked) {
+    if (locked) ctx.setLineDash([4,4]);
+    dot(0,0,r,null,locked ? '#ffbc60' : active ? mint : white,active ? 5 : 2);
+    ctx.setLineDash([]);
+  }
+  const paint = locked ? '#ffcf70' : ink;
+  if (rock.reach) {
+    for (const s of [-1,1]) line(-10,13*s,10,13*s,3,ink);
+    ctx.beginPath();
+    for (const [x,y] of [[0,-13],[-10,-7],[10,0],[-10,7],[0,13]]) ctx.lineTo(x,y);
+    path(null,ink,3);
+  }
+  if (rock.key || rock.gate==='key') {
+    poly([[0,-12],[10,0],[0,12],[-10,0]],rock.key ? '#fff3bc' : null,paint,3);
+    dot(0,0,3,paint);
+  }
+  if (rock.rush || rock.gate==='rush') {
+    at(0,0,vertical ? -Math.PI/2 : 0,()=>{
+      for (const a of [-5,4]) {
+        line(a-4,-9,a+4,0,3.6,paint);
+        line(a+4,0,a-4,9,3.6,paint);
+      }
+    });
+    const lit = rock === pivot ? power : rock.gate && live ? 3 : 0;
+    for(let i=0;i<3;i++) dot((i-1)*11,r-6,4.2,i<lit?mint:'#687386',ink,2);
+  }
+  if (locked) {
+    line(-r*.7,r*.7,r*.7,-r*.7,6,ink);
+    line(-r*.7,r*.7,r*.7,-r*.7,3,'#ff976b');
+  }
+}
+
 function stone(rock, x, y, active, near, time, sample) {
   const r = rock.r*100;
   const gold = rock.gold;
-  if (region>0) at(x,y,0,()=>shape(rock,r,near,active,sample.radius(rock)*100));
+  if (region===6) at(x,y,0,()=>machine(rock,r,near,active,sample));
+  else if (region>0) at(x,y,0,()=>shape(rock,r,near,active,sample.radius(rock)*100));
   else {
     dot(x+2,y+10,r+4,'#00234065');
     arc(x,y+5,r+8+2*Math.sin(time*2+rock.id),.36,2.63,1.8,'#c1ffff9e');
@@ -342,7 +406,7 @@ function stone(rock, x, y, active, near, time, sample) {
       arc(0,0,r+d,a-.37,a+.37,2.2,d===18?'#a0efff99':white);
     }
   });
-  if (gold) at(x, y, vertical ? -Math.PI/2 : 0, () => {
+  if (gold && !rock.gate) at(x, y, vertical ? -Math.PI/2 : 0, () => {
     const mark = '#814413';
     for (const p of [-6,2]) {
       line(p-2, -6, p+4, 0, 3, mark);
@@ -357,28 +421,30 @@ function stone(rock, x, y, active, near, time, sample) {
 }
 
 function forecast(run, sample, x, y, turn) {
+  const radius = 100*sample.reach;
   // Fade only the dotted circumference while panning past the frame edge.
   // The next target marks are visible immediately, even on the fastest run.
   if (closeView) {
     const edge = Math.min(x, w-x, y, h-y);
-    ctx.globalAlpha = Math.min(1, Math.max(0, (edge-106)/12));
+    ctx.globalAlpha = Math.min(1, Math.max(0, (edge-radius-6)/12));
   }
   ctx.setLineDash([2, 7]);
-  arc(x, y, 100, 0, TAU, 2.2, '#ffffffa6');
+  arc(x, y, radius, 0, TAU, 2.2, '#ffffffa6');
   ctx.setLineDash([]);
   ctx.globalAlpha = 1;
-  for (const b of run.pivot.next) {
+  for (const b of sample.next) {
     const { bearing, span } = sample.arcFor(b, run.pivot.x, sample.level(run.pivot));
     const target = bearing + turn;
     if (!span) continue;
     // Leave the shortcut chevrons and finish flag legible.
-    const gap = b.gold ? Math.min(.11,span*.45) : b.next.length ? 0 : .24;
+    const marked = b.gold || b.key || b.reach || b.rush;
+    const gap = marked ? Math.min(.11,span*.45) : b.next.length ? 0 : .24;
     for (const side of [-1, 1]) {
       const a = target + (side < 0 ? -span : gap);
       const z = target + (side < 0 ? -gap : span);
       if (a >= z) continue;
-      arc(x, y, 100, a, z, 5, '#61401677');
-      arc(x, y, 100, a, z, 2.3, sample.hit === b ? mint : '#fff9d8');
+      arc(x, y, radius, a, z, 5, '#61401677');
+      arc(x, y, radius, a, z, 2.3, sample.hit === b ? mint : '#fff9d8');
     }
     // Both halves have a timing window. Only the reversing half gets an arrow.
     if (b.split) {
@@ -393,32 +459,32 @@ function forecast(run, sample, x, y, turn) {
       }
     } else {
       if (sample.turnFor(b)!==run.pivot.turn) {
-        spinBadge(x+123*Math.cos(target),y+123*Math.sin(target),b.turn);
+        spinBadge(x+(radius+23)*Math.cos(target),y+(radius+23)*Math.sin(target),b.turn);
       }
       if (!gap) {
         // Mark the middle 40% of the actual timing window.
         const centre = span*.4;
-        arc(x, y, 100, target-centre, target+centre, 7.5, '#91591f');
-        arc(x, y, 100, target-centre, target+centre, 4.5, '#ffcd4e');
+        arc(x, y, radius, target-centre, target+centre, 7.5, '#91591f');
+        arc(x, y, radius, target-centre, target+centre, 4.5, '#ffcd4e');
       }
     }
     if (region>0) {
       for (const end of [target-span,target+span]) {
-        const u=x+100*Math.cos(end), v=y+100*Math.sin(end);
+        const u=x+radius*Math.cos(end), v=y+radius*Math.sin(end);
         dot(u,v,2.7,white,ink,1.15);
       }
     }
   }
 }
 
-function trail(dir, x, y, angle) {
+function trail(dir, x, y, angle, radius) {
   for (let i=1; i<=9; i++) {
     const centre = angle - dir*(.09+(i-.5)*.061);
-    arc(x, y, 100, centre-.0305, centre+.0305, 6-i*.5,
+    arc(x, y, radius, centre-.0305, centre+.0305, 6-i*.5,
       'rgba(255,247,210,' + (1-i/10) + ')');
   }
   at(x, y, angle + dir*.235, () => {
-    poly([[95,-3*dir],[100,6*dir],[105,-3*dir]], white, '#153549bd', 1.2);
+    poly([[radius-5,-3*dir],[radius,6*dir],[radius+5,-3*dir]], white, '#153549bd', 1.2);
   });
 }
 
@@ -457,17 +523,20 @@ function surveyor(x, y, angle, flex, blink, face) {
   });
 }
 
-function compass(x, y, angle, side, hot, flex, blink, face) {
+function compass(x, y, angle, side, hot, flex, blink, face, length = 100) {
   // The bend changes handedness at every pivot, keeping both legs continuous.
+  const half = length/2;
   const elbow = (35-flex)*side;
   at(x, y, angle, () => {
-    line(1, 4, 50, elbow+4, 12, '#01304b44');
-    line(50, elbow+4, 100, 4, 12, '#01304b44');
-    for (const end of [0,100]) {
-      const a = Math.atan2(elbow, 50-end);
+    line(1, 4, half, elbow+4, 12, '#01304b44');
+    line(half, elbow+4, length, 4, 12, '#01304b44');
+    for (const end of [0,length]) {
+      const a = Math.atan2(elbow, half-end);
       at(end, 0, a, () => {
-        line(0, 0, 53, 0, 12, ink);
-        line(7, 0, 26, 0, 7, '#ccdde1');
+        const extra = Math.hypot(half,elbow)-Math.hypot(50,elbow);
+        line(0, 0, 53+extra, 0, 12, ink);
+        line(7, 0, 26+extra, 0, 7, '#ccdde1');
+        ctx.translate(extra,0);
         poly([[21,-5],[59,-7],[59,7],[21,5]],
           shade(0,-7,0,7,'#ffef98','#edb447','#a95d22'), ink, 2.4);
         line(24, -2, 46, -3, 2.2, '#fff6b4');
@@ -476,13 +545,13 @@ function compass(x, y, angle, side, hot, flex, blink, face) {
         dot(37, 0, 1.7, '#ffeb9b');
       });
     }
-    surveyor(50, elbow, angle, flex, blink, face);
+    surveyor(half, elbow, angle, flex, blink, face);
     dot(0, 0, 13, '#f4ba58', ink, 3);
     dot(0, 0, 7.6, ink);
     dot(0, 0, 3, '#ffe699');
-    dot(100, 0, hot ? 13 : 11.5, '#ff4837', hot ? ink : '#132939', 3.7);
-    dot(100, 0, hot ? 12 : 10.5, '#ff4837', white, 2.7);
-    dot(100, 0, 3.2, '#fff9ed');
+    dot(length, 0, hot ? 13 : 11.5, '#ff4837', hot ? ink : '#132939', 3.7);
+    dot(length, 0, hot ? 12 : 10.5, '#ff4837', white, 2.7);
+    dot(length, 0, 3.2, '#fff9ed');
   });
 }
 
@@ -550,7 +619,7 @@ export function departure(run, shown, next) {
 function dissolve(x,y,r,age) {
   if (age>=fadeTime) return;
   const f = age/fadeTime, motion = quiet.matches ? 0 : f;
-  const color = ['#ffe2b5','#aa8276','#f6fbff','#b8faff','#f5ce8d','#bcd3ff'][region];
+  const color = ['#ffe2b5','#aa8276','#f6fbff','#b8faff','#f5ce8d','#bcd3ff','#ffd583'][region];
   ctx.save();
   ctx.globalAlpha = .8*(1-f);
   const mist = region===2 || region===5;
@@ -571,7 +640,7 @@ function dissolve(x,y,r,age) {
 function splash(x, y, time) {
   const f = Math.min(1, time * 1.9);
   if (!quiet.matches && f < 1) {
-    const rim = ['#d6ffff', '#ffcb42', '#dddaff', '#8ffff8', '#e3cc99', '#ccccff'][region];
+    const rim = ['#d6ffff', '#ffcb42', '#dddaff', '#8ffff8', '#e3cc99', '#ccccff','#ffad6c'][region];
     dot(x, y, 17+f*41, null, rim, 4*(1-f));
     for (let j = 0; j < 12; j++) {
       const d = (25+4*(j%4))*f + 11;
@@ -638,8 +707,9 @@ function seat(run, sample) {
   const u = age/duration, offset = (1-u)**2*(1+2*u);
   const x = pivot.x + (contact.x-pivot.x)*offset;
   const y = sample.level(pivot) + contact.dy*offset;
-  const tip = { x: x + Math.cos(sample.heading), y: y + Math.sin(sample.heading) };
-  return { ...sample, x, y, tip };
+  const length = sample.reach + ((run.previous.reach || 1)-sample.reach)*offset;
+  const tip = { x: x + length*Math.cos(sample.heading), y: y + length*Math.sin(sample.heading) };
+  return { ...sample, x, y, tip, length };
 }
 
 export function draw(run, pose, time, fallTime, streak) {
@@ -649,8 +719,9 @@ export function draw(run, pose, time, fallTime, streak) {
   const turn = vertical ? -Math.PI/2 : 0;
   // Keep the camera steady as the drifting pin and free foot move together.
   const cross = a => 100*((a.drift || a.slide ? sample.level(a) : a.y)-cy);
-  const sx = a => vertical ? w/2 + cross(a) : 145 + 100*(a.x-cx);
-  const sy = a => vertical ? h-145 - 100*(a.x-cx) : h/2 + cross(a);
+  const inset = run.course.region===6 ? 174 : 145;
+  const sx = a => vertical ? w/2 + cross(a) : inset + 100*(a.x-cx);
+  const sy = a => vertical ? h-inset - 100*(a.x-cx) : h/2 + cross(a);
   const x = sx(sample), y = sy(sample), angle = sample.heading + turn;
   const now = quiet.matches ? 0 : time;
   // Reduced motion keeps only the essential, continuous follow. No parallax.
@@ -666,6 +737,16 @@ export function draw(run, pose, time, fallTime, streak) {
       iceRail(a,sx(track),sy(track));
     }
   }
+  if (region===6) {
+    for (const pad of [pivot, ...pivot.ahead]) {
+      if (!pad.key) continue;
+      const gate = pad.key;
+      line(sx(pad),sy(pad),sx(gate),sy(gate),6,ink);
+      if (pivot !== pad) ctx.setLineDash([5,6]);
+      line(sx(pad),sy(pad),sx(gate),sy(gate),3,pivot===pad ? mint : '#ffc866');
+      ctx.setLineDash([]);
+    }
+  }
   // Even the brightest plant effects go underneath every upcoming pad.
   const impact = mode !== 'clear' && run.period < 2.25 ? age*1.42 : age;
   if (previous && mode !== 'miss' && impact < (mode === 'clear' ? .82 : .38)) {
@@ -676,12 +757,12 @@ export function draw(run, pose, time, fallTime, streak) {
     // Let the canvas clip partial pads. Include the shadow and outer drift curls.
     const extent = rock.r*142 + 20;
     if (u < -extent || u > w+extent || v < -extent || v > h+extent) continue;
-    stone(rock, u, v, mode === 'swing' && sample.hit === rock, pivot.next.includes(rock), now, sample);
+    stone(rock, u, v, mode === 'swing' && sample.hit === rock, sample.next.includes(rock), now, sample);
   }
   stone(pivot, sx(pivot), sy(pivot), false, false, now, sample);
   if (mode === 'swing') {
     forecast(run, sample, sx(pivot), sy(pivot), turn);
-    trail(pivot.turn, x, y, angle);
+    trail(pivot.turn, x, y, angle, 100*(sample.length || sample.reach));
   }
   const side = run.hops%2 ? 1 : -1;
   if (streak && impact < .46) {
@@ -695,7 +776,7 @@ export function draw(run, pose, time, fallTime, streak) {
   const blink = now%3.3 > 3.17 || (run.contact?.edge && impact < .16);
   const face = mode==='miss' ? 'miss' : mode==='clear' ||
     (run.contact?.perfect && impact < .29) ? 'happy' : '';
-  compass(x, y, angle, side, !!sample.hit && mode==='swing', flex, blink, face);
+  compass(x, y, angle, side, !!sample.hit && mode==='swing', flex, blink, face, 100*(sample.length || sample.reach));
   if (mode === 'miss') {
     if (run.near) {
       const u = sx(run.near), v = sy(run.near);
