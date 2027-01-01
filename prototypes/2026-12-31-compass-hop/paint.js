@@ -359,7 +359,7 @@ function machine(rock, r, near, active, sample) {
   const charge = (pivot.key || pivot.junction || pivot.rush) === rock ? power : 0;
   const live = charge === 3;
   const locked = rock.gate && !live && rock !== pivot;
-  const face = rock.gate ? ['#fff4ae','#ffb41b'] : rock.reach ? ['#c4fffa','#41decb']
+  const face = rock.gate ? ['#fff4ae','#ffb41b'] : rock.reach < 1 ? ['#f1deff','#b68cff'] : rock.reach ? ['#c4fffa','#41decb']
     : rock.key ? ['#ffedb7','#ffac47'] : rock.rush ? ['#ecf6ff','#9ccaff'] : ['#fff3dc','#ebc396'];
   dot(0,0,r,locked ? '#20364b' : shade(0,-r,0,r,...face),ink,2);
   if (near || locked) {
@@ -368,11 +368,20 @@ function machine(rock, r, near, active, sample) {
     ctx.setLineDash([]);
   }
   const paint = locked ? '#ffcf70' : ink;
-  if (rock.reach) {
+  if (rock.reach < 1) {
+    for (const s of [-1,1]) {
+      line(14*s,-8,6*s,0,4,ink);
+      line(6*s,0,14*s,8,4,ink);
+    }
+  } else if (rock.reach) {
     for (const s of [-1,1]) line(-10,13*s,10,13*s,3,ink);
     ctx.beginPath();
     for (const [x,y] of [[0,-13],[-10,-7],[10,0],[-10,7],[0,13]]) ctx.lineTo(x,y);
     path(null,ink,3);
+  }
+  if (rock.gear) {
+    for (let i=0;i<8;i++) at(0,0,i*Math.PI/4,()=>line(15,0,20,0,5,ink));
+    dot(0,0,15,null,ink,3);
   }
   if (rock.key || rock.gate==='key') {
     poly([[0,-12],[10,0],[0,12],[-10,0]],rock.key ? '#fff3bc' : null,paint,3);
@@ -460,6 +469,27 @@ function stone({rock, x, y, active, near, hull}, sample) {
       arc(0,0,r+d,a-.37,a+.37,2.2,d===18?'#a0efff99':white);
     }
   });
+  if (rock.tempo) at(x,y,0,()=>{
+    const fast = rock.tempo < 2;
+    dot(0,0,18,fast?'#c73532':'#215d9e',ink,2);
+    for (const a of fast ? [-6,4] : [-2]) {
+      line(a-3,-7,a+4,0,3,white);
+      line(a+4,0,a-3,7,3,white);
+    }
+  });
+  if (rock.crumble) at(x,y,0,()=>{
+    const life = sample.pivot===rock ? sample.life : 1;
+    for (const s of [-1,1]) {
+      line(6*s,-r*.94*s,-2*s,-r*.55*s,4,'#5e262b');
+      line(-2*s,-r*.55*s,4*s,-r*.32*s,3,'#5e262b');
+      line(-2*s,-r*.55*s,-13*s,-r*.44*s,2,'#5e262b');
+      if (life < 1) line(-13*s,-r*.44*s,(-13-13*(1-life))*s,-r*.17*s,3,'#5e262b');
+    }
+    dot(0,0,r+4,null,'#521e1f',7);
+    const end = TAU*life-Math.PI/2;
+    arc(0,0,r+4,-Math.PI/2,end,5,'#ff5826');
+    arc(0,0,r+4,-Math.PI/2,end,2,'#fff2ad');
+  });
   if (gold && !rock.gate) at(x, y, vertical ? -Math.PI/2 : 0, () => {
     const mark = '#814413';
     for (const p of [-6,2]) {
@@ -527,13 +557,14 @@ function forecast(run, sample, x, y, turn) {
   for (const b of sample.next) {
     const { bearing, span } = sample.arcFor(b, run.pivot.x, sample.level(run.pivot));
     const target = bearing + turn;
+    const endSpan = b === run.pivot.sweep ? Math.min(span,Math.asin(sample.bar)) : span;
     if (!span) continue;
     // Leave the shortcut chevrons and finish flag legible.
     const marked = b.gold || b.key || b.reach || b.rush;
-    const gap = marked ? Math.min(.11,span*.45) : b.next.length ? 0 : .24;
+    const gap = b.tempo ? .145 : marked ? Math.min(.11,span*.45) : b.next.length ? 0 : .24;
     for (const side of [-1, 1]) {
       const a = target + (side < 0 ? -span : gap);
-      const z = target + (side < 0 ? -gap : span);
+      const z = target + (side < 0 ? -gap : endSpan);
       if (a >= z) continue;
       arc(x, y, radius, a, z, 5, '#61401677');
       arc(x, y, radius, a, z, 2.3, sample.hit === b ? mint : '#fff9d8');
@@ -561,7 +592,7 @@ function forecast(run, sample, x, y, turn) {
       }
     }
     if (region>0) {
-      for (const end of [target-span,target+span]) {
+      for (const end of [target-span,target+endSpan]) {
         const u=x+radius*Math.cos(end), v=y+radius*Math.sin(end);
         dot(u,v,2.7,white,ink,1.15);
       }
@@ -768,7 +799,7 @@ function focus(a) {
 let view, launch;
 function follow(run, age) {
   const { pivot, previous, period } = run;
-  const x = pivot.x, y = focus(pivot);
+  const x = pivot.x, y = focus(pivot) + (run.engaged && pivot.shift || 0);
   if (!previous || !view) {
     launch = null;
     return view = { pivot, x, y, vx: 0, vy: 0 };
@@ -811,7 +842,7 @@ export function draw(run, pose, time, fallTime, streak) {
   const { x: cx, y: cy } = follow(run, age + fallTime);
   const turn = vertical ? -Math.PI/2 : 0;
   // Keep the camera steady as the drifting pin and free foot move together.
-  const cross = a => 100*((a.drift || a.slide ? sample.level(a) : a.y)-cy);
+  const cross = a => 100*((a.drift || a.slide || a.shift ? sample.level(a) : a.y)-cy);
   // Pull back over several strides before the first possible spring.
   // Use the continuous camera position, including during a landing pan.
   let inset = run.course.region===6 ? 174 : 145;
@@ -848,6 +879,17 @@ export function draw(run, pose, time, fallTime, streak) {
     }
     for (const pad of [pivot, ...pivot.ahead]) {
       if (!pad.key) continue;
+      if (pad.gear) {
+        // Small toothed runners preview the bank's lateral travel.
+        for (const b of pad.gear) at(sx(b),sy(b),vertical?0:Math.PI/2,()=>{
+          const d = (b.y+b.shift-sample.level(b))*100;
+          if (Math.abs(d)<1) return;
+          line(0,0,d,0,8,ink);
+          line(0,0,d,0,3,'#ffe090');
+          for (let t=0;t<Math.abs(d);t+=8) line(Math.sign(d)*t,-4,Math.sign(d)*t,4,2,'#ffe090');
+          dot(d,0,5,'#ffe090',ink,2);
+        });
+      }
       const gate = pad.key;
       line(sx(pad),sy(pad),sx(gate),sy(gate),6,ink);
       if (pivot !== pad) ctx.setLineDash([5,6]);
@@ -869,7 +911,25 @@ export function draw(run, pose, time, fallTime, streak) {
     pads.push({rock, x:u, y:v, active:mode === 'swing' && sample.hit === rock, near:sample.next.includes(rock)});
   }
   pads.push({rock:pivot, x:sx(pivot), y:sy(pivot)});
+  if (run.breakAt) sample.life = Math.max(0,1-age/run.breakAt);
   stones(pads,now,sample);
+  // A tap on the striped side of a skip is unsafe. Merely swinging past is safe.
+  if (pivot.sweep && mode !== 'clear') {
+    const b = pivot.sweep, r = sample.radius(b)*100;
+    at(sx(b),sy(b),turn,()=>{
+      const d = sample.bar*100;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0,0,r,0,TAU);
+      ctx.clip();
+      ctx.fillStyle = '#b01237ce';
+      ctx.fillRect(-r,d,2*r,r);
+      ctx.restore();
+      line(-29,d+4,29,d+4,11,ink);
+      line(-29,d+4,29,d+4,7,'#ec3653');
+      for (let i=-24;i<=24;i+=12) line(i-2,d+6,i+2,d+2,3,white);
+    });
+  }
   if (mode === 'swing') {
     if (region===4 || run.course.endless) {
       for (const pad of pads) if (pad.near && pad.rock.split) dialEdge(sample, pad, turn);
