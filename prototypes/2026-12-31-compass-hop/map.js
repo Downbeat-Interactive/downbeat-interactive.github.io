@@ -2,19 +2,17 @@ export const starRow = n => '★'.repeat(n) + '☆'.repeat(3-n);
 
 // Each band carries one region. On phones fold the six stops into two
 // rows so the labels and reachable touch areas stay comfortably separated.
-const wide = [[8,57],[24,21],[41,53],[58,24],[75,57],[92,23]];
-const tall = [[17,71],[48,65],[82,71],[83,20],[51,24],[17,15]];
-const landmarks = [
-  // drawing, size, x/y within the corresponding artwork
-  ['beacon',16,72,74], ['islet',20,16,73], ['boat',10,34,93],
-  ['islet',14,62,94], ['vent',23,27,40], ['vent',13,72,62],
-  ['cloud',24,97,31], ['cloud',21,3,7], ['cloud',15,53,28],
-  ['cloud',17,82,12], ['balloon',19,19,9],
-  ['iceberg',24,21,75], ['iceberg',14,86,75], ['seal',16,68,92],
-  ['temple',24,80,41], ['pillar',14,26,62], ['pillar',15,13,43],
-  ['thunder',20,84,10], ['thunder',15,50,29], ['stormEye',18,18,12],
-  ['mill',21,4,22], ['clock',18,68,19], ['mill',15,95,82]
+// Leave breathing room around the clock, temple, volcano and beacon.
+const wide = [
+  [[8,57],[23,41],[39,19],[61,27],[76,61],[92,24]],
+  [[8,57],[24,33],[39,23],[61,27],[76,58],[92,26]],
+  [[8,58],[24,23],[40,61],[59,56],[75,21],[92,37]],
+  [[8,60],[23,22],[39,57],[60,61],[76,29],[92,24]],
+  [[8,55],[23,60],[39,21],[61,26],[76,57],[92,22]],
+  [[8,58],[23,24],[39,61],[60,53],[77,38],[92,19]],
+  [[8,58],[24,43],[39,22],[61,24],[76,62],[92,22]]
 ];
+const tall = [[16,72],[47,68],[81,72],[84,22],[53,15],[19,22]];
 const ns = 'http://www.w3.org/2000/svg';
 const el = tag => document.createElement(tag);
 const svg = tag => document.createElementNS(ns, tag);
@@ -27,17 +25,6 @@ export function buildMap(courses, records, choose) {
   const world = document.querySelector('#world');
   const atlas = document.querySelector('#atlas');
   const portrait = matchMedia('(max-aspect-ratio: 1/1), (max-width: 680px)');
-  const art = landmarks.map(([name, size]) => {
-    const icon = svg('svg'), use = svg('use');
-    icon.setAttribute('viewBox', '0 0 120 120');
-    icon.setAttribute('aria-hidden', 'true');
-    icon.setAttribute('class', 'landmark');
-    icon.style.width = 'min(' + size*2/7 + 'cqh,' + size + 'cqw)';
-    use.setAttribute('href', './art.svg#' + name);
-    icon.append(use);
-    atlas.append(icon);
-    return icon;
-  });
   const path = document.querySelector('#trail');
   const links = courses.slice(1).map(() => {
     const line = svg('path'), dots = svg('path');
@@ -71,21 +58,21 @@ export function buildMap(courses, records, choose) {
   function layout() {
     const vertical = portrait.matches;
     const coords = courses.map(({region}, i) => {
-      const [x,y] = (vertical ? tall : wide)[i%6];
+      const [x,y] = (vertical ? tall : wide[region])[i%6];
       return [!vertical && region%2 ? 100-x : x, ((6-region)*100+y)/7];
     });
-    landmarks.forEach(([, ,u,v], i) => {
-      const start = i<11 ? 400 : i<20 ? 100 : 0;
-      const size = i<20 ? 3 : 1;
-      position(art[i],[u, (start + size*v)/7]);
-    });
+    // Cubic tangents keep the trail continuous through each hairpin.
+    const tangent = i => {
+      const [x, y] = coords[Math.max(0,i-1)];
+      const [u, v] = coords[Math.min(coords.length-1,i+1)];
+      return [(u-x)*.19, (v-y)*.19];
+    };
     nodes.forEach((node,i) => {
       position(node, coords[i]);
       if (!i) return;
       const [x,y] = coords[i-1], [u,v] = coords[i];
-      const bend = Math.abs(x-u)<5 ? (x<50 ? -9 : 9) : 0;
-      const mid = (y+v)/2 + (bend ? 0 : i%2 ? 1.7 : -1.7);
-      const d = 'M'+x+' '+y+' Q'+((x+u)/2+bend)+' '+mid+' '+u+' '+v;
+      const [a,b] = tangent(i-1), [c,e] = tangent(i);
+      const d = 'M'+x+' '+y+' C'+(x+a)+' '+(y+b)+' '+(u-c)+' '+(v-e)+' '+u+' '+v;
       for (const line of links[i-1]) line.setAttribute('d',d);
     });
   }
