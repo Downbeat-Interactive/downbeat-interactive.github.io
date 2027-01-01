@@ -62,9 +62,29 @@ function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.
     end = stone(x + width + extra, y, .36);
     return shortcut;
   }
-  function shortStep(angle, exit) {
-    stride(angle, .31).reach = .74;
-    stride(exit, .30, 0, .74);
+  // The purple inside turn commits to a close catch (~.66 spans).
+  // From purple the middle of the ordinary bank is ~1.25 spans away:
+  // reachable at normal stride, beyond the .74 sweep even at the rim.
+  function inside(side, linked = false) {
+    const { x, y } = end;
+    const purple = stone(x+.93, y+side*.37, .30);
+    purple.reach = .74;
+    purple.turn = side;
+    const bank = (dx, depth) => {
+      stone(x+dx, y-side*depth, .35).turn = -side;
+    };
+    bank(.22, .97);
+    if (linked) {
+      // Contract to the spring, then immediately vault the rest of the bend.
+      const coil = stone(x+1.54, y+side*.61, .255);
+      coil.reach = 1.42;
+      coil.turn = side;
+      bank(1.11, .88); bank(1.81, 1.4); bank(2.50, .99);
+      end = stone(coil.x + Math.sqrt(1.42**2-.61**2), y, .36);
+    } else {
+      bank(1.245, .86);
+      end = stone(x+1.48, y, .255);
+    }
   }
   // Both approaches lead to the same junction. The narrower side
   // powers the inside stone. The three-step outside lane is always open.
@@ -137,7 +157,7 @@ function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.
     for (const pad of series) pad.rush = gate;
     last.junction = gate;
   }
-  layout({ stride, fork, stone, zigzag, rail, dial, pulse, shortStep, vault, relay, sprint, chargeFork });
+  layout({ stride, fork, stone, zigzag, rail, dial, pulse, inside, vault, relay, sprint, chargeFork });
   end = stones.at(-1);
   // Build the route graph at full reach.
   for (const a of stones.slice().sort((a, b) => b.x-a.x)) {
@@ -270,7 +290,7 @@ const originals = [
     // closes together just as the outer line holds steady.
     stride(-34, .34, .18).turn = -1;
     stride(34, .34, -.18); stride(0, .36);
-    fork(-1, 1.77, .285, -.18, 1);
+    fork(-1, 1.77, .285, -.18, 1).crumble = true;
     stride(-16, .32, .19); stride(14, .39);
   }, 2.12, .26, 2.65),
   crossing('Ladder', 79, 'Zigzag or skip a rung', ({ stride, zigzag }) => {
@@ -383,6 +403,7 @@ const originals = [
     pulse(-36,.25).turn = -1; pulse(29,.75); stride(-8,.34);
     const pair = fork(-1,1.82,.385,0,1,1.19);
     pair.phase = .45;
+    pair.crumble = true;
     pulse(18,.2); stride(-24,.35);
   }, 1.67, .32, .99),
   crossing('Tempest', 65, 'Watch the next pulse', ({ stride, pulse, zigzag, fork }) => {
@@ -390,8 +411,11 @@ const originals = [
     zigzag(4, 43, .385, 0);
     pulse(-4, .4); stride(0, .265);
     fork(-1, 1.8, .38, 0, 0, 1.235).phase = .5;
-    pulse(0, 0); zigzag(2, 25, .365, .5);
-    zigzag(4, 45, .385, .1); stride(0, .32);
+    // The fast straight skip is swept. Four wider turns avoid the bar.
+    const gust = pulse(0, 0);
+    gust.sweep = zigzag(4, 58.5, .40, .5)[1];
+    gust.sweep.swept = true;
+    zigzag(2, 29, .385, .55); zigzag(2, 45, .385, .05); stride(0, .32);
   }, 1.57, .30, .95),
   crossing('Vault', 99, 'Spring over the long bank', ({ stride, vault, zigzag }) => {
     // Read a single launch from either side before linking two in a row.
@@ -405,14 +429,14 @@ const originals = [
   crossing('Relay', 106, 'Diamond opens the gold pad', ({ stride, relay, vault }) => {
     // Trade hands at the diamond, then carry the line over the opposite bank.
     stride(0, .39); relay(-1); stride(0, .36);
-    vault(1); stride(0, .35); relay(1); stride(0, .36);
+    vault(1); stride(0, .35); relay(1, true); stride(0, .36);
     vault(-1, true); stride(0, .36);
     relay(-1); stride(14, .35);
   }, 1.82, .29),
-  crossing('Rush', 119, 'Chain 3 first passes', ({ stride, sprint, relay, vault }) => {
+  crossing('Rush', 119, 'Chain 3 first passes', ({ stride, sprint, relay, vault, inside }) => {
     stride(0, .39); sprint(6, 40);
-    stride(0, .36); vault(-1); stride(0, .34);
-    relay(1); stride(4, .30);
+    stride(0, .36); inside(-1, true);
+    relay(1, true); stride(4, .30);
     sprint(4, 46); stride(0, .34);
     vault(1, true, .28); stride(0, .36);
   }, 1.72, .27),
@@ -428,8 +452,8 @@ const additions = [
       stride(-10,.32); dial(28); dial(-27); stride(-44,.32);
       dial(24); dial(-33); dial(39); stride(-28,.34);
       // Now read ahead two beats before each change of handedness.
-      dial(-4); stride(26,.32); stride(43,.31); dial(10);
-      stride(-25,.30); stride(-44,.32); dial(-11); stride(34,.36);
+      dial(-4); stride(26,.32).tempo = 1.46; stride(43,.31); dial(10);
+      stride(-25,.30).tempo = 2.04; stride(-44,.32); dial(-11); stride(34,.36);
     }, 1.86,.30),
     crossing('Orbit', 91, 'Choose before the fork', ({ stride, dial, fork }) => {
       stride(0,.42); dial(12); dial(-22);
@@ -438,7 +462,7 @@ const additions = [
       fork(1,1.8,.24);
       dial(-14); dial(38); stride(-30,.32);
       // Turn out of a short arc into an off-axis double skip.
-      dial(20); dial(-23); fork(-1,1.78,.26,0,1);
+      dial(20); dial(-23); fork(-1,1.78,.26,0,1).crumble = true;
       dial(36); stride(-39,.31); stride(12,.34);
     }, 1.87,.34),
     crossing('Eclipse', 103, 'Read the turn after gold', ({ stride, dial, fork }) => {
@@ -456,8 +480,8 @@ const additions = [
     crossing('Tandem', 79, 'Catch the pulses in pairs', ({ stride, pulse, zigzag, stone }) => {
       stride(0,.42);
       // Echo the opening pair in reverse, then link two without a rest.
-      pulse(38,0); pulse(-38,.5); stride(-4,.34);
-      zigzag(2, 42, .40, .5); stride(8,.33);
+      pulse(38,0); pulse(-38,.5); stride(-4,.34).tempo = 2.06;
+      zigzag(2, 42, .40, .5); stride(8,.33).tempo = 1.43;
       zigzag(4, 38, .40, .25);
       // Pulse together on the short line, then answer a half-cycle apart.
       const bank = stride(6,.35);
@@ -465,8 +489,8 @@ const additions = [
       pulse(27,.1).gold = true;
       pulse(0,.1).gold = true;
       stride(-27,.36);
-      pulse(19,.1); pulse(-26,.6);
-      zigzag(2, 40, .41, .6); stride(0,.36);
+      pulse(19,.35); pulse(-26,.85);
+      zigzag(2, 40, .41, .85); stride(0,.36);
     }, 1.82,.29,1.24),
     crossing('Thunder', 92, 'Skip before red or go wide', ({ stride, zigzag, pulse }) => {
       // Break the straight-through skip rhythm at each bank. Keep the
@@ -487,19 +511,21 @@ const additions = [
     crossing('Monsoon', 74, 'Link the skips between pulses', ({ stride, zigzag, pulse, fork }) => {
       stride(0,.40); zigzag(4,42,.385,.2); stride(0,.33);
       fork(-1,1.8,.38,0,0,1.21).phase = .2;
-      pulse(-8,.4); zigzag(4,58.5,.405,.5);
+      const eye = pulse(-8,.4);
+      eye.sweep = zigzag(4,58.5,.405,.5)[1];
+      eye.sweep.swept = true;
       stride(8,.34); fork(1,1.8,.38,0,0,1.21).phase = .75;
-      pulse(0,0); zigzag(4,39,.38,.1); stride(0,.35);
+      pulse(0,.55); zigzag(4,39,.38,.65); stride(0,.35);
     }, 1.8,.31,1.07),
   ],
   [
-    crossing('Winder', 101, 'Purple shortens one stride', ({ stride, shortStep, vault }) => {
-      // Contract into the next launch. The last short pair swaps handedness.
-      stride(0,.43); vault(-1); stride(0,.34);
-      shortStep(28,-27); stride(12,.34); stride(0,.35);
-      vault(1); stride(0,.33); shortStep(-24,22);
+    crossing('Winder', 101, 'Purple takes the inside line', ({ stride, inside, vault }) => {
+      // Learn the close catch on both banks, then aim short into a long launch.
+      stride(0,.43); inside(1); stride(0,.34);
+      vault(-1); stride(12,.34); stride(0,.35);
+      inside(-1); stride(0,.33); vault(1);
       stride(0,.36); vault(-1,true); stride(0,.37);
-      shortStep(24,-26); shortStep(-17,27); stride(0,.38);
+      stride(0,.36); inside(1,true); stride(0,.38);
     }, 1.81,.30),
     crossing('Clutch', 92, 'Three chevrons open gold', ({ stride, chargeFork, zigzag, vault }) => {
       // Lead the first charge with a fast cut. Use the vault to set up
@@ -509,7 +535,7 @@ const additions = [
       vault(-1,true,.28); stride(0,.36);
       zigzag(2, 25, .33); chargeFork(1); stride(-6,.37);
     }, 1.76,.29),
-    crossing('Dynamo', 153, 'Link the machines', ({ stride, vault, shortStep, chargeFork, relay, sprint, zigzag }) => {
+    crossing('Dynamo', 153, 'Link the machines', ({ stride, vault, inside, chargeFork, relay, sprint, zigzag }) => {
       // Charge, then choose between the vault and the wide approach to the gear.
       stride(0,.41); chargeFork(-1);
       stride(0,.35); vault(1); stride(0,.35); relay(-1,true);
@@ -517,12 +543,12 @@ const additions = [
       // A shifting sprint feeds the first double launch. Contract back
       // into the opposite bank before switching the charge lane.
       stride(0,.32); sprint(4,42); stride(0,.35);
-      vault(-1,true,.28); stride(0,.35); shortStep(25,-28);
+      vault(-1,true,.28); stride(0,.35); inside(1);
       stride(0,.34); chargeFork(1);
 
       // Two launches, two quick cuts and a last run across the gap.
       stride(0,.34); vault(1,true,.28); stride(0,.34);
-      zigzag(2,40,.34); stride(0,.33); vault(-1,true,.28); stride(0,.39);
+      zigzag(2,40,.34); stride(0,.33); inside(-1,true); stride(0,.39);
     }, 1.70,.31),
   ]
 ];

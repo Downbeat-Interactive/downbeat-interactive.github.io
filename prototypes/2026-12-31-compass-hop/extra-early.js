@@ -68,7 +68,9 @@ export function buildEarlyExtras(crossing) {
         // Both voices play at once. Either pair keeps the short line,
         // but the second voice turns back sooner on the way out.
         for (const side of [1, -1]) {
-          stone(x+.8, side*.60, .355).turn = side;
+          const voice = stone(x+.8, side*.60, .355);
+          voice.turn = side;
+          voice.tempo = side === 1 ? 1.49 : 2.08;
           stone(x+1.8, side*.60, .34, false, side*.09).turn = side;
         }
         x += 2.6;
@@ -83,7 +85,9 @@ export function buildEarlyExtras(crossing) {
         // three solid pads. Finish with the opening pair in reverse.
         for (const dx of [.4, 1.4, 2.4]) stone(x+dx, .91, .35);
         stone(x+.9, -.44, .29, true, -.14).turn = -1;
-        stone(x+1.9, -.44, .29, true, .14).turn = -1;
+        const echo = stone(x+1.9, -.44, .29, true, .14);
+        echo.turn = -1;
+        echo.crumble = true;
         x += 2.8;
         stone(x, 0, .35);
         stone(x+.76, -.65, .34).turn = -1;
@@ -123,11 +127,13 @@ export function buildEarlyExtras(crossing) {
         stone(10.5, 0, .30, true, .14);
         stone(11.5, 0, .30, true, -.14).turn = -1;
         stone(12.5, 0, .345, false, .13);
-        stone(13.5, 0, .36);
+        stone(13.5, 0, .36).tempo = 2.09;
 
         // The current reverses into a fast eddy and opens out again.
         stone(14.23, .68, .35, false, .13);
-        stone(14.96, 0, .34).turn = -1;
+        const bend = stone(14.96, 0, .34);
+        bend.turn = -1;
+        bend.tempo = 1.47;
         stone(15.69, .68, .33, false, -.13);
         stone(16.42, 0, .35);
         stone(17.42, 0, .39);
