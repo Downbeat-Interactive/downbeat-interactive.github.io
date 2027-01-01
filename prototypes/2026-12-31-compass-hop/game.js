@@ -1,6 +1,6 @@
 import { newEndless, advanceEndless, endlessBest } from './endless.js';
 import { buildMap } from './map.js';
-import { start, pose, plant, courses } from './course.js';
+import { start, pose, plant, courses, locationIndex } from './course.js';
 import { draw, resize, departure, drawMenu, menuDuration, quiet } from './paint.js';
 import { play, toggleSound } from './sound.js';
 
@@ -34,8 +34,7 @@ const starsKey = course => 'compass-hop:stars:' + course.name;
 const perfectKey = course => 'compass-hop:perfect:' + course.name;
 const sky = ['Over water', 'Over lava', 'Above clouds', 'Over ice', 'Above the ruins', 'In the storm', 'Over the gears'];
 const miss = ['Splash!', 'Sizzle!', 'Whoosh!', 'Crack!', 'Tumble!', 'Zap!', 'Clank!'];
-const records = courses.map((course, i) => {
-  course.region = Math.floor(i/3);
+const records = courses.map(course => {
   const record = { hops: Infinity, stars: 0, perfects: null, streak: null };
   try {
     const hops = Number(localStorage.getItem(keyFor(course)));
@@ -82,8 +81,7 @@ function finish(clear) {
 const showNodes = buildMap(courses, records, choose);
 const locationKey = 'compass-hop:location';
 try {
-  const saved = Number(localStorage.getItem(locationKey));
-  if (courses[saved]) selected = saved;
+  selected = locationIndex(localStorage.getItem(locationKey));
 } catch { /* storage optional */ }
 
 function title() {
@@ -198,7 +196,7 @@ function choose(index, sound = 'select') {
   limit.textContent = '/ ' + run.course.length + ' m';
   route.querySelector('span').textContent = (index+1) + '. ' + run.course.name;
   route.setAttribute('aria-label', 'Map · ' + run.course.name);
-  try { localStorage.setItem(locationKey, String(index)); } catch { /* session only */ }
+  try { localStorage.setItem(locationKey, run.course.name); } catch { /* session only */ }
   metres.textContent = 0;
   result.hidden = true;
   cue.textContent = 'when the red tip is over a stone';

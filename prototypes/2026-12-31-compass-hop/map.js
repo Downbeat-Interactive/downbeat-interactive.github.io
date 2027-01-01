@@ -1,19 +1,19 @@
 export const starRow = n => '★'.repeat(n) + '☆'.repeat(3-n);
 
-// Two compositions of the same coastline. Coordinates are percentages.
-const wide = [[8,62],[17,29],[27,56],[39,70],[48,33],[60,60],[72,39],[84,69],[92,28]];
-const tall = [[17,86],[50,80],[82,86],[82,54],[50,47],[17,55],[17,21],[50,14],[82,21]];
-// The route snakes back across the northern half of the chart.
+// Each band carries one region. On phones fold the six stops into two
+// rows so the labels and reachable touch areas stay comfortably separated.
+const wide = [[8,57],[24,21],[41,53],[58,24],[75,57],[92,23]];
+const tall = [[17,71],[48,65],[82,71],[83,20],[51,24],[17,15]];
 const landmarks = [
-  // drawing, size, wide x/y, portrait x/y
-  ['beacon',16,7,25,72,74], ['islet',20,24,83,16,73], ['boat',10,15,52,34,93],
-  ['islet',14,28,23,62,94], ['vent',23,59,26,27,40], ['vent',13,38,36,72,62],
-  ['cloud',24,70,81,97,31], ['cloud',21,88,49,3,7], ['cloud',15,95,80,53,28],
-  ['cloud',17,77,19,82,12], ['balloon',19,94,61,19,9],
-  ['iceberg',24,92,25,21,75], ['iceberg',14,78,81,86,75], ['seal',16,85,54,68,92],
-  ['temple',24,40,25,80,41], ['pillar',14,62,32,26,62], ['pillar',15,48,82,13,43],
-  ['thunder',20,6,62,84,10], ['thunder',15,24,17,50,29], ['stormEye',18,29,82,18,12],
-  ['mill',21,8,53,4,22], ['clock',18,68,62,68,19], ['mill',15,95,74,95,82]
+  // drawing, size, x/y within the corresponding artwork
+  ['beacon',16,72,74], ['islet',20,16,73], ['boat',10,34,93],
+  ['islet',14,62,94], ['vent',23,27,40], ['vent',13,72,62],
+  ['cloud',24,97,31], ['cloud',21,3,7], ['cloud',15,53,28],
+  ['cloud',17,82,12], ['balloon',19,19,9],
+  ['iceberg',24,21,75], ['iceberg',14,86,75], ['seal',16,68,92],
+  ['temple',24,80,41], ['pillar',14,26,62], ['pillar',15,13,43],
+  ['thunder',20,84,10], ['thunder',15,50,29], ['stormEye',18,18,12],
+  ['mill',21,4,22], ['clock',18,68,19], ['mill',15,95,82]
 ];
 const ns = 'http://www.w3.org/2000/svg';
 const el = tag => document.createElement(tag);
@@ -26,13 +26,13 @@ const position = (item, [x,y]) => {
 export function buildMap(courses, records, choose) {
   const world = document.querySelector('#world');
   const atlas = document.querySelector('#atlas');
-  const portrait = matchMedia('(max-aspect-ratio: 1/1)');
+  const portrait = matchMedia('(max-aspect-ratio: 1/1), (max-width: 680px)');
   const art = landmarks.map(([name, size]) => {
     const icon = svg('svg'), use = svg('use');
     icon.setAttribute('viewBox', '0 0 120 120');
     icon.setAttribute('aria-hidden', 'true');
     icon.setAttribute('class', 'landmark');
-    icon.style.width = 'min(' + size*3/7 + 'cqh,' + size + 'cqw)';
+    icon.style.width = 'min(' + size*2/7 + 'cqh,' + size + 'cqw)';
     use.setAttribute('href', './art.svg#' + name);
     icon.append(use);
     atlas.append(icon);
@@ -70,22 +70,21 @@ export function buildMap(courses, records, choose) {
 
   function layout() {
     const vertical = portrait.matches;
-    const half = vertical ? tall : wide;
-    // Each original panel spans three bands. The northern works occupy one.
-    const coords = half.map(([x,y])=>[x,(400+3*y)/7])
-      .concat(half.map(([x,y])=>[100-x,(100+3*y)/7]),
-        vertical ? [[17,7],[50,5],[83,7]] : [[22,5.6],[51,5.6],[84,5.6]]);
-    landmarks.forEach(([, ,x,y,u,v], i) => {
+    const coords = courses.map(({region}, i) => {
+      const [x,y] = (vertical ? tall : wide)[i%6];
+      return [!vertical && region%2 ? 100-x : x, ((6-region)*100+y)/7];
+    });
+    landmarks.forEach(([, ,u,v], i) => {
       const start = i<11 ? 400 : i<20 ? 100 : 0;
       const size = i<20 ? 3 : 1;
-      position(art[i],[vertical ? u : x, (start + size*(vertical ? v : y))/7]);
+      position(art[i],[u, (start + size*v)/7]);
     });
     nodes.forEach((node,i) => {
       position(node, coords[i]);
       if (!i) return;
       const [x,y] = coords[i-1], [u,v] = coords[i];
-      const bend = vertical && i%3===0 ? (x<50 ? -9 : 9) : (i%2 ? -4 : 4);
-      const mid = !vertical && i===20 ? .5 : (y+v)/2;
+      const bend = Math.abs(x-u)<5 ? (x<50 ? -9 : 9) : 0;
+      const mid = (y+v)/2 + (bend ? 0 : i%2 ? 1.7 : -1.7);
       const d = 'M'+x+' '+y+' Q'+((x+u)/2+bend)+' '+mid+' '+u+' '+v;
       for (const line of links[i-1]) line.setAttribute('d',d);
     });
@@ -95,12 +94,11 @@ export function buildMap(courses, records, choose) {
 
   function reveal(pin) {
     if (!pin) return;
-    // Frame a complete half of the route where it fits. On very short
-    // screens keep the active pin and its label in the visible strip.
-    const top = world.scrollHeight - world.clientHeight;
-    const i = nodes.indexOf(pin);
-    world.scrollTop = top > world.clientHeight*1.4 ? pin.offsetTop - world.clientHeight/2 :
-      i < 9 ? top : i < 18 ? world.scrollHeight/7 : 0;
+    const band = atlas.offsetHeight/7;
+    const row = 6 - courses[nodes.indexOf(pin)].region;
+    const fit = Math.floor((world.clientHeight+1)/band);
+    world.scrollTop = fit ? (row-Math.floor(fit/2))*band
+      : pin.offsetTop+20-world.clientHeight/2;
   }
   new ResizeObserver(() => {
     if (world.clientHeight) reveal(world.querySelector('.pin:focus') || world.querySelector('.pin[aria-current=true]'));
@@ -143,13 +141,13 @@ export function buildMap(courses, records, choose) {
     const i = nodes.indexOf(event.target);
     if (i<0) return;
     const delta = {ArrowRight:1, ArrowLeft:-1, ArrowUp:1, ArrowDown:-1}[event.key];
-    const jump = { Home:0, End:nodes.length-1, PageUp:Math.min(i+9,nodes.length-1), PageDown:Math.max(i-9,0) };
+    const jump = { Home:0, End:nodes.length-1, PageUp:Math.min(i+6,nodes.length-1), PageDown:Math.max(i-6,0) };
     if (!delta && jump[event.key] === undefined) return;
     event.preventDefault();
     const target = nodes[jump[event.key] ?? (i+delta+nodes.length)%nodes.length];
     target.focus({ preventScroll:true });
     const y=target.offsetTop-world.scrollTop;
-    if (!delta || (i===17 && target===nodes[18]) || y<50 || y>world.clientHeight-84) reveal(target);
+    if (!delta || y<34 || y>world.clientHeight-81) reveal(target);
   });
   return open;
 }

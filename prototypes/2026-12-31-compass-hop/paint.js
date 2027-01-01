@@ -354,7 +354,8 @@ function iceRail(rock,x,y) {
 // Three lit teeth on a flywheel signal a powered shortcut.
 function machine(rock, r, near, active, sample) {
   const { power, pivot } = sample;
-  const live = power === 3 && (pivot.key || pivot.junction || pivot.rush) === rock;
+  const charge = (pivot.key || pivot.junction || pivot.rush) === rock ? power : 0;
+  const live = charge === 3;
   const locked = rock.gate && !live && rock !== pivot;
   const face = rock.gate ? ['#fff4ae','#ffb41b'] : rock.reach ? ['#c4fffa','#41decb']
     : rock.key ? ['#ffedb7','#ffac47'] : rock.rush ? ['#ecf6ff','#9ccaff'] : ['#fff3dc','#ebc396'];
@@ -382,12 +383,18 @@ function machine(rock, r, near, active, sample) {
         line(a+4,0,a-4,9,3.6,paint);
       }
     });
-    const lit = rock === pivot ? power : rock.gate && live ? 3 : 0;
-    for(let i=0;i<3;i++) dot((i-1)*11,r-6,4.2,i<lit?mint:'#687386',ink,2);
   }
   if (locked) {
     line(-r*.7,r*.7,r*.7,-r*.7,6,ink);
     line(-r*.7,r*.7,r*.7,-r*.7,3,'#ff976b');
+  }
+  if ((rock.rush && rock === pivot) || rock.gate==='rush') {
+    // Only the matching gate fills, even with another gate on screen.
+    const lit = rock === pivot ? power : charge;
+    for (let i=0; i<3; i++) {
+      dot((i-1)*12,r-6,5,i<lit?mint:'#465468',ink,2);
+      if (i<lit) dot((i-1)*12,r-6,2,white);
+    }
   }
 }
 
@@ -814,6 +821,11 @@ export function draw(run, pose, time, fallTime, streak) {
     }
   }
   if (region===6) {
+    const gate = pivot.rush || pivot.junction;
+    if (gate?.gate === 'rush' && sample.power === 3 && mode === 'swing') {
+      const pulse = quiet.matches ? 0 : .5 - .5*Math.cos(now*6);
+      dot(sx(gate),sy(gate),gate.r*100+8+4*pulse,null,mint,3+pulse);
+    }
     for (const pad of [pivot, ...pivot.ahead]) {
       if (!pad.key) continue;
       const gate = pad.key;
@@ -873,7 +885,7 @@ export function draw(run, pose, time, fallTime, streak) {
 // Four Cove stones, varied only in the menu. Every stride stays exactly
 // one compass span, including the seam between the last and first stones.
 export const menuDuration = 10.24;
-const cove = courses[0].first;
+const cove = courses.find(c => c.name === 'Cove').first;
 const pathStones = [cove, ...cove.ahead].slice(0,4).map((rock,i) => ({
   ...rock, r:[.43,.26,.47,.31][i], height:[12,-23,4,24][i]
 }));
