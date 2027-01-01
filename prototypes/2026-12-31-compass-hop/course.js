@@ -247,7 +247,7 @@ export const courses = [
 
 export function start(course = courses[0]) {
   return { course, pivot: course.first, angle: -1.69, period: 3.35, hops: 0,
-    perfects: 0, age: 0, elapsed: 0, mode: 'swing' };
+    perfects: 0, passes: 0, longArc: false, age: 0, elapsed: 0, mode: 'swing' };
 }
 
 export function pose(run) {
@@ -298,13 +298,43 @@ export function pose(run) {
   return { x, y, heading, tip, hit, perfect, level, gap, arcFor, radius, turnFor };
 }
 
+// Replay just the chosen pad against the same active clock and contact
+// geometry. Ignore glances under 60 ms. Two misses exhaust the bonus.
+const grace = .020;
+function missedPasses(run, target) {
+  const until = run.age - grace;
+  const inside = age => pose({ ...run, age }).hit === target;
+  let count = run.passes;
+  let opened = inside(0) ? 0 : null;
+  for (let t = 0; t < until && count < 2;) {
+    const end = Math.min(until, t + .008);
+    const on = inside(end);
+    if (on !== (opened !== null)) {
+      // Refine both rims so the threshold doesn't depend on frame rate.
+      let lo = t, hi = end;
+      for (let j = 0; j < 12; j++) {
+        const mid = (lo + hi) / 2;
+        if (inside(mid) === on) hi = mid;
+        else lo = mid;
+      }
+      if (on) opened = hi;
+      else {
+        if (hi - opened >= .060 - .000002) count++;
+        opened = null;
+      }
+    }
+    t = end;
+  }
+  return count;
+}
+
 // A press up to 20 ms either side of a real crossing can catch its rim.
 // Sample the same orbit and tide. The drawn pose and perfect arc stay exact.
 export function plant(run, sample) {
   const { tip, heading, perfect, level, gap } = sample;
   let hit = sample.hit;
   if (!hit) {
-    for (const offset of [-.020, .020]) {
+    for (const offset of [-grace, grace]) {
       const age = run.age + offset;
       if (age < 0) continue;
       const pad = pose({ ...run, age }).hit;
@@ -328,7 +358,15 @@ export function plant(run, sample) {
   }
   const { course } = run;
   const bearing = Math.atan2(level(hit)-level(run.pivot), hit.x-run.pivot.x);
+  const passes = missedPasses(run, hit);
+  // Only the dial lets the player choose. Judge the outgoing arc between
+  // pad centres, allowing either turn for a straight line.
+  const longArc = run.longArc || (!!run.pivot.split &&
+    run.pivot.turn * Math.sin(bearing - run.angle) < -1e-9);
+  const shortest = hit === course.end && run.hops + 1 === course.first.minimum;
+  const stars = !shortest ? 0 : passes >= 2 ? 1 : passes || longArc ? 2 : 3;
   return {
+    passes, longArc, stars,
     course, pivot: course.carry ? { ...hit, turn: sample.turnFor(hit) } : hit,
     previous: run.pivot, angle: bearing + Math.PI,
     contact: { x: tip.x, dy: tip.y-level(hit), perfect, radius: sample.radius(hit),

@@ -1,4 +1,4 @@
-import { buildMap } from './map.js';
+import { buildMap, starRow } from './map.js';
 import { start, pose, plant, courses } from './course.js';
 import { draw, resize, departure } from './paint.js';
 import { play, toggleSound } from './sound.js';
@@ -27,16 +27,22 @@ let streak = 0, longest = 0;
 // Keep existing shortest-clear saves. Perfect records count completed attempts,
 // including misses. No stored value means unknown, distinct from a real zero.
 const keyFor = course => 'compass-hop:best:' + course.name;
+const starsKey = course => 'compass-hop:stars:' + course.name;
 const perfectKey = course => 'compass-hop:perfect:' + course.name;
 const sky = ['Over water', 'Over lava', 'Above clouds', 'Over ice', 'Above the ruins', 'In the storm'];
 const miss = ['Splash!', 'Sizzle!', 'Whoosh!', 'Crack!', 'Tumble!', 'Zap!'];
 const records = courses.map((course, i) => {
   course.region = Math.floor(i/3);
-  const record = { hops: Infinity, perfects: null, streak: null };
+  const record = { hops: Infinity, stars: 0, perfects: null, streak: null };
   try {
     const hops = Number(localStorage.getItem(keyFor(course)));
     if (Number.isInteger(hops) && hops >= course.first.minimum && hops <= course.end.id) {
       record.hops = hops;
+      // Older shortest clears establish only the first star.
+      if (hops === course.first.minimum) {
+        const stars = Number(localStorage.getItem(starsKey(course)));
+        record.stars = stars === 2 || stars === 3 ? stars : 1;
+      }
     }
     const saved = JSON.parse(localStorage.getItem(perfectKey(course)));
     if (Number.isInteger(saved?.perfects) && Number.isInteger(saved.streak) &&
@@ -53,6 +59,10 @@ function finish(clear) {
   if (clear && run.hops < best.hops) {
     best.hops = run.hops;
     try { localStorage.setItem(keyFor(run.course), best.hops); } catch { /* session only */ }
+  }
+  if (clear && run.stars > best.stars) {
+    best.stars = run.stars;
+    try { localStorage.setItem(starsKey(run.course), best.stars); } catch { /* session only */ }
   }
   if (best.perfects === null || run.perfects > best.perfects || longest > best.streak) {
     best.perfects = Math.max(run.perfects, best.perfects ?? 0);
@@ -192,8 +202,14 @@ function press(pointer = false) {
       result.hidden = true;
       document.querySelector('#finish').textContent = run.course.name + ' · ' + run.pivot.metres + ' m';
       document.querySelector('#score').textContent = 'Hops ' + run.hops + ' · Best ' + best.hops + '\n' + stats;
-      const shortest = run.hops === run.course.first.minimum;
-      record.textContent = run.perfects === run.hops && shortest ? 'Flawless crossing' : shortest ? 'Shortest route' : '';
+      const rating = document.querySelector('#rating');
+      rating.textContent = starRow(run.stars) + ' · Best ' + starRow(best.stars);
+      rating.setAttribute('aria-label', run.stars + ' of 3 stars, best ' + best.stars);
+      record.textContent = !run.stars ? 'Cleared · Extra hops'
+        : run.passes ? (run.passes === 1 ? '1 missed pass' : '2+ missed passes')
+        : run.longArc ? 'Long dial turn'
+        : run.perfects === run.hops ? 'Flawless crossing' : 'First pass on every hop';
+      document.querySelector('#dialRule').hidden = !run.course.carry;
       winPress = null;
       win.showModal();
     } else {

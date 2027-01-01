@@ -386,7 +386,7 @@ dialog button {
   font-size:.6em;
 }
 .pin span, .pin small { display:table; margin:6px auto 0; border-radius:1em; padding:.17em .56em; background:#09253df5 }
-.pin small { margin-top:1px; color:#94f3cc; font-weight:700; font-size:max(11px,.82em) }
+.pin small { margin-top:1px; color:#ffdf8f; font-weight:700; font-size:max(13px,.87em) }
 .pin small:empty { display:none }
 .pin:focus-visible { outline:none }
 .pin:focus-visible span { background:#fff5c7; color:var(--navy); box-shadow:0 0 0 2px #102b49 }
@@ -415,8 +415,15 @@ dialog button {
 #win h2 { font:italic 1000 clamp(28px,6vh,40px) Arial,sans-serif; margin:0; letter-spacing:-.06em; color:var(--gold) }
 #finish { margin:.3em 0 .7em; font-weight:700 }
 #score { font-weight:700; white-space:pre; margin:.5em 0; line-height:1.5 }
-#record { color:#9cf2ce; font-weight:bold; margin-bottom:1.15em; font-size:15px }
-#record:empty { display:none }
+#record { color:#9cf2ce; font-weight:bold; font-size:15px }
+#rating { color:var(--gold); margin:0; font-weight:bold; font-size:1.12em }
+#record { margin:.3em 0 .7em }
+#rules { margin:.7em 0 1em; color:#badeec; font-size:13px; line-height:1.4 }
+@media (max-height:440px) {
+  #win { font-size:14px; padding:9px }
+  #win h2 { font-size:24px }
+  #score, #rules, #record, #finish { margin:4px 0; line-height:1.2 }
+}
 #score, #details { font-variant-numeric:tabular-nums }
 #win div { display:flex; gap:12px; padding:0 1px 7px }
 #win button { flex:1; min-height:44px }
@@ -496,11 +503,14 @@ dialog button {
     <button id="close">Resume ›</button>
   </div>
 </dialog>
-<dialog id="win" aria-labelledby="success" aria-describedby="finish score record">
+<dialog id="win" aria-labelledby="success" aria-describedby="finish score rating record rules">
   <h2 id="success">Across!</h2>
   <p id="finish"></p>
   <p id="score"></p>
+  <p id="rating" role="img"></p>
   <p id="record"></p>
+  <p id="rules">★ Fewest hops · ★★ Miss at most one pass<br>
+    ★★★ First pass on each chosen pad<span id="dialRule"><br>+ short turns on dials</span></p>
   <div><button id="retry" class="action" autofocus>Retry</button><button id="toMap">Map</button></div>
 </dialog>
 <script type="module" src="game.js"></script>

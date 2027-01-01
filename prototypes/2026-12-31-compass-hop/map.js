@@ -1,3 +1,5 @@
+export const starRow = n => '★'.repeat(n) + '☆'.repeat(3-n);
+
 // Two compositions of the same coastline. Coordinates are percentages.
 const wide = [[8,62],[17,29],[27,56],[39,70],[48,33],[60,60],[72,39],[84,69],[92,28]];
 const tall = [[17,86],[50,80],[82,86],[82,54],[50,47],[17,55],[17,21],[50,14],[82,21]];
@@ -43,8 +45,8 @@ export function buildMap(courses, records, choose) {
   });
   const pick = document.querySelector('#pick');
   function showBest(i) {
-    const { perfects, streak } = records[i];
-    pick.firstChild.textContent = courses[i].name + ' · Best';
+    const { perfects, streak, hops } = records[i];
+    pick.firstChild.textContent = courses[i].name + ' · Best' + (Number.isFinite(hops) ? ' '+hops+' hops' : '');
     pick.lastChild.textContent = 'Perfects ' + (perfects ?? '—') + ' · Streak ' + (streak === null ? '—' : '×'+streak);
   }
   const nodes = courses.map((course,i) => {
@@ -118,10 +120,10 @@ export function buildMap(courses, records, choose) {
     nodes.forEach((pin,i) => {
       const done = Number.isFinite(best[i]);
       pin.classList.toggle('cleared', done);
-      pin.lastChild.textContent = done ? best[i] + ' hops' : '';
+      pin.lastChild.textContent = done ? starRow(records[i].stars) : '';
       pin.setAttribute('aria-current', String(i===index));
       pin.setAttribute('aria-label', (i+1)+'. '+courses[i].name+
-        (done ? ', cleared, best '+best[i]+' hops' : ', '+courses[i].length+' metres')+
+        (done ? ', cleared, best '+best[i]+' hops, '+records[i].stars+' of 3 stars' : ', '+courses[i].length+' metres')+
         (records[i].perfects === null ? '' : ', best '+records[i].perfects+' perfects, streak '+records[i].streak));
       if (links[i]) links[i][1].classList.toggle('lit', done);
     });
