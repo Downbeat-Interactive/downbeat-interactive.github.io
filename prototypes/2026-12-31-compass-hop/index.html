@@ -476,7 +476,17 @@ dialog button {
 }
 #win h2 { font:italic 1000 clamp(28px,6vh,40px) Arial,sans-serif; margin:0; letter-spacing:-.06em; color:var(--gold) }
 #finish { margin:.15em 0 .4em; font-weight:700 }
-#rating { display:block; width:min(86%,36vh); margin:auto; overflow:visible }
+#awards { display:block; position:relative; width:min(100% - 60px,36vh); margin:auto }
+#rating { display:block; width:100%; overflow:visible }
+#win #starInfo {
+  position:absolute; left:calc(100% - 4px); top:50%; transform:translateY(-50%);
+  width:44px; height:44px; background:none; color:#badeec; outline-offset:-4px;
+}
+#starInfo::before {
+  content:"i"; display:block; width:20px; margin:auto; border:1.5px solid;
+  border-radius:50%; font:bold 16px/20px Georgia,serif;
+}
+#starInfo[aria-expanded=true]::before { content:"×"; color:var(--gold); font-family:Arial,sans-serif }
 #rating .medal { visibility:hidden; transform-origin:center; transform-box:fill-box }
 #rating .earned { visibility:visible }
 #record { margin:.6em 0 1em; color:#badeec; font-size:14px }
@@ -488,21 +498,30 @@ dialog button {
 #score b, #score small { display:block }
 #score b { font-size:22px; color:var(--gold) }
 #score small { font-size:13px; color:#badeec; font-weight:400 }
-#rules { margin:.9em 0 1.1em; color:#badeec; font-size:13px; line-height:1.5 }
-#rules b { color:var(--paper) }
+/* Size both views together so a toggle never moves the next action. */
+#breakdown { display:grid; margin-bottom:16px }
+#breakdown[data-view] > p { grid-area:1/1 }
+#breakdown[data-view=score] #rules, #breakdown[data-view=rules] #score { visibility:hidden }
+#score { align-items:center }
+#rules {
+  display:grid; grid-template-columns:auto 1fr; gap:2px 8px; align-content:center;
+  text-align:left; font-size:13px; line-height:1.25; margin:0;
+  background:#11374d; border-radius:14px; padding:6px 10px;
+}
+#rules b { color:var(--gold) }
 #win div { display:flex; gap:12px; padding:0 1px 7px }
 #win button { flex:1; min-height:44px }
 #win button:not(.action) { background:#21506a; border-radius:30px }
 @media (max-height:490px) and (min-width:560px) {
   #win[open] { display:grid; grid-template-columns:42% 1fr; width:min(652px,96vw); align-items:center; column-gap:18px }
-  #win section { grid-row:1/4 }
-  #rating { width:min(94%,54vh) }
+  #win section { grid-row:1/3 }
+  #awards { width:min(100% - 60px,54vh) }
   #record { margin-bottom:0 }
 }
 @media (max-height:490px) {
   #win { font-size:14px; padding:12px }
   #score { padding:5px 0 }
-  #rules { margin:.55em 0 }
+  #breakdown { margin-bottom:10px }
 }
 :root:not(.reduced) #win[open] .earned { animation:settle .34s ease-out backwards }
 #rating g:nth-child(2) .medal { animation-delay:.1s }
@@ -609,10 +628,11 @@ main.endless #limit { font-size:.86em }
     <button id="close">Resume ›</button>
   </div>
 </dialog>
-<dialog id="win" aria-labelledby="success" aria-describedby="finish rating record score rules">
+<dialog id="win" aria-labelledby="success" aria-describedby="finish rating record score">
   <section>
     <h2 id="success" tabindex="-1" autofocus>Across!</h2>
     <p id="finish"></p>
+    <span id="awards">
     <svg id="rating" viewBox="0 0 320 118" role="img">
       <g transform="translate(2 17) rotate(-10 50 50)">
         <use href="./art.svg#socket"/><use class="medal" href="./art.svg#award"/>
@@ -624,21 +644,28 @@ main.endless #limit { font-size:.86em }
         <use href="./art.svg#socket"/><use class="medal" href="./art.svg#award"/>
       </g>
     </svg>
+    <button id="starInfo" type="button" aria-label="How to earn stars" aria-controls="rules" hidden></button>
+    </span>
     <p id="record"><strong></strong> · <span></span></p>
   </section>
+  <article id="breakdown">
   <p id="score">
     <span>Hops <b></b> <small></small></span>
     <span>Perfects <b></b> <small></small></span>
     <span>Streak <b></b> <small></small></span>
   </p>
-  <p id="rules"><b>1.</b> Fewest hops &nbsp; <b>2.</b> Miss at most one pass<br>
-    <b>3.</b> First pass on each chosen pad<span id="dialRule"><br>+ short turns on dials</span></p>
+  <p id="rules">
+    <b>1★</b><span>Fewest hops</span>
+    <b>2★</b><span>Fewest hops, at most one missed pass</span>
+    <b>3★</b><span>Fewest hops, first pass on each chosen pad<span id="dialRule"> and short turns on dials</span></span>
+  </p>
+  </article>
   <div>
     <button id="continue" class="action" hidden>Next</button>
     <button id="retry">Retry</button>
     <button id="toMap">Map</button>
   </div>
 </dialog>
-<script type="module" src="game.js?v=summary-guard"></script>
+<script type="module" src="game.js?v=star-info"></script>
 </body>
 </html>

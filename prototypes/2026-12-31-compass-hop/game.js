@@ -123,6 +123,15 @@ document.querySelector('#menu').addEventListener('click', title);
 const heading = win.querySelector('#success');
 const winNext = win.querySelector('#continue');
 const retry = win.querySelector('#retry');
+const starInfo = win.querySelector('#starInfo');
+const breakdown = win.querySelector('#breakdown');
+function showRules(open) {
+  // A cached summary may have the rules inline and no disclosure button.
+  if (!starInfo || !breakdown) return;
+  starInfo.hidden = false;
+  starInfo.setAttribute('aria-expanded', String(open));
+  breakdown.dataset.view = open ? 'rules' : 'score';
+}
 let releasing, readyAt, winPress;
 function armSummary() {
   releasing = null;
@@ -156,7 +165,8 @@ win.addEventListener('pointerup', event => {
   if (winPress?.id === event.pointerId) winPress.released = inside(event, winPress.button);
 });
 function activate(button) {
-  if (button === winNext) choose(selected + 1);
+  if (button === starInfo) showRules(breakdown.dataset.view !== 'rules');
+  else if (button === winNext) choose(selected + 1);
   else if (button === retry) choose(selected, 'retry');
   else if (button.id === 'toMap') openMap(false);
 }
@@ -188,7 +198,8 @@ chart.addEventListener('cancel', event => {
 });
 win.addEventListener('cancel', event => {
   event.preventDefault();
-  openMap(false);
+  if (breakdown?.dataset.view === 'rules') showRules(false);
+  else openMap(false);
 });
 speaker.addEventListener('click', event => {
   if (event.detail) (menu.open ? document.querySelector('#play') : bay).focus({ preventScroll:true });
@@ -339,7 +350,9 @@ function press(event) {
         : run.passes ? (run.passes === 1 ? '1 missed pass' : '2+ missed passes')
         : run.longArc ? 'Long dial turn'
         : run.perfects === run.hops ? 'Flawless crossing' : 'First pass on every hop';
-      document.querySelector('#dialRule').hidden = !run.course.carry;
+      const dialRule = win.querySelector('#dialRule');
+      if (dialRule) dialRule.hidden = !run.course.carry;
+      showRules(false);
       // An older cached page may still contain only Retry and Map.
       const final = !winNext || selected === courses.length - 1;
       if (winNext) winNext.hidden = final;
