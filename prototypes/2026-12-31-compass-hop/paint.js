@@ -375,13 +375,13 @@ function forecast(run, sample, x, y, turn) {
       arc(x, y, 100, a, z, 5, '#61401677');
       arc(x, y, 100, a, z, 2.3, sample.hit === b ? mint : '#fff9d8');
     }
-    // Each wing of a split dial has its own arrow and centre window.
+    // Both halves have a timing window. Only the reversing half gets an arrow.
     if (b.split) {
       const u=x+100*Math.cos(target), v=y+100*Math.sin(target);
       for (const side of [-1,1]) {
         const tx=u + 23*Math.cos(target) - side*21*Math.sin(target);
         const ty=v + 23*Math.sin(target) + side*21*Math.cos(target);
-        spinBadge(tx,ty,side,.92);
+        if (side !== run.pivot.turn) spinBadge(tx,ty,side,.92);
         const middle = target+side*span/2;
         arc(x,y,100,middle-span*.2,middle+span*.2,7.5,'#633910');
         arc(x,y,100,middle-span*.2,middle+span*.2,4.5,'#ffdc58');
