@@ -709,11 +709,12 @@ export function departure(run, shown, next) {
 }
 
 function dissolve(x,y,r,age) {
-  if (age>=fadeTime) return;
-  const f = age/fadeTime, motion = quiet.matches ? 0 : f;
+  // Even stationary fragments sweep past the player during the landing pan.
+  if (quiet.matches || age>=fadeTime) return;
+  const motion = age/fadeTime;
   const color = ['#ffe2b5','#aa8276','#f6fbff','#b8faff','#f5ce8d','#bcd3ff','#ffd583'][region];
   ctx.save();
-  ctx.globalAlpha = .8*(1-f);
+  ctx.globalAlpha = .8*(1-motion);
   const mist = region===2 || region===5;
   for (let i=0;i<7;i++) {
     const t = i*TAU/7+.15;
