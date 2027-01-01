@@ -438,13 +438,13 @@ export function plant(run, sample) {
   const longArc = run.longArc || (!!run.pivot.split &&
     run.pivot.turn * Math.sin(bearing - run.angle) < -1e-9);
   // A shortcut pays the difference on entry, never again at the merge.
-  // Endless generates only three-hop forks with one two-hop gold lane.
-  const progress = course.endless ? (hit.gold ? 2 : 1) : run.pivot.remaining - hit.remaining;
+  // Procedural forks declare the actual hop difference at the branch.
+  const progress = course.endless ? 1 + (hit.skip || 0) : run.pivot.remaining - hit.remaining;
   const shortest = hit === course.end && run.hops + 1 === course.first.minimum;
   const stars = !shortest ? 0 : passes >= 2 ? 1 : passes || longArc ? 2 : 3;
   return {
     passes, longArc, stars, power,
-    course, pivot: course.carry ? { ...hit, turn: sample.turnFor(hit) } : hit,
+    course, pivot: course.carry || hit.split ? { ...hit, turn: sample.turnFor(hit) } : hit,
     previous: run.pivot, angle: bearing + Math.PI,
     contact: { x: tip.x, dy: tip.y-level(hit), perfect, credit: perfect ? progress : 0, radius: sample.radius(hit),
       error: Math.atan2(Math.sin(heading-bearing), Math.cos(heading-bearing)) },

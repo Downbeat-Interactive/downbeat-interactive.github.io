@@ -1,4 +1,4 @@
-import { newEndless, advanceEndless, endlessBest } from './endless.js';
+import { newEndless, advanceEndless, endlessBest, recordEndless } from './endless.js';
 import { buildMap } from './map.js';
 import { start, pose, plant, courses } from './course.js';
 import { draw, resize, departure, drawMenu, menuDuration, quiet } from './paint.js';
@@ -172,7 +172,7 @@ function beginEndless(retry = false) {
   landingTime = -Infinity;
   streak = longest = splash = 0;
   metres.textContent = '0';
-  limit.textContent = 'm · Best ' + endlessBest();
+  limit.textContent = 'm · Best ' + endlessBest().metres;
   result.hidden = true;
   cue.textContent = 'when the red tip is over a stone';
   play(retry ? 'retry' : 'select');
@@ -214,14 +214,13 @@ function press(pointer = false) {
   // Reject only a duplicate pointer miss. A legal catch, including grace, always wins.
   if (pointer && next.mode === 'miss' && performance.now()-landingTime < 80) return;
   landingTime = pointer && next.mode === 'swing' ? performance.now() : -Infinity;
-  if (endless && next.mode === 'swing') {
-    limit.textContent = 'm · Best ' + advanceEndless(next);
-  }
+  if (endless && next.mode === 'swing') advanceEndless(next);
   if (next.mode !== 'miss') next.wake = departure(run, shown, next);
   run = next;
   const credit = run.mode === 'miss' ? 0 : run.contact.credit;
   streak = credit ? streak + credit : 0;
   longest = Math.max(longest, streak);
+  if (endless) limit.textContent = 'm · Best ' + recordEndless(run, longest).metres;
   if (run.mode !== 'miss') {
     run.contact.edge = !shown.hit || Math.abs(run.contact.error) > .8*shown.arcFor(shown.hit).span;
   }
@@ -235,13 +234,17 @@ function press(pointer = false) {
     const boost = pad.rush && run.power;
     play(boost ? 'charge' : streak ? 'perfect' : run.contact.edge ? 'edge' : 'plant', boost || streak);
     if (credit === 2) landing.textContent += ' (+2)';
-    else if (endless && streak) landing.textContent += ' · Bigger pads!';
+    else if (endless && streak && !pad.rush) landing.textContent += ' · Bigger pads!';
     if (pad.rush && streak) landing.textContent += boost ? ' · ' + boost + '/3' : ' · Chain reset';
     const gate = pad.junction || pad.key;
-    const hint = endless ? (pad.next.length > 1 ? 'Gold skips a hop' : 'Perfects grow pads')
-      : pad.reach ? 'Long stride' : gate ? run.power === 3 ? 'Gold open' : 'Take the outer lane'
+    const hint = pad.reach ? 'Long stride' : gate ? run.power === 3 ? 'Gold open' : 'Take the outer lane'
       : pad.rush ? (boost ? 'Chain ' + boost + '/3' : 'Chain reset') : pad.next.some(b => b.key) ? 'Diamond opens gold'
-      : pad.next.some(b => b.reach) ? 'Coil extends one stride' : run.course.hint;
+      : pad.next.some(b => b.reach) ? 'Coil extends one stride' : !endless ? run.course.hint
+      : pad.next.some(b => b.rush) ? '3 first passes open gold'
+      : pad.next.some(b => b.split) ? 'Pick a turn on the dial'
+      : pad.next.some(b => b.slide) ? 'Ice slides after landing'
+      : pad.next.some(b => b.phase !== undefined) ? 'Catch the bright core'
+      : pad.next.length > 1 ? 'Gold skips a hop' : 'Perfects grow pads';
     cue.textContent = 'to plant · ' + hint;
   } else {
     const clear = run.mode === 'clear';
@@ -249,8 +252,10 @@ function press(pointer = false) {
     outcome.textContent = clear ? 'Across!' : run.near ? run.reason :
       miss[run.course.region];
     if (endless) {
-      details.textContent = run.pivot.metres + ' m · Best ' + endlessBest() + ' m' +
-        '\n' + run.perfects + ' perfect · Streak ×' + longest;
+      const best = endlessBest();
+      details.textContent = run.pivot.metres + ' m · Best ' + best.metres + ' m' +
+        '\nPads ' + run.hops + ' · Best ' + best.hops +
+        '\nStreak ×' + longest + ' · Best ×' + best.streak;
       cue.textContent = 'to retry this route';
       render();
       return;

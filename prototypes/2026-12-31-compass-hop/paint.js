@@ -222,11 +222,13 @@ const surfaces = [
   ['#ffebb1','#c59859','#5e4539'],
   ['#4f5484','#1f2549','#121631']
 ];
-function faceColors(rock) {
+// Endless mixes campaign stones on the same water background.
+const skinOf = rock => rock.skin ?? region;
+function faceColors(rock, region = skinOf(rock)) {
   return rock.gold && region!==5 ? ['#fff4a5','#ffb027'] : surfaces[region].slice(0,2);
 }
 
-function finishHull(rock,hull) {
+function finishHull(rock,hull, region = skinOf(rock)) {
   ctx.lineWidth = 7;
   ctx.strokeStyle = rock.gold ? '#ac571c' : surfaces[region][2];
   ctx.fillStyle = shade(-52,-95,65,86,...faceColors(rock));
@@ -234,7 +236,7 @@ function finishHull(rock,hull) {
   ctx.fill(hull);
 }
 
-function support(rock, r) {
+function support(rock, r, region = skinOf(rock)) {
   ctx.save();
   ctx.scale(r/100,r/100);
   let hull = cloud;
@@ -267,7 +269,7 @@ function support(rock, r) {
   return hull;
 }
 
-function shape(rock, r, near, active, radius, hull) {
+function shape(rock, r, near, active, radius, hull, region = skinOf(rock)) {
   ctx.save();
   ctx.scale(r/100,r/100);
   if (region===1 || region===2) {
@@ -410,6 +412,7 @@ function stones(pads, time, sample) {
   }
   for (const pad of pads) {
     const { rock, x, y, active } = pad;
+    const region = skinOf(rock);
     const r = rock.r*100;
     if (region===6) {
       dot(x,y+6,r+3,'#613346',ink,2);
@@ -431,6 +434,7 @@ function stones(pads, time, sample) {
 function stone({rock, x, y, active, near, hull}, sample) {
   const r = rock.r*100;
   const gold = rock.gold;
+  const region = skinOf(rock);
   if (region===6) at(x,y,0,()=>machine(rock,r,near,active,sample));
   else if (region>0) at(x,y,0,()=>shape(rock,r,near,active,sample.radius(rock)*100,hull));
   else {
@@ -795,7 +799,17 @@ export function draw(run, pose, time, fallTime, streak) {
   const turn = vertical ? -Math.PI/2 : 0;
   // Keep the camera steady as the drifting pin and free foot move together.
   const cross = a => 100*((a.drift || a.slide ? sample.level(a) : a.y)-cy);
-  const inset = run.course.region===6 ? 174 : 145;
+  // Pull back over several strides before the first possible spring.
+  // Use the continuous camera position, including during a landing pan.
+  let inset = run.course.region===6 ? 174 : 145;
+  if (run.course.endless) {
+    const wide = Math.min(1, Math.max(0, (cx-25)/6));
+    const zoom = scale*(1-.16*wide);
+    ctx.setTransform(zoom,0,0,zoom,0,0);
+    w = canvas.width/zoom;
+    h = canvas.height/zoom;
+    inset += 29*wide;
+  }
   const sx = a => vertical ? w/2 + cross(a) : inset + 100*(a.x-cx);
   const sy = a => vertical ? h-inset - 100*(a.x-cx) : h/2 + cross(a);
   const x = sx(sample), y = sy(sample), angle = sample.heading + turn;
@@ -806,14 +820,14 @@ export function draw(run, pose, time, fallTime, streak) {
   for (const p of run.wake || []) {
     dissolve(sx(p),sy(p),p.r*100,run.elapsed+age+fallTime-p.time);
   }
-  if (region===3) {
+  if (region===3 || run.course.endless) {
     for (const a of [pivot,...pivot.ahead]) {
       if (!a.slide) continue;
       const track = { x:a.x, y:a.y };
       iceRail(a,sx(track),sy(track));
     }
   }
-  if (region===6) {
+  if (region===6 || run.course.endless) {
     for (const pad of [pivot, ...pivot.ahead]) {
       if (!pad.key) continue;
       const gate = pad.key;
@@ -828,7 +842,7 @@ export function draw(run, pose, time, fallTime, streak) {
   if (previous && mode !== 'miss' && impact < (mode === 'clear' ? .82 : .38)) {
     landing(sx(pivot), sy(pivot), pivot.r*100, impact, run.contact, mode === 'clear');
   }
-  if (mode === 'swing' && region===4) {
+  if (mode === 'swing' && (region===4 || run.course.endless)) {
     const dial = sample.next.find(b => b.split);
     if (dial) exits(sample,dial,sx(dial),sy(dial),turn);
   }
