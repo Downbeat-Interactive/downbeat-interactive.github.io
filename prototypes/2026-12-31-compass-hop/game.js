@@ -1,7 +1,7 @@
 import { newEndless, advanceEndless, endlessBest } from './endless.js';
 import { buildMap } from './map.js';
 import { start, pose, plant, courses } from './course.js';
-import { draw, resize, departure, drawMenu, quiet } from './paint.js';
+import { draw, resize, departure, drawMenu, menuDuration, quiet } from './paint.js';
 import { play, toggleSound } from './sound.js';
 
 const bay = document.querySelector('#bay');
@@ -49,7 +49,8 @@ const records = courses.map((course, i) => {
     }
     const saved = JSON.parse(localStorage.getItem(perfectKey(course)));
     if (Number.isInteger(saved?.perfects) && Number.isInteger(saved.streak) &&
-        saved.streak >= 0 && saved.streak <= saved.perfects && saved.perfects <= course.end.id) {
+        saved.streak >= 0 && saved.perfects <= course.end.id &&
+        saved.streak <= (saved.version === 2 ? Math.min(course.first.remaining, 2*saved.perfects) : saved.perfects)) {
       record.perfects = saved.perfects;
       record.streak = saved.streak;
     }
@@ -72,7 +73,7 @@ function finish(clear) {
     best.streak = Math.max(longest, best.streak ?? 0);
     const { perfects, streak } = best;
     try {
-      localStorage.setItem(perfectKey(run.course), JSON.stringify({ perfects, streak }));
+      localStorage.setItem(perfectKey(run.course), JSON.stringify({ version: 2, perfects, streak }));
     } catch { /* session only */ }
   }
   return best;
@@ -218,7 +219,8 @@ function press(pointer = false) {
   }
   if (next.mode !== 'miss') next.wake = departure(run, shown, next);
   run = next;
-  streak = run.mode !== 'miss' && run.contact.perfect ? streak + 1 : 0;
+  const credit = run.mode === 'miss' ? 0 : run.contact.credit;
+  streak = credit ? streak + credit : 0;
   longest = Math.max(longest, streak);
   if (run.mode !== 'miss') {
     run.contact.edge = !shown.hit || Math.abs(run.contact.error) > .8*shown.arcFor(shown.hit).span;
@@ -232,7 +234,8 @@ function press(pointer = false) {
     const pad = run.pivot;
     const boost = pad.rush && run.power;
     play(boost ? 'charge' : streak ? 'perfect' : run.contact.edge ? 'edge' : 'plant', boost || streak);
-    if (endless && streak) landing.textContent += ' · Bigger pads!';
+    if (credit === 2) landing.textContent += ' (+2)';
+    else if (endless && streak) landing.textContent += ' · Bigger pads!';
     if (pad.rush && streak) landing.textContent += boost ? ' · ' + boost + '/3' : ' · Chain reset';
     const gate = pad.junction || pad.key;
     const hint = endless ? (pad.next.length > 1 ? 'Gold skips a hop' : 'Perfects grow pads')
@@ -374,7 +377,7 @@ function animate(now) {
     if (dpi !== devicePixelRatio) fit();
     const dt = Math.min(.06, Math.max(0, now - last) / 1000);
     if (menu.open && dpi && !quiet.matches) {
-      menuTime = (menuTime + dt) % 12;
+      menuTime = (menuTime + dt) % menuDuration;
       drawMenu(menuTime);
     }
     if (menu.open || chart.open || (win.open && run.age >= .82)) {

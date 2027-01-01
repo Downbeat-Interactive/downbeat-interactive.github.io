@@ -100,6 +100,9 @@ function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.
     a.cost = [0,1,2,3].map(power => a === end ? 0 : 1 + Math.min(
       ...targets(a, power).map(b => b.cost[charge(b, power, false)])));
     a.minimum = a.cost[0];
+    // Longest line to the finish. The longer outside lane is always open,
+    // including at powered gates. Count parallel routes only once.
+    a.remaining = a === end ? 0 : 1 + Math.max(...a.next.map(b => b.remaining));
     a.ahead = new Set(a.next.flatMap(b => [b, ...b.ahead]));
   }
   return { name, length, first, end, hint, pace, gain, wave, carry: stones.some(b => b.split) };
@@ -434,13 +437,16 @@ export function plant(run, sample) {
   // pad centres, allowing either turn for a straight line.
   const longArc = run.longArc || (!!run.pivot.split &&
     run.pivot.turn * Math.sin(bearing - run.angle) < -1e-9);
+  // A shortcut pays the difference on entry, never again at the merge.
+  // Endless generates only three-hop forks with one two-hop gold lane.
+  const progress = course.endless ? (hit.gold ? 2 : 1) : run.pivot.remaining - hit.remaining;
   const shortest = hit === course.end && run.hops + 1 === course.first.minimum;
   const stars = !shortest ? 0 : passes >= 2 ? 1 : passes || longArc ? 2 : 3;
   return {
     passes, longArc, stars, power,
     course, pivot: course.carry ? { ...hit, turn: sample.turnFor(hit) } : hit,
     previous: run.pivot, angle: bearing + Math.PI,
-    contact: { x: tip.x, dy: tip.y-level(hit), perfect, radius: sample.radius(hit),
+    contact: { x: tip.x, dy: tip.y-level(hit), perfect, credit: perfect ? progress : 0, radius: sample.radius(hit),
       error: Math.atan2(Math.sin(heading-bearing), Math.cos(heading-bearing)) },
     period: course.pace - course.gain * hit.metres / course.length, age: 0, elapsed: run.elapsed+run.age,
     hops: run.hops + 1, perfects: run.perfects + Number(perfect),

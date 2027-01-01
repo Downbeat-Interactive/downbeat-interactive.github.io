@@ -222,10 +222,19 @@ const surfaces = [
   ['#ffebb1','#c59859','#5e4539'],
   ['#4f5484','#1f2549','#121631']
 ];
-function shape(rock, r, near, active, radius) {
-  const [light, dark, base] = surfaces[region];
-  const side = rock.gold ? '#ac571c' : base;
-  const face = rock.gold && region!==5 ? ['#fff4a5','#ffb027'] : [light,dark];
+function faceColors(rock) {
+  return rock.gold && region!==5 ? ['#fff4a5','#ffb027'] : surfaces[region].slice(0,2);
+}
+
+function finishHull(rock,hull) {
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = rock.gold ? '#ac571c' : surfaces[region][2];
+  ctx.fillStyle = shade(-52,-95,65,86,...faceColors(rock));
+  ctx.stroke(hull);
+  ctx.fill(hull);
+}
+
+function support(rock, r) {
   ctx.save();
   ctx.scale(r/100,r/100);
   let hull = cloud;
@@ -241,26 +250,35 @@ function shape(rock, r, near, active, radius) {
     hull.closePath();
   }
   ctx.lineWidth = 7;
-  ctx.fillStyle = ctx.strokeStyle = side;
+  ctx.fillStyle = ctx.strokeStyle = rock.gold ? '#ac571c' : surfaces[region][2];
   ctx.translate(0,15);
   ctx.fill(hull);
   ctx.stroke(hull);
   ctx.translate(0,-15);
-  ctx.fillStyle = shade(-52,-95,65,86,...face);
-  ctx.strokeStyle = side;
-  ctx.stroke(hull);
-  ctx.fill(hull);
-  ctx.save();
+  // Ice and dial hulls are the playing surface. Paint those in the face pass.
+  if (region!==3 && region!==4) finishHull(rock,hull);
   if (region===1 || region===2) {
     // The scallops and facets are shadowed supports. Clip the bright
     // material and all its highlights to the actual landing circle.
     ctx.fillStyle = region===1 ? '#261b347d' : '#2d407ba6';
     ctx.fill(hull);
-    const top = region===1 && !rock.gold ? ['#f6cfaa','#b07863'] : face;
+  }
+  ctx.restore();
+  return hull;
+}
+
+function shape(rock, r, near, active, radius, hull) {
+  ctx.save();
+  ctx.scale(r/100,r/100);
+  if (region===1 || region===2) {
+    const top = region===1 && !rock.gold ? ['#f6cfaa','#b07863'] : faceColors(rock);
     dot(0,0,100,null,ink,7);
     dot(0,0,100,shade(-35,-95,25,100,...top));
     ctx.clip();
-  } else ctx.clip(hull);
+  } else {
+    if (region===3 || region===4) finishHull(rock,hull);
+    ctx.clip(hull);
+  }
   if (region===1) {
     for (let k=0; k<9; k++) {
       at(0,0,(k+.5)*TAU/9,()=>{
@@ -295,7 +313,6 @@ function shape(rock, r, near, active, radius) {
       line(88,0,123,31,5,'#9bb8ff80');
     });
   }
-  ctx.restore();
   ctx.restore();
   if (region===5) {
     const core = rock.gold ? ['#fff9b4','#ffac25'] : ['#f9ffff','#8ab2fc'];
@@ -341,8 +358,6 @@ function machine(rock, r, near, active, sample) {
   const locked = rock.gate && !live && rock !== pivot;
   const face = rock.gate ? ['#fff4ae','#ffb41b'] : rock.reach ? ['#c4fffa','#41decb']
     : rock.key ? ['#ffedb7','#ffac47'] : rock.rush ? ['#ecf6ff','#9ccaff'] : ['#fff3dc','#ebc396'];
-  dot(0,6,r+3,'#613346',ink,2);
-  dot(0,1,r+3,'#d7834e',ink,2);
   dot(0,0,r,locked ? '#20364b' : shade(0,-r,0,r,...face),ink,2);
   if (near || locked) {
     if (locked) ctx.setLineDash([4,4]);
@@ -376,21 +391,49 @@ function machine(rock, r, near, active, sample) {
   }
 }
 
-function stone(rock, x, y, active, near, time, sample) {
+// One translucent fill for all cast shadows, then raised bases, then
+// contact faces. A neighbour's shadow must never cross a landing circle.
+function stones(pads, time, sample) {
+  if (region===0) {
+    ctx.beginPath();
+    for (const {rock,x,y} of pads) {
+      const r = rock.r*100+4;
+      ctx.moveTo(x+2+r,y+10);
+      ctx.arc(x+2,y+10,r,0,TAU);
+    }
+    path('#00234065');
+    for (const {rock,x,y} of pads) {
+      const r = rock.r*100;
+      arc(x,y+5,r+8+2*Math.sin(time*2+rock.id),.36,2.63,1.8,'#c1ffff9e');
+      arc(x,y+3,r+7-2*Math.sin(time*2+rock.id),3.36,4.65,1.6,'#b0fff980');
+    }
+  }
+  for (const pad of pads) {
+    const { rock, x, y, active } = pad;
+    const r = rock.r*100;
+    if (region===6) {
+      dot(x,y+6,r+3,'#613346',ink,2);
+      dot(x,y+1,r+3,'#d7834e',ink,2);
+    } else if (region>0) {
+      at(x,y,0,()=>{ pad.hull = support(rock,r); });
+    } else {
+      if (active) {
+        dot(x,y,r+8,mint);
+        dot(x,y,r+4,ink);
+      }
+      dot(x,y+5,r+.6,rock.gold?'#ac6221':'#a77347','#143443b5',2);
+      dot(x,y+2,r,rock.gold?'#ffad2d':'#d4a975');
+    }
+  }
+  for (const pad of pads) stone(pad,sample);
+}
+
+function stone({rock, x, y, active, near, hull}, sample) {
   const r = rock.r*100;
   const gold = rock.gold;
   if (region===6) at(x,y,0,()=>machine(rock,r,near,active,sample));
-  else if (region>0) at(x,y,0,()=>shape(rock,r,near,active,sample.radius(rock)*100));
+  else if (region>0) at(x,y,0,()=>shape(rock,r,near,active,sample.radius(rock)*100,hull));
   else {
-    dot(x+2,y+10,r+4,'#00234065');
-    arc(x,y+5,r+8+2*Math.sin(time*2+rock.id),.36,2.63,1.8,'#c1ffff9e');
-    arc(x,y+3,r+7-2*Math.sin(time*2+rock.id),3.36,4.65,1.6,'#b0fff980');
-    if (active) {
-      dot(x,y,r+8,mint);
-      dot(x,y,r+4,ink);
-    }
-    dot(x,y+5,r+.6,gold?'#ac6221':'#a77347','#143443b5',2);
-    dot(x,y+2,r,gold?'#ffad2d':'#d4a975');
     const face = gold ? ['#ffec8b','#ffb127'] : ['#fff5d3','#e7c693'];
     dot(x,y,r,shade(x-r,y-r,x+r*.4,y+r,...face));
     arc(x,y,r-1.6,3.06,5.84,2.3,'#fffbe3dc');
@@ -752,14 +795,16 @@ export function draw(run, pose, time, fallTime, streak) {
   if (previous && mode !== 'miss' && impact < (mode === 'clear' ? .82 : .38)) {
     landing(sx(pivot), sy(pivot), pivot.r*100, impact, run.contact, mode === 'clear');
   }
+  const pads = [];
   for (const rock of pivot.ahead) {
     const u = sx(rock), v = sy(rock);
     // Let the canvas clip partial pads. Include the shadow and outer drift curls.
     const extent = rock.r*142 + 20;
     if (u < -extent || u > w+extent || v < -extent || v > h+extent) continue;
-    stone(rock, u, v, mode === 'swing' && sample.hit === rock, sample.next.includes(rock), now, sample);
+    pads.push({rock, x:u, y:v, active:mode === 'swing' && sample.hit === rock, near:sample.next.includes(rock)});
   }
-  stone(pivot, sx(pivot), sy(pivot), false, false, now, sample);
+  pads.push({rock:pivot, x:sx(pivot), y:sy(pivot)});
+  stones(pads,now,sample);
   if (mode === 'swing') {
     forecast(run, sample, sx(pivot), sy(pivot), turn);
     trail(pivot.turn, x, y, angle, 100*(sample.length || sample.reach));
@@ -788,21 +833,33 @@ export function draw(run, pose, time, fallTime, streak) {
   }
 }
 
-// A four-step promenade over Cove stones. Each planted tip becomes the
-// next pivot. The pan, wavelets and ripples all meet again at 12 seconds.
+// Four Cove stones, varied only in the menu. Every stride stays exactly
+// one compass span, including the seam between the last and first stones.
+export const menuDuration = 10.24;
 const cove = courses[0].first;
-const pathStones = [cove, ...[...cove.ahead].filter(b => !b.gold && b.next.length && b.r < .4).slice(0,3)];
+const pathStones = [cove, ...cove.ahead].slice(0,4).map((rock,i) => ({
+  ...rock, r:[.43,.26,.47,.31][i], height:[12,-23,4,24][i]
+}));
+const stoneAt = i => pathStones[wrap(i,4)];
+let rowWidth = 0;
+pathStones.forEach((rock,i) => {
+  rock.slope = Math.asin((stoneAt(i+1).height-rock.height)/100);
+  rock.width = 100*Math.cos(rock.slope);
+  rock.left = rowWidth;
+  rowWidth += rock.width;
+});
+const leftAt = i => Math.floor(i/4)*rowWidth + stoneAt(i).left;
+
 export function drawMenu(time) {
-  const phase = time * TAU / 12;
-  const beat = time / 3 + .06, step = Math.floor(beat), t = beat - step;
+  const phase = time * TAU / menuDuration;
+  const beat = time * 4 / menuDuration + .06, step = Math.floor(beat), t = beat - step;
   const side = step % 2 ? -1 : 1;
   const swing = Math.min(1, t / .8);
   const travel = swing*swing*(3-2*swing);
-  const slope = .19;
-  const dx = 100*Math.cos(slope), dy = 50*Math.sin(slope);
-  const zoom = Math.min(w/264, h/460);
-  const x = dx*(.5-travel);
-  const angle = Math.PI + side*slope + travel*(Math.PI-2*side*slope);
+  const prev = stoneAt(step-1), cur = stoneAt(step);
+  const zoom = Math.min(w/264, h/510);
+  const x = (prev.width*(1-travel) - cur.width*travel)/2;
+  const angle = Math.PI + prev.slope + travel*(Math.PI + cur.slope - prev.slope);
 
   landscape(0, phase*3/1.3, 15*Math.sin(phase), 0);
   // Sheltered water along the banks, clear in the middle for the sweep.
@@ -818,24 +875,26 @@ export function drawMenu(time) {
       path(fill);
     }
   });
-  at(w/2,h*.59,0,()=>{
+  at(w/2,h*.575,0,()=>{
     ctx.scale(zoom, zoom);
-    const count = Math.ceil(w/(2*zoom*dx))+2;
-    for (let i=-count;i<=count;i++) {
-      const rock = pathStones[wrap(step+i,4)];
-      stone(rock, x+i*dx, i%2 ? -side*dy : side*dy, false, false, phase*2);
+    const count = Math.ceil(w/(2*zoom*90))+2;
+    const pads = [];
+    for (let i=step-count;i<=step+count;i++) {
+      const rock = stoneAt(i);
+      pads.push({rock, x:x+leftAt(i)-leftAt(step), y:rock.height});
     }
+    stones(pads,phase*2);
     const contact = wrap(t-.8,1);
     if (contact < .32) {
       const a = contact/.32;
       const index = t >= .8 ? 1 : 0;
-      const r = pathStones[wrap(step+index,4)].r*100;
+      const hit = stoneAt(step+index);
       ctx.globalAlpha = .65*(1-a);
-      dot(x+index*dx, (index ? -side : side)*dy, r+7+22*a, null, mint, 2);
+      dot(x+index*cur.width, hit.height, hit.r*100+7+22*a, null, mint, 2);
       ctx.globalAlpha = 1;
     }
     const flex = contact < .11 ? 5*Math.sin(Math.PI*contact/.11) : 0;
-    compass(x, side*dy, angle, side, false, flex, t>.34 && t<.38,
+    compass(x, cur.height, angle, side, false, flex, t>.34 && t<.38,
       t>=.8 || t<.08 ? 'happy' : '');
   });
 }
