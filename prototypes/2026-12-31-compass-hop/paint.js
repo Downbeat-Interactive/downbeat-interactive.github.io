@@ -463,37 +463,40 @@ function stone({rock, x, y, active, near, hull}, sample) {
   }
 }
 
-// Compare both exits to the same stone. At a fork, preview the gold lane.
-// Dials and their neighbours are stationary and all use a one-span stride.
-function exits(sample, dial, x, y, turn) {
-  const next = dial.next.find(b => b.gold) || dial.next[0];
-  if (!next) return;
+// Follow the unique shortest continuation, including Glyph's gold forks.
+// As in plant(), the freed foot starts back at the previous pad centre.
+function shortTurn(sample, dial) {
+  const exits = dial.next.filter(b => b.minimum + 1 === dial.minimum);
+  if (exits.length !== 1) return 0;
   const incoming = sample.arcFor(dial, sample.pivot.x, sample.level(sample.pivot));
-  const { bearing, span } = sample.arcFor(next, dial.x, sample.level(dial));
-  if (!span) return;
-  // The freed foot starts back at the old pivot. Use the centre-to-centre
-  // angles used by the turn judge, independent of the robot's leaning pose.
-  const start = incoming.bearing + turn + Math.PI;
-  for (const side of [-1,1]) {
-    // Stop just clear of the octagonal rim and its raised base.
-    const end = bearing + turn - side*(span + .19);
-    const color = side < 0 ? '#86ebce' : '#ffc27c';
-    // In a tight zigzag the stone beyond the target can cover the tip.
-    // Slide only the arrow back along its own orbit, keeping the full arc.
-    let arrow = end;
-    for (let i=0; i<8; i++) {
-      const u = dial.x + Math.cos(arrow-turn), v = dial.y + Math.sin(arrow-turn);
-      if (!next.next.some(b => Math.hypot(b.x-u,b.y-v) < b.r*1.1 + .16)) break;
-      arrow -= side*.08;
-    }
+  const outgoing = sample.arcFor(exits[0], dial.x, sample.level(dial));
+  const bend = Math.sin(outgoing.bearing - (incoming.bearing + Math.PI));
+  return outgoing.span && Math.abs(bend) > 1e-9 ? Math.sign(bend) : 0;
+}
+
+function dialEdge(sample, {rock, x, y, hull}, turn) {
+  const side = shortTurn(sample, rock);
+  if (!side) return;
+  // Clip the bevel to the chosen wing. Keep the circular catch rim intact.
+  at(x, y, 0, () => {
+    const size = rock.r * 1.09;
+    ctx.scale(size, size);
+    const axis = rock.axis + turn;
+    ctx.rotate(axis);
     ctx.beginPath();
-    ctx.arc(x,y,100,start,end,side < 0);
-    path(null,'#0b273b90',4);
-    path(null,color+'bd',2);
-    at(x,y,arrow,()=>{
-      poly([[93,-7*side],[100,7*side],[107,-7*side],[100,-3*side]],color,ink,1.5);
-    });
-  }
+    ctx.rect(-120, 0, 240, side * 120);
+    ctx.clip();
+    ctx.rotate(-axis);
+    ctx.lineWidth = 14;
+    ctx.strokeStyle = '#542d18';
+    ctx.stroke(hull);
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = '#e89a36';
+    ctx.stroke(hull);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#ffe390';
+    ctx.stroke(hull);
+  });
 }
 
 function forecast(run, sample, x, y, turn) {
@@ -828,10 +831,6 @@ export function draw(run, pose, time, fallTime, streak) {
   if (previous && mode !== 'miss' && impact < (mode === 'clear' ? .82 : .38)) {
     landing(sx(pivot), sy(pivot), pivot.r*100, impact, run.contact, mode === 'clear');
   }
-  if (mode === 'swing' && region===4) {
-    const dial = sample.next.find(b => b.split);
-    if (dial) exits(sample,dial,sx(dial),sy(dial),turn);
-  }
   const pads = [];
   for (const rock of pivot.ahead) {
     const u = sx(rock), v = sy(rock);
@@ -843,6 +842,9 @@ export function draw(run, pose, time, fallTime, streak) {
   pads.push({rock:pivot, x:sx(pivot), y:sy(pivot)});
   stones(pads,now,sample);
   if (mode === 'swing') {
+    if (region===4) {
+      for (const pad of pads) if (pad.near && pad.rock.split) dialEdge(sample, pad, turn);
+    }
     forecast(run, sample, sx(pivot), sy(pivot), turn);
     trail(pivot.turn, x, y, angle, 100*(sample.length || sample.reach));
   }
