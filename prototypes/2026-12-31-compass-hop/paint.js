@@ -463,6 +463,39 @@ function stone({rock, x, y, active, near, hull}, sample) {
   }
 }
 
+// Compare both exits to the same stone. At a fork, preview the gold lane.
+// Dials and their neighbours are stationary and all use a one-span stride.
+function exits(sample, dial, x, y, turn) {
+  const next = dial.next.find(b => b.gold) || dial.next[0];
+  if (!next) return;
+  const incoming = sample.arcFor(dial, sample.pivot.x, sample.level(sample.pivot));
+  const { bearing, span } = sample.arcFor(next, dial.x, sample.level(dial));
+  if (!span) return;
+  // The freed foot starts back at the old pivot. Use the centre-to-centre
+  // angles used by the turn judge, independent of the robot's leaning pose.
+  const start = incoming.bearing + turn + Math.PI;
+  for (const side of [-1,1]) {
+    // Stop just clear of the octagonal rim and its raised base.
+    const end = bearing + turn - side*(span + .19);
+    const color = side < 0 ? '#86ebce' : '#ffc27c';
+    // In a tight zigzag the stone beyond the target can cover the tip.
+    // Slide only the arrow back along its own orbit, keeping the full arc.
+    let arrow = end;
+    for (let i=0; i<8; i++) {
+      const u = dial.x + Math.cos(arrow-turn), v = dial.y + Math.sin(arrow-turn);
+      if (!next.next.some(b => Math.hypot(b.x-u,b.y-v) < b.r*1.1 + .16)) break;
+      arrow -= side*.08;
+    }
+    ctx.beginPath();
+    ctx.arc(x,y,100,start,end,side < 0);
+    path(null,'#0b273b90',4);
+    path(null,color+'bd',2);
+    at(x,y,arrow,()=>{
+      poly([[93,-7*side],[100,7*side],[107,-7*side],[100,-3*side]],color,ink,1.5);
+    });
+  }
+}
+
 function forecast(run, sample, x, y, turn) {
   const radius = 100*sample.reach;
   // Fade only the dotted circumference while panning past the frame edge.
@@ -794,6 +827,10 @@ export function draw(run, pose, time, fallTime, streak) {
   const impact = mode !== 'clear' && run.period < 2.25 ? age*1.42 : age;
   if (previous && mode !== 'miss' && impact < (mode === 'clear' ? .82 : .38)) {
     landing(sx(pivot), sy(pivot), pivot.r*100, impact, run.contact, mode === 'clear');
+  }
+  if (mode === 'swing' && region===4) {
+    const dial = sample.next.find(b => b.split);
+    if (dial) exits(sample,dial,sx(dial),sy(dial),turn);
   }
   const pads = [];
   for (const rock of pivot.ahead) {
