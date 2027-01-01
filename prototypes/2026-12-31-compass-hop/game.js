@@ -123,6 +123,7 @@ let winPress;
 win.addEventListener('pointerdown', event => { winPress = event.target; });
 win.addEventListener('click', event => {
   if (event.detail && event.target !== winPress) return;
+  if (event.target.id === 'continue') choose(selected + 1);
   if (event.target.id === 'retry') choose(selected, 'retry');
   if (event.target.id === 'toMap') openMap(false);
 });
@@ -280,6 +281,10 @@ function press(pointer = false) {
         : run.longArc ? 'Long dial turn'
         : run.perfects === run.hops ? 'Flawless crossing' : 'First pass on every hop';
       document.querySelector('#dialRule').hidden = !run.course.carry;
+      // The first visible button gets dialog focus. Never wrap the final clear.
+      const final = selected === courses.length - 1;
+      win.querySelector('#continue').hidden = final;
+      win.querySelector('#retry').classList.toggle('action', final);
       winPress = null;
       win.showModal();
     } else {
@@ -334,7 +339,11 @@ window.addEventListener('keyup', event => { if (event.code === 'Space' || event.
 window.addEventListener('blur', () => { held = false; });
 // Only a press starting inside the playfield may plant or retry.
 bay.addEventListener('pointerdown', event => {
-  if (!chart.open && event.isPrimary && event.button === 0) press(true);
+  if (!chart.open && event.isPrimary && event.button === 0) {
+    press(true);
+    // Keep the winning touch's synthetic mouse-down from moving dialog focus.
+    if (win.open) event.preventDefault();
+  }
 });
 // Keyboard and assistive activations have no preceding pointer press.
 bay.addEventListener('click', event => { if (!event.pointerType && event.detail === 0 && !held && !chart.open) press(); });

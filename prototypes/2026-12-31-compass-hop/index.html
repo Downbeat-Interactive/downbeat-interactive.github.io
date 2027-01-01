@@ -491,7 +491,7 @@ dialog button {
 #rules b { color:var(--paper) }
 #win div { display:flex; gap:12px; padding:0 1px 7px }
 #win button { flex:1; min-height:44px }
-#toMap { background:#21506a; border-radius:30px }
+#win button:not(.action) { background:#21506a; border-radius:30px }
 @media (max-height:490px) and (min-width:560px) {
   #win[open] { display:grid; grid-template-columns:42% 1fr; width:min(652px,96vw); align-items:center; column-gap:18px }
   #win section { grid-row:1/4 }
@@ -632,7 +632,11 @@ main.endless #limit { font-size:.86em }
   </p>
   <p id="rules"><b>1.</b> Fewest hops &nbsp; <b>2.</b> Miss at most one pass<br>
     <b>3.</b> First pass on each chosen pad<span id="dialRule"><br>+ short turns on dials</span></p>
-  <div><button id="retry" class="action" autofocus>Retry</button><button id="toMap">Map</button></div>
+  <div>
+    <button id="continue" class="action" hidden>Next</button>
+    <button id="retry">Retry</button>
+    <button id="toMap">Map</button>
+  </div>
 </dialog>
 <script type="module" src="game.js"></script>
 </body>
