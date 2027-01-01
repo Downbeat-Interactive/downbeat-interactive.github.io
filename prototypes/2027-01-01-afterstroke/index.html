@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121426">
+<title>Afterstroke | Downbeat Interactive</title>
+<style>
+* {box-sizing:border-box}
+:root {color-scheme:dark; --safe:max(0px,env(safe-area-inset-top) - 8px) + max(0px,env(safe-area-inset-bottom) - 8px); --ink:#101328; --paper:#fff5df; --jade:#69f3d2; --gold:#ffce68; --s:min(100vw - 32px,100dvh - 179px,840px)}
+body {margin:0; min-height:100vh;min-height:100dvh;background:var(--ink);color:var(--paper);display:grid;place-items:center;
+  font:600 16px/1.3 system-ui,sans-serif;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));user-select:none;-webkit-user-select:none}
+#scene {position:fixed;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none}
+main {width:var(--s);position:relative}
+header,.hud,footer,#keys,.heading,.links {display:flex;align-items:center;justify-content:space-between}
+h1 {font:1000 italic clamp(25px,4.3vmin,40px)/1 "Arial Black",system-ui,sans-serif;letter-spacing:-.06em;margin:0;transform:skew(-5deg)}
+h1 span {color:var(--jade)}
+.heading {gap:8px}
+.heading svg {height:36px;width:38px}
+button {font:inherit;cursor:pointer;color:inherit;background:none;border:none;padding:0;touch-action:none;-webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible {outline:3px solid var(--paper);outline-offset:3px}
+#sound {display:grid;place-items:center;width:44px;height:40px;border-radius:12px;background:#10132899}
+#sound[aria-pressed=true] .mute,#sound[aria-pressed=false] .waves {display:none}
+.hud {font-size:14px;letter-spacing:.045em;text-transform:uppercase;color:#e5e1fc;margin:8px 0 9px;text-shadow:1px 1px 4px #101328}
+.hud b {font-weight:850;color:var(--paper)}
+#left {padding-left:10px;margin-left:10px;border-left:1px solid #9597b4}
+#hearts {display:flex;gap:4px}
+#hearts svg {width:21px;height:21px;fill:#ff6963;filter:drop-shadow(0 2px 0 #611d3a)}
+#hearts svg.empty {fill:#36334f;filter:none;stroke:#9292ae;stroke-width:1.5}
+#board {width:100%;aspect-ratio:1;position:relative;isolation:isolate;box-shadow:0 16px 50px #03081aa1;outline:2px solid #756076;border-radius:10px;overflow:hidden}
+#court {width:100%;height:100%;display:block;touch-action:none}
+#caption {position:absolute;bottom:15%;left:4%;right:4%;margin:0;text-align:center;font-size:clamp(12px,2.2vmin,18px);font-weight:750;color:#ffe8b5;text-shadow:0 2px 3px #090c1b;pointer-events:none}
+#keys {justify-content:center;gap:1em;margin-top:14px;font-size:15px;color:#d6d3eb}
+kbd {font:850 13px ui-monospace,monospace;display:inline-block;padding:5px 9px;background:#242941;border:1px solid #575979;border-radius:6px;box-shadow:0 2px #090d1f;color:var(--paper);margin-right:4px}
+#keyAction {min-width:120px;text-align:left;color:var(--jade)}
+#keyAction kbd {color:inherit;border-color:#389e92}
+footer {margin-top:10px;color:#c6c3da;font-size:12px}
+a {color:inherit;text-underline-offset:3px;padding:4px 0}
+#pad {display:none}
+#keyAction.ready {color:var(--gold)}
+#keyAction.ready kbd {border-color:currentColor}
+#keys[inert],#pad[inert] {opacity:.32}
+#overlay:not([hidden]) {position:absolute;inset:0;display:grid;place-content:center;justify-items:center;padding:8px;background:#080c20ce;text-align:center;backdrop-filter:blur(3px)}
+#overlay p,#overlay h2 {margin:0}
+#overlay h2 {font-weight:950;font-style:italic;letter-spacing:-.05em;font-size:clamp(23px,5vmin,42px)}
+#overlay p {color:#daddee;font-size:clamp(12px,2vmin,17px)}
+#options {margin:18px 0 4px;display:flex;justify-content:center;gap:10px}
+#options button {border-radius:12px;background:var(--jade);color:var(--ink);font-weight:900;min-width:150px;padding:16px 20px;box-shadow:0 4px #28988c}
+#options button.pick {display:grid;align-content:start;justify-items:center;gap:6px;background:#242842;color:var(--paper);border:2px solid #58747f;width:min(25vmin,190px);min-width:0;box-shadow:0 4px #101427;padding:14px 8px;font-size:clamp(15px,2.5vmin,20px)}
+#options button:hover,#options button:focus-visible {background:var(--paper);color:var(--ink)}
+#options svg {width:60px;height:48px;color:var(--jade)}
+#options button:hover svg,#options button:focus-visible svg {color:#146d6c}
+#options small {font-weight:600;line-height:1.3;font-size:clamp(12px,1.75vmin,15px);max-width:15ch}
+#options button:active {transform:translateY(3px)}
+#options .digit {font-size:.7em;opacity:.72}
+@media (pointer:coarse),(max-width:680px) {
+  :root {--s:min(100vw - 28px,100dvh - var(--d) - 170px - (var(--safe)),720px);--d:clamp(100px,18dvh,148px)}
+  #keys,.digit {display:none}
+  #pad {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:16px}
+  #move,#action {width:48%;height:calc(var(--d) + 16px);display:grid;place-items:center;touch-action:none}
+  #stick,#face {width:var(--d);height:var(--d);border-radius:50%;display:grid;place-items:center;position:relative;pointer-events:none}
+  #stick {background:#1b1f38d9;border:2px solid #676687;box-shadow:inset 0 0 0 6px #121529}
+  #stick svg {width:90%;height:90%;position:absolute}
+  #nub {width:46%;height:46%;border-radius:50%;display:grid;place-items:center;background:#494f6f;box-shadow:inset 0 3px #838caa,0 5px #0b1021;font-size:12px;font-weight:850;letter-spacing:.05em}
+  #face {align-content:center;background:var(--jade);color:#11222f;box-shadow:0 5px #177369,inset 0 2px #c2fff0,inset 0 0 0 6px #4cc9b5;border:3px solid #132e3b;font-size:clamp(17px,3.1vmin,22px);font-weight:950;letter-spacing:.02em;text-transform:uppercase}
+  #face svg {width:38%;height:auto;margin-bottom:2px}
+  #action.ready #face {background:var(--gold);box-shadow:0 5px #a5582c,inset 0 0 0 6px #e69249}
+  #action:active #face {transform:translateY(4px)}
+  #sound {height:42px}
+  .hud {font-size:12px}
+  #hearts svg {width:17px;height:17px}
+  #hearts {gap:2px}
+  #options button.pick {width:calc(var(--s) * .43)}
+  footer {margin-top:14px}
+}
+@media (pointer:coarse) and (orientation:landscape), (max-width:680px) and (orientation:landscape) {
+  :root {--s:min(100dvh - 80px - (var(--safe)),100vw - 236px);--d:clamp(90px,16vw,128px)}
+  #pad {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(100vw - 20px);max-width:calc(var(--s) + 332px);pointer-events:none;margin:0}
+  #move,#action {width:calc((100% - var(--s))/2 - 5px);height:50dvh;pointer-events:auto}
+  header {position:absolute;top:0;left:calc(-50vw + 50% + 10px);width:calc(100vw - 20px);pointer-events:none}
+  #sound {pointer-events:auto}
+  .heading h1 {display:none}
+  #options {margin-top:10px}
+  #options svg {height:28px;width:40px}
+  #options button.pick {padding:6px 4px}
+  .hud,footer {margin:4px 0}
+}
+@media (max-height:580px) and (orientation:portrait) {
+  :root {--s:min(100vw - 24px,100dvh - 235px - (var(--safe)));--d:98px}
+  #pad,footer {margin-top:4px}
+  .hud {margin:3px 0 6px}
+  #options {margin-top:10px}
+  #options svg {width:40px;height:30px}
+}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<main>
+  <header>
+    <div class="heading">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#ff735f" d="M0 32Q10 9 36 5L20 11 23 7 6 25 12 23Z"/><path fill="#69f3d2" d="M3 38 34 2 31 11 39 4 23 25 24 20Z"/><path fill="#fff5df" d="m13 36 21-18-7 9 10-6-8 8Z"/></svg>
+      <h1>AFTER<span>STROKE</span></h1>
+    </div>
+    <button id="sound" aria-pressed="true" aria-label="Sound effects" title="Sound effects (M)">
+      <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path fill="currentColor" d="M3 9H7L12 5V19L7 15H3Z" stroke-linejoin="round"/><path class="waves" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/><path class="mute" d="M16 9 22 15M22 9 16 15"/>
+      </svg>
+    </button>
+  </header>
+  <div class="hud"><div><b id="room"></b><span id="left"></span></div><div id="hearts" role="img"></div></div>
+  <div id="board">
+    <canvas id="court" aria-label="Afterstroke arena. Plant a pin, move to draw the line and cut through glowing masks." aria-describedby="caption"></canvas>
+    <p id="caption"></p>
+    <div id="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="title" aria-describedby="info">
+      <h2 id="title"></h2><p id="info"></p><div id="options"></div>
+    </div>
+  </div>
+  <div id="keys"><span><kbd>WASD</kbd> or arrows to move</span><button id="keyAction"><kbd>Space</kbd> <span id="keyText">Plant</span></button></div>
+  <div id="pad">
+    <div id="move" aria-label="Drag to move">
+      <div id="stick">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M43 15 50 8 57 15M43 85 50 92 57 85M15 43 8 50 15 57M85 43 92 50 85 57" fill="none" stroke="#bbbcd5" stroke-width="3" stroke-linejoin="round"/></svg>
+        <span id="nub">MOVE</span>
+      </div>
+    </div>
+    <button id="action"><span id="face">
+      <svg viewBox="0 0 44 34" aria-hidden="true"><path id="glyph" fill="currentColor"/></svg>
+      <span id="verb">Plant</span></span>
+    </button>
+  </div>
+  <footer><a href="../">← Prototypes</a><a href="https://downbeat-feedback.jackson-dean.chatgpt.site/?game=2027-01-01-afterstroke" target="_blank" rel="noopener noreferrer">Send feedback</a></footer>
+</main>
+<script type="module" src="game.js"></script>
+</body>
+</html>
