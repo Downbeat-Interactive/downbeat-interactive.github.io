@@ -74,6 +74,66 @@ const rain = Array.from({ length: 79 }, (_, i) => {
   return { x: unit(0), y: unit(1), speed: 110 + unit(2)*100,
     slant: .22 + unit(3)*.2, length: 7 + unit(4)*8 };
 });
+// Scatter large silhouettes once in normalized space. Pick the best of
+// six gaps, including across the wrap, so pans don't reveal a row or seam.
+const scenery = [];
+for (let i=0; i<16; i++) {
+  const unit = n => wrap(Math.sin(i*32.73 + n*73.53 + 8)*43758.5453, 1);
+  let space = -1, spot;
+  for (let k=0; k<6; k++) {
+    const x = unit(2*k), y = unit(2*k+1);
+    let gap = 1;
+    for (const p of scenery) {
+      const u = Math.abs(x-p.x), v = Math.abs(y-p.y);
+      gap = Math.min(gap, Math.min(u,1-u)**2 + Math.min(v,1-v)**2);
+    }
+    if (gap > space) { spot = {x,y}; space = gap; }
+  }
+  scenery.push({ ...spot, size:.54 + unit(12)*.46, angle:unit(13)*TAU });
+}
+
+// Wrap only once the whole silhouette has left the canvas. The smaller
+// marks use the independent scatter of the raindrops, without their motion.
+function layer(points, count, dx, dy, mx, my, paint) {
+  const width = w+2*mx, height = h+2*my;
+  for (let i=0; i<count; i++) {
+    const p = points[i];
+    const x = wrap(p.x*width-dx,width)-mx, y = wrap(p.y*height-dy,height)-my;
+    paint(x,y,i,p);
+  }
+}
+
+const billow = new Path2D('M-108 10 Q-101 -5 -76 -4 Q-67 -30 -43 -24 C-24 -77 38 -57 42 -21 Q71 -30 79 -6 Q99 -3 107 13 Q84 23 55 18 Q20 35 -9 23 Q-50 33 -65 18 Q-92 20 -108 10Z');
+const cloudLight = new Path2D('M-76 -4 Q-67 -30 -43 -24 C-24 -77 38 -57 42 -21 C23 -48 -14 -51 -35 -12 Q-57 -21 -76 -4Z');
+const wisp = new Path2D('M-105 12 Q-91 3 -56 4 Q-38 -16 -17 -11 Q19 -41 43 -6 Q68 -8 71 4 L104 11 Q42 23 12 15 Q-17 27 -50 14Z M-88 -6 Q-75 -15 -53 -10 Q-69 -4 -88 -6Z');
+const shoal = new Path2D('M-24 -3 Q-14 -10 -6 -3 Q-13 3 -24 -3 L-30 1 V-7Z M-3 6 Q6 -2 18 6 Q9 13 -3 6 L-9 10 V2Z M-2 -14 Q6 -19 12 -14 Q6 -9 -2 -14 L-6 -11 V-17Z');
+const frond = new Path2D('M-9 10 Q-7 -1 16 -23 Q14 -6 -9 10 Q-2 0 27 1 Q11 14 -9 10 Q-1 11 9 25 Q-6 24 -9 10 Q-19 4 -17 -12 Q-9 -10 -9 10Z');
+const frieze = new Path2D('M-58 -34 H19 V-17 H56 V18 H7 V36 H-39 V15 H-58Z');
+const inlay = new Path2D('M-47 4 V-22 H6 V6 H43 V-6 H21 V6 M6 6 V25 H-28 V-6 H-9 V9 H-28');
+
+// Cache the teeth and spokes so each wheel is a single vector fill.
+function gear(teeth) {
+  const wheel = new Path2D();
+  for (let i=0; i<teeth; i++) {
+    for (const t of [0,.18,.54,.72]) {
+      const a = (i+t)*TAU/teeth, r = t===0 || t===.72 ? 68 : 81;
+      wheel.lineTo(Math.cos(a)*r, Math.sin(a)*r);
+    }
+  }
+  wheel.closePath();
+  for (let i=0; i<teeth; i+=3) {
+    const a = i*TAU/teeth, b = a + 3*TAU/teeth;
+    wheel.moveTo(Math.cos(a+.07)*56,Math.sin(a+.07)*56);
+    wheel.arc(0,0,56,a+.07,b-.07);
+    wheel.arc(0,0,17,b-.24,a+.24,true);
+    wheel.closePath();
+  }
+  wheel.moveTo(9,0);
+  wheel.arc(0,0,9,0,TAU);
+  return wheel;
+}
+const wheels = [gear(12),gear(18)];
+
 // Soft parallax is confined to the scenery. Every region uses the same
 // light landing face, brass timing band and high-contrast mint hit ring.
 function landscape(place, time, dx, dy) {
@@ -92,123 +152,129 @@ function landscape(place, time, dx, dy) {
   }
   ctx.fillStyle = sea;
   ctx.fillRect(0, 0, w, h);
-  if (region === 6) {
-    // Slow brass wheels below the catwalk.
-    for (let i=0;i<16;i++) {
-      const x = wrap(i*154.7 - dx*.46, w+220)-110;
-      const y = wrap(i*105.3 - dy*.46, h+220)-110;
-      at(x,y,(i%2 ? -1 : 1)*time*.09,()=>{
-        ctx.scale(.5+i%4*.17,.5+i%4*.17);
-        dot(0,0,70,null,'#ef955429',12);
-        for(let k=0;k<12;k++) {
-          ctx.rotate(TAU/12);
-          line(78,0,83,0,11,'#ef955429');
-          if(k%3===0) line(16,0,62,0,11,'#ef95541a');
-        }
-        dot(0,0,12,null,'#f9ae5924',7);
+  if (region===6) {
+    // Recessed brasswork beneath the catwalk.
+    layer(scenery,11,dx*.46,dy*.46,102,102,(x,y,i,p)=>{
+      const big = i%3===0, s = p.size*(big ? 1.25 : .77);
+      at(x,y,p.angle + (big ? -.0675 : .09)*time,()=>{
+        ctx.scale(s,s);
+        ctx.fillStyle = big ? '#ffaa5830' : '#ea935525';
+        ctx.fill(wheels[big ? 1 : 0],'evenodd');
       });
-    }
+    });
     return;
   }
-  if (region === 1) {
-    // Slow ribbons of molten rock, with a broken crust along the banks.
+  if (region===1) {
+    // Cool shelves along the banks, broken crust above the hotter flow.
+    layer(scenery,16,dx*.56,dy*.56,90,90,(x,y,i,p)=>{
+      at(x,y,p.angle,()=>{
+        ctx.scale(p.size,p.size*(i%2 ? .7 : 1.1));
+        poly([[-72,26],[-30,-26],[15,-35],[75,-15],[36,-9],[4,28]],'#ff9a3b36');
+        poly([[-72,26],[-25,-21],[16,-28],[75,-15],[36,-9],[4,28]],'#691d3791');
+        poly([[11,34],[39,-5],[62,0],[35,29]],'#6a1a355c');
+      });
+    });
     ctx.save();
-    if (!vertical) ctx.transform(0, 1, 1, 0, 0, 0);
+    if (!vertical) ctx.transform(0,1,1,0,0,0);
     const width = vertical ? w : h, length = vertical ? h : w;
     const flow = (vertical ? dy : dx)*.6 + time*9;
-    for (let k=0; k<=7; k++) {
-      const bank = !k || k===7;
-      const trace = (thickness, color) => {
-        ctx.beginPath();
-        for (let j=-1;j<=length/18+1;j++) {
-          const y = 18*j, u = y+flow;
-          const x = width*k/7 + 10*Math.sin(u/45+k) + 5*Math.sin(u/20+k*4);
-          ctx.lineTo(x, y);
-        }
-        path(null, color, thickness);
-      };
-      trace(bank ? 55 : 20, bank ? '#ffac43aa' : '#7117384f');
-      trace(bank ? 47 : 2.5, bank ? '#422136' : '#ffa44070');
+    for (const side of [-1,1]) {
+      ctx.beginPath();
+      ctx.moveTo(side<0 ? width+8 : -8,-24);
+      for (let j=-1; j<=length/24+1; j++) {
+        const y = j*24, u = y+flow;
+        const edge = 20 + 11*Math.sin(u/58+side) + 6*Math.sin(u/17+side*2);
+        ctx.lineTo((side<0 ? width : 0)+side*edge,y);
+      }
+      ctx.lineTo(side<0 ? width+8 : -8,length+24);
+      path('#442236','#ffad475c',5);
     }
     ctx.restore();
-    for (let i=0;i<36;i++) {
-      const x = wrap(i*69.1-dx*.6,w), y = wrap(i*34.76-dy*.6-time*12,h);
-      dot(x, y, 1.3+.8*Math.sin(i+time*2), '#ffd674b0');
-    }
+    layer(rain,34,dx*.6,dy*.6+time*12,3,3,(x,y,i)=>{
+      dot(x,y,1.3+.8*Math.sin(i+time*2),'#ffd674a8');
+    });
     return;
   }
-  if (region === 3) {
-    // Glacial cracks and drifting snow, well below the moving rails.
-    for (let i=0; i<18; i++) {
-      const x = wrap(i*193.7-dx*.45,w+260)-130, y = wrap(i*81.2-dy*.45,h+200)-100;
-      const s = i%2 ? -1 : 1;
-      poly([[x-108,y-43],[x-31,y-17],[x+81,y-60*s],[x+65,y-36*s],[x-29,y-10]],'#c4fbff17');
-      line(x-31,y-17,x+81,y-60*s,1.5,'#adf5ff32');
-      line(x-31,y-17,x-48,y+21,1,'#a9f0ff47');
-    }
-    for (let i=0;i<53;i++) {
-      dot(wrap(i*36.1-dx*.55+time*5,w),wrap(i*75.1-dy*.55+time*10,h),i%3*.5+.55,'#d6ffff94');
-    }
+  if (region===3) {
+    // Submerged crevasses with a light lip and a darker fracture below.
+    layer(scenery,11,dx*.45,dy*.45,110,110,(x,y,i,p)=>{
+      at(x,y,p.angle,()=>{
+        ctx.scale(p.size,p.size*(i%2 ? .65 : 1));
+        poly([[-95,29],[-27,-12],[5,-3],[60,-35],[94,-22],[57,-24],[8,9],[-27,-7]],'#a1fbff1e');
+        poly([[-95,29],[-27,-7],[8,9],[57,-24],[14,21],[-25,-1]],'#01285538');
+        poly([[8,9],[43,39],[75,40],[46,44],[49,65]],'#a1fbff29');
+      });
+    });
+    layer(rain,53,dx*.55-time*5,dy*.55-time*10,2,2,(x,y,i)=>{
+      dot(x,y,i%3*.5+.55,'#d6ffff8c');
+    });
     return;
   }
-  if (region === 4) {
-    const tile = 88, ox=wrap(-dx*.33,tile), oy=wrap(-dy*.33,tile);
-    for (let x=ox-tile;x<w+tile;x+=tile) for(let y=oy-tile;y<h+tile;y+=tile) {
-      poly([[x-42,y],[x,y-42],[x+42,y],[x,y+42]], '#143d3840', '#a1bd6d24',1.5);
-      poly([[x-11,y],[x,y-11],[x+11,y],[x,y+11]], null, '#cede9326',3);
-    }
-    for (let i=0;i<13;i++) {
-      const x=wrap(i*129.6-dx*.4,w+90)-45, y=wrap(i*61.3-dy*.4,h+90)-45;
-      at(x,y,i*.7,()=>{
-        poly([[-5,0],[6,-12],[27,-21],[18,-5],[8,1]],'#93c74d4d');
-        poly([[-5,0],[0,13],[14,23],[10,10]],'#68984273');
+  if (region===4) {
+    // Fragments of a stepped stone frieze in the canopy.
+    layer(scenery,11,dx*.33,dy*.33,98,98,(x,y,i,p)=>{
+      at(x,y,Math.PI/4+i*Math.PI/2,()=>{
+        ctx.scale(p.size,p.size);
+        ctx.fillStyle = '#092d344d';
+        ctx.strokeStyle = '#b7c77d27';
+        ctx.lineWidth = 2;
+        ctx.fill(frieze);
+        ctx.stroke(frieze);
+        ctx.lineWidth = 4;
+        ctx.stroke(inlay);
+      });
+    });
+    layer(scenery,14,dx*.4-49,dy*.4+31,32,32,(x,y,i,p)=>{
+      at(x,y,p.angle,()=>{
+        ctx.scale(p.size,p.size);
+        ctx.fillStyle = i%2 ? '#a8d55552' : '#72ba6261';
+        ctx.fill(frond);
+      });
+    });
+    return;
+  }
+  if (region===2 || region===5) {
+    const storm = region===5;
+    layer(scenery,11,dx*.32-time*(storm ? 8 : 4),dy*.32,136,86,(x,y,i,p)=>{
+      at(x,y,storm ? .14 : 0,()=>{
+        ctx.scale(p.size*(i%2 ? -1.15 : 1.15),p.size*(storm ? 1.25 : 1.1));
+        ctx.fillStyle = storm ? '#10143450' : i%3 ? '#dfecff24' : '#fff0e937';
+        ctx.fill(i%3 ? billow : wisp);
+        if (i%3 && p.size>.62) {
+          ctx.fillStyle = storm ? '#ada2f422' : '#fff8f525';
+          ctx.fill(cloudLight);
+        }
+      });
+    });
+    if (storm) {
+      for (let i=0;i<rain.length;i++) {
+        const drop = rain[i], fall = time*drop.speed;
+        const x = wrap(drop.x*(w+35)-dx*.5-fall*drop.slant,w+35)-10;
+        const y = wrap(drop.y*(h+35)-dy*.5+fall,h+35)-15;
+        line(x,y,x-drop.length*drop.slant,y+drop.length,1.4,i%3?'#bde6ff35':'#ffdff050');
+      }
+    } else {
+      layer(rain,32,dx*.4,dy*.4,5,5,(x,y,i)=>{
+        if (i%5) dot(x,y,1,'#ffeedb8c');
+        else poly([[x,y-4],[x+1,y-1],[x+3.5,y],[x+1,y+1],[x,y+4],[x-1,y+1],[x-3.5,y],[x-1,y-1]],'#ffeedbac');
       });
     }
     return;
   }
-  if (region === 5) {
-    for (let i=0; i<20; i++) {
-      const x=wrap(i*136.7-dx*.3+time*8,w+240)-120, y=wrap(i*89.5-dy*.3,h+150)-75;
-      dot(x,y,43+(i%4)*6,'#1116373b');
-      dot(x+51,y+17,38,'#1116373b');
-    }
-    for (let i=0;i<rain.length;i++) {
-      const drop = rain[i], fall = time*drop.speed;
-      const x = wrap(drop.x*(w+35)-dx*.5-fall*drop.slant,w+35)-10;
-      const y = wrap(drop.y*(h+35)-dy*.5+fall,h+35)-15;
-      line(x,y,x-drop.length*drop.slant,y+drop.length,1.4,i%3?'#bde6ff35':'#ffdff050');
-    }
-    return;
-  }
-  if (region === 2) {
-    for (let i=0;i<13;i++) {
-      const x = wrap(i*127.1-dx*.32+time*4,w+230)-115;
-      const y = wrap(i*69.54-dy*.32,h+130)-65;
-      ctx.beginPath();
-      ctx.moveTo(x-84,y);
-      ctx.bezierCurveTo(x-84,y-23,x-53,y-30,x-34,y-22);
-      ctx.bezierCurveTo(x-22,y-74,x+39,y-67,x+44,y-24);
-      ctx.bezierCurveTo(x+72,y-33,x+94,y-10,x+94,y);
-      ctx.closePath();
-      path(i%3 ? '#dfecff1f' : '#fff0e936');
-    }
-    for (let i=0;i<32;i++) {
-      const x = wrap(i*73.45-dx*.4,w), y = wrap(i*45.9-dy*.4,h);
-      const r = i%5 ? 1.2 : 3.4;
-      line(x-r,y,x+r,y,1.2,'#ffeedb8c');
-      line(x,y-r,x,y+r,1.2,'#ffeedb8c');
-    }
-    return;
-  }
-  for (let i = 0; i < 76; i++) {
-    const wave = Math.sin(i*31 + time*1.3);
-    const x = wrap(123.67*i - dx*.65 + wave*5, w+60) - 30;
-    const y = wrap(64.28*i - dy*.65, h+60) - 30;
-    const size = 4 + i%12;
-    line(x, y, x+size, y, 1.8, i%3 ? '#93efff34' : '#00345f2b');
-    if (i%4 === 1) line(x-4, y+4, x+size*.35, y+4, 1.4, '#b9f3ff33');
-    if (!(i%7)) dot(x-7, y, 1.4+wave*.6, '#defdff8c');
-  }
+  layer(scenery,6,dx*.32,dy*.32,35,35,(x,y,i,p)=>{
+    at(x,y,p.angle,()=>{
+      ctx.scale(p.size,p.size);
+      ctx.fillStyle = '#00385940';
+      ctx.fill(shoal);
+    });
+  });
+  layer(rain,58,dx*.65,dy*.65,26,8,(x,y,i)=>{
+    const wave = Math.sin(i*31 + time*1.3), size = 4 + i%12;
+    x += wave*5;
+    line(x,y,x+size,y,1.8,i%3 ? '#93efff34' : '#00345f2b');
+    if (i%4===1) line(x-4,y+4,x+size*.35,y+4,1.4,'#b9f3ff33');
+    if (!(i%7)) dot(x-7,y,1.4+wave*.6,'#defdff8c');
+  });
 }
 
 // The irregular outer shapes support the landing face. The inset rim is
@@ -273,7 +339,7 @@ function shape(rock, r, near, active, radius, hull, region = skinOf(rock)) {
   ctx.save();
   ctx.scale(r/100,r/100);
   if (region===1 || region===2) {
-    const top = region===1 && !rock.gold ? ['#f6cfaa','#b07863'] : faceColors(rock);
+    const top = region===1 && !rock.gold ? ['#ffe0b2','#e7a37b','#b96b53'] : faceColors(rock);
     dot(0,0,100,null,ink,7);
     dot(0,0,100,shade(-35,-95,25,100,...top));
     ctx.clip();
@@ -282,25 +348,26 @@ function shape(rock, r, near, active, radius, hull, region = skinOf(rock)) {
     ctx.clip(hull);
   }
   if (region===1) {
-    for (let k=0; k<9; k++) {
-      at(0,0,(k+.5)*TAU/9,()=>{
-        poly([[82,2],[133,-23],[136,70]], k%2?'#ffe1ba44':'#28192d60');
-      });
-    }
-    line(-89,60,-50,45,6,'#ffb161');
-    line(-50,45,-41,19,4,'#ffb161');
-    line(71,-85,43,-58,5,'#ffc584');
-    line(43,-58,74,-45,4,'#f38b46');
+    // Cut edges catch a little heat. Reserve dark cracks for crumble pads.
+    at(0,0,rock.id*2.4,()=>{
+      poly([[-100,-70],[-64,-55],[-40,-89],[18,-85],[51,-106]],'#fff4cb69');
+      poly([[-95,-60],[-79,4],[-95,47],[-112,-12]],'#ab534852');
+      poly([[83,-80],[80,-18],[95,21],[78,64],[129,11]],'#79334a5c');
+      poly([[-72,89],[-25,80],[14,93],[69,64],[33,119]],'#ffce8285');
+    });
+    arc(0,0,96,3.4,4.98,4,'#fff1cd99');
   } else if (region===2) {
     for(const [u,v,d] of [[-92,29,47],[-65,-44,57],[0,-58,58],[66,-43,48],[85,20,51],[-35,72,41]]) {
       dot(u,v,d,rock.gold?'#fff8d036':'#ffffff86');
       arc(u,v,d-7,3.6,4.98,5,'#fffffaab');
     }
   } else if (region===3) {
-    poly([[-97,-66],[-17,-116],[64,-87],[-88,22]],'#fffffff0');
-    poly([[15,87],[115,-16],[99,56]],'#7aaade');
-    line(-91,20,-55,37,5,'#ffffffbc');
-    line(-55,37,-88,73,5,'#ffffffbc');
+    // Translucent bevels stay inside the hexagonal playing surface.
+    const cut = 13*Math.sin(rock.id*4);
+    poly([[-88,-52],[0,-102],[85,-52],[9,-75],[-69,-38],[-88,46]],'#ffffffba');
+    poly([[-88,-52],[cut,-77],[50+cut,-62],[-67,12+cut]],'#ffffff78');
+    poly([[-88,50],[6,77],[70,38],[88,-46],[88,51],[0,102]],rock.gold?'#c362214d':'#2473ba57');
+    poly([[8+cut,82],[88,cut],[70,38]],'#fbffff8a');
   } else if (region===4) {
     if (rock.split) at(0,0,rock.axis-(vertical?Math.PI/2:0),()=>{
       poly([[-120,-120],[120,-120],[120,0],[-120,0]],'#86ebce');
@@ -648,11 +715,12 @@ function surveyor(x, y, angle, flex, blink, face) {
     ctx.scale(1 + flex*.009, 1 - flex*.016);
     line(-8, -11, -11-flex*.28, -19, 3, ink);
     dot(-11-flex*.28, -19, 3, face==='miss' ? '#ff7156' : mint, ink, 1.7);
+    box(-15, -9, 34, 27, 9, '#10263a45');
     box(-19, -5, 38, 12, 4, '#bb7341', ink, 2);
     box(-16, -13, 32, 27, 8, '#e08a38', ink, 2.6);
-    box(-15, -12, 30, 22, 7, '#ffce67');
+    box(-15, -12, 30, 22, 7, shade(-6,-12,3,10,'#ffe798','#ffca56','#f39c32'));
     line(-9, -10, 4, -10, 2.4, '#fff4c4');
-    box(-13, -7.5, 26, 16, 6, '#182f40');
+    box(-13, -7.5, 26, 16, 6, shade(0,-8,0,8,'#2e5361','#142938','#0e2232'));
     for (const side of [-1,1]) {
       const a = side*5.4 + Math.cos(angle)*1.7;
       if (face==='miss') {
@@ -742,7 +810,11 @@ function compass(x, y, angle, side, hot, flex, blink, face, length = 100, kick =
       });
     }
     surveyor(half, elbow, angle, flex, blink, face);
-    dot(0, 0, 13, '#f4ba58', ink, 3);
+    // Light the seated pin from the same side as the upright visor.
+    at(0,0,-angle,()=>{
+      dot(1.5,3,14,'#10263a47');
+      dot(0,0,13,shade(-5,-12,5,13,'#fff1ad','#ffca57','#d6772c'),ink,3);
+    });
     dot(0, 0, 7.6, ink);
     dot(0, 0, 3, '#ffe699');
     dot(length, 0, hot ? 13 : 11.5, '#ff4837', hot ? ink : '#132939', 3.7);
