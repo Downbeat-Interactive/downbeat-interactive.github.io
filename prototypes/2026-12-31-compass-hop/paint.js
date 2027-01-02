@@ -1,5 +1,5 @@
 import { TAU, courses } from './course.js?v=rotohop-f279ef-c4c4f5';
-import { quiet } from './options.js?v=rotohop-f279ef-c4c4f5';
+import { quiet, showGuide } from './options.js?v=rotohop-guide-1';
 
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
@@ -473,9 +473,15 @@ function stone({rock, x, y, active, near, hull}, sample) {
       arc(0,0,r+d,a-.37,a+.37,2.2,d===18?'#a0efff99':white);
     }
   });
+  // Give a shortcut and its tempo badge separate space along the crossing.
+  const pair = gold && rock.tempo;
   if (rock.tempo) at(x,y,0,()=>{
+    if (pair) {
+      ctx.translate(vertical ? 0 : .43*r, vertical ? -.43*r : 0);
+      ctx.scale(r/46,r/46);
+    }
     const fast = rock.tempo < 2;
-    dot(0,0,18,fast?'#c73532':'#215d9e',ink,2);
+    dot(0,0,pair ? 15 : 18,fast?'#c73532':'#215d9e',ink,2);
     for (const a of fast ? [-6,4] : [-2]) {
       line(a-3,-7,a+4,0,3,white);
       line(a+4,0,a-3,7,3,white);
@@ -503,6 +509,10 @@ function stone({rock, x, y, active, near, hull}, sample) {
     poly([[1,-9],[13,0],[1,9]],'#7c3c10');
   });
   if (gold && !rock.gate && !rock.fly) at(x, y, vertical ? -Math.PI/2 : 0, () => {
+    if (pair) {
+      ctx.translate(-.38*r,0);
+      ctx.scale(r/32,r/32);
+    }
     const mark = '#814413';
     for (const p of [-6,2]) {
       line(p-2, -6, p+4, 0, 3, mark);
@@ -556,16 +566,18 @@ function dialEdge(sample, {rock, x, y, hull}, turn) {
 
 function forecast(run, sample, x, y, turn) {
   const radius = 100*sample.reach;
-  // Fade only the dotted circumference while panning past the frame edge.
-  // The next target marks are visible immediately, even on the fastest run.
-  if (closeView) {
-    const edge = Math.min(x, w-x, y, h-y);
-    ctx.globalAlpha = Math.min(1, Math.max(0, (edge-radius-6)/12));
+  if (showGuide) {
+    // Fade only the dotted circumference while panning past the frame edge.
+    // The next target marks are visible immediately, even on the fastest run.
+    if (closeView) {
+      const edge = Math.min(x, w-x, y, h-y);
+      ctx.globalAlpha = Math.min(1, Math.max(0, (edge-radius-6)/12));
+    }
+    ctx.setLineDash([2, 7]);
+    arc(x, y, radius, 0, TAU, 2.2, '#ffffffa6');
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
   }
-  ctx.setLineDash([2, 7]);
-  arc(x, y, radius, 0, TAU, 2.2, '#ffffffa6');
-  ctx.setLineDash([]);
-  ctx.globalAlpha = 1;
   for (const b of sample.next) {
     const { bearing, span } = sample.arcFor(b, sample.pivotX, sample.level(run.pivot));
     const target = bearing + turn;
@@ -665,11 +677,36 @@ function surveyor(x, y, angle, flex, blink, face) {
   });
 }
 
+function ease(t) {
+  t = Math.max(0, Math.min(1,t));
+  return t*t*(3-2*t);
+}
+
+// Load the hinge as the foot nears a catch, then compress and rebound.
+// Only the elbow moves. Neither endpoint nor the landing window changes.
+function hinge(run, sample, impact, fallTime, streak) {
+  if (quiet.matches) return 0;
+  const miss = run.mode === 'miss';
+  const age = miss ? fallTime : impact;
+  if (age < .21) {
+    if (!miss && !run.previous) return 6*(1-ease(age/.14)); // Seat the starting pin.
+    const peak = miss ? 10 : run.contact.edge ? 9 : 7+Math.min(streak,5)*.5;
+    if (age < .06) return 2 + (peak-2)*ease(age/.06);
+    if (age < .145) return peak - (peak+1.8)*ease((age-.06)/.085);
+    return -1.8*(1-ease((age-.145)/.065));
+  }
+  if (run.mode !== 'swing') return 0;
+  let gap = .25;
+  for (const pad of sample.next) {
+    if (!sample.blocked(pad)) gap = Math.min(gap,sample.gap(pad));
+  }
+  return 2*(1-ease(gap/.25));
+}
+
 // Wind the hinge towards the planted foot, kick out and settle. Moving
 // only the joint keeps both feet on the actual orbit even during release.
 function springKick(age) {
   if (quiet.matches || age >= .21) return 0;
-  const ease = u => u*u*(3-2*u);
   if (age < .055) return -21 - 5*ease(age/.055);
   if (age < .145) return -26 + 32*ease((age-.055)/.09);
   return 6*(1-ease((age-.145)/.065));
@@ -716,24 +753,37 @@ function compass(x, y, angle, side, hot, flex, blink, face, length = 100, kick =
 
 function landing(x, y, r, age, { perfect, edge }, clear) {
   const f = Math.min(1, age/(clear ? .82 : .38));
-  const reach = quiet.matches ? .2 : 1-(1-f)**2;
+  const reach = quiet.matches ? .2 : 1-(1-f)**3;
   const bright = perfect || clear;
   const radius = r + 3 + reach*(bright ? 29 : 16);
   dot(x, y, radius, null, bright ? '#ffe778' : edge ? '#ff9e63' : mint, 6*(1-f));
   if (quiet.matches) return;
-  for (let j = 0; j < (bright ? 8 : 5); j++) {
-    const angle = .32 + j*TAU/(bright ? 8 : 5);
-    const d = radius + reach*(j%2 ? 5 : 14);
+  const bloom = (.48+.64*ease(f/.16))*(1-f);
+  const count = bright ? 8 : 5;
+  for (let j = 0; j < count; j++) {
+    const angle = .32 + j*TAU/count + (j%2 ? -.12 : .12)*reach;
+    const d = radius + reach*(j%2 ? 5 : 12);
     const u = x+Math.cos(angle)*d, v = y+Math.sin(angle)*d;
     if (bright) {
-      const s = (1-f)*(j%2 ? 7 : 13);
+      const s = bloom*(j%2 ? 6 : 12);
       poly([[u,v-s],[u+s*.28,v-s*.24],[u+s*.76,v],[u+s*.28,v+s*.24],
         [u,v+s],[u-s*.28,v+s*.24],[u-s*.76,v],[u-s*.28,v-s*.24]], white, '#ffb434', 2*(1-f));
     } else if (edge) {
       line(u, v, u+Math.cos(angle)*9*(1-f), v+Math.sin(angle)*9*(1-f), 3*(1-f), '#ffdd96');
     } else {
-      dot(u, v, (1-f)*3.8, white);
+      dot(u,v,bloom*3.8,mint,'#154e5b',bloom*1.4);
     }
+  }
+}
+
+// Three brass catches close on the pin, including the first step of a retry.
+function latch(x, y, age, color) {
+  const f = ease(age/.17);
+  const r = 14 + 9*(1-f);
+  for (let j=0; j<3; j++) {
+    const a = j*TAU/3 + .36*f;
+    arc(x,y,r,a,a+1.15,4*(1-f),ink);
+    arc(x,y,r,a,a+1.15,2*(1-f),color);
   }
 }
 
@@ -744,14 +794,12 @@ function stamp(x, y, age, streak, below) {
   ctx.save();
   if (!quiet.matches) {
     ctx.globalAlpha = Math.min(1, (1-f)*4);
-    if (f < .52) {
-      dot(x, y, 14+(22+boost*2)*f/.52, null, white, (1-f/.52)*3.5);
-    }
     y += (below ? 1 : -1)*10*(1-(1-f)**3);
   }
   if (streak >= 2) {
     const label = '×' + streak;
-    ctx.font = 'italic 900 ' + (19+boost*.6) + 'px Arial, sans-serif';
+    const pop = quiet.matches ? 1 : .86 + .22*ease(f/.17) - .08*ease((f-.17)/.24);
+    ctx.font = 'italic 900 ' + (19+boost*.6)*pop + 'px Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.lineWidth = 5;
     ctx.strokeStyle = ink;
@@ -766,8 +814,9 @@ function stamp(x, y, age, streak, below) {
 // Copy the last world positions of only those pads that just left play.
 // The released pin and any bypassed branch lose their catch graphics now.
 const fadeTime = .21;
+const recoilHold = .20, recoilTime = recoilHold + .18;
 export function departure(run, shown, next) {
-  const wake = (run.wake || []).filter(p => next.elapsed-p.time < fadeTime);
+  const wake = (run.wake || []).filter(p => next.elapsed-p.time < (p.push == null ? fadeTime : recoilTime));
   for (const rock of [run.pivot, ...run.pivot.ahead]) {
     if (rock.id===next.pivot.id || next.pivot.ahead.has(rock)) continue;
     if (rock === run.pivot.flyTo && shown.departed > 0) continue;
@@ -781,29 +830,35 @@ export function departure(run, shown, next) {
 // Only the pad just pushed off recoils. Move its spent shell and
 // fragments together along the reverse of the actual planted stride.
 function recoil(p, x, y, age, turn) {
-  if (quiet.matches || age >= fadeTime) return;
-  const t = age/fadeTime;
-  const d = 37*t*(2-t), angle = p.push + turn;
+  if (quiet.matches || age >= recoilTime) return;
+  // Fast kick, a three-unit settle, then a separate fade. Keep the socket
+  // visible through the push instead of scattering the shell on frame one.
+  const kick = 1-(1-Math.min(1,age/.095))**3;
+  const fade = ease((age-recoilHold)/(recoilTime-recoilHold));
+  const d = 40*kick - 3*ease((age-.095)/.08), angle = p.push + turn;
   x += d*Math.cos(angle);
   y += d*Math.sin(angle);
   at(x,y,0,()=>{
-    const r = 100*p.r*(1-.35*t);
+    const r = 100*p.r*(1-.1*kick-.3*fade);
     const skin = skinOf(p.rock);
-    ctx.globalAlpha = .86*(1-t*t);
+    ctx.globalAlpha = .9*(1-fade);
     if (skin>0 && skin<6) support(p.rock,r);
     dot(0,0,r*.95,skin>0 && skin<6 ? faceColors(p.rock)[1] : '#daaa6b',ink,2);
     dot(0,0,r*.81,null,'#ffffff66',2);
+    dot(0,1,r*.22,'#16304388','#ffdf9955',2);
+    dot(0,0,r*.11,'#16283d99');
   });
-  dissolve(x,y,p.r*100,age);
+  const dust = age-(recoilTime-fadeTime);
+  if (dust > 0) dissolve(x,y,p.r*80,dust,.52*ease(dust/.06));
 }
 
-function dissolve(x,y,r,age) {
+function dissolve(x,y,r,age,strength=1) {
   // Even stationary fragments sweep past the player during the landing pan.
   if (quiet.matches || age>=fadeTime) return;
   const motion = age/fadeTime;
   const color = ['#ffe2b5','#aa8276','#f6fbff','#b8faff','#f5ce8d','#bcd3ff','#ffd583'][region];
   ctx.save();
-  ctx.globalAlpha = .8*(1-motion);
+  ctx.globalAlpha = .8*(1-motion)*strength;
   const mist = region===2 || region===5;
   for (let i=0;i<7;i++) {
     const t = i*TAU/7+.15;
@@ -823,16 +878,20 @@ function splash(x, y, time) {
   const f = Math.min(1, time * 1.9);
   if (!quiet.matches && f < 1) {
     const rim = ['#d6ffff', '#ffcb42', '#dddaff', '#8ffff8', '#e3cc99', '#ccccff','#ffad6c'][region];
-    dot(x, y, 17+f*41, null, rim, 4*(1-f));
+    const out = 1-(1-f)**2;
+    dot(x, y, 17+out*39, null, rim, 4*(1-f));
     for (let j = 0; j < 12; j++) {
-      const d = (25+4*(j%4))*f + 11;
-      const u = x + Math.cos(j*2.4)*d, v = y + Math.sin(j*2.4)*d - Math.sin(f*Math.PI)*15;
+      const d = (26+5*(j%4))*out + 11;
+      const u = x + Math.cos(j*2.4)*d;
+      const v = y + Math.sin(j*2.4)*d - Math.sin(f*Math.PI)*(11+4*(j%3)) + 14*f*f;
       if (region===1) line(u, v, u+4*(1-f), v-10*(1-f), 4*(1-f), j%2 ? '#ff863f' : rim);
       else if (region===2) dot(u, v, 10*(1-f), '#ebf6ffba');
-      else dot(u, v, 4*(1-f), white);
+      else dot(u,v,(3+j%3)*(1-f), j%3 ? rim : white);
     }
   }
-  dot(x, y, 16, '#bf372a', white, 2);
+  const bump = quiet.matches ? 0 : 3*Math.sin(Math.PI*ease(time/.16));
+  dot(x,y,17+bump,ink,ink,2);
+  dot(x, y, 16+bump, '#bf372a', white, 2);
   line(x-6,y-6,x+6,y+6,3.5,white);
   line(x-6,y+6,x+6,y-6,3.5,white);
 }
@@ -1006,16 +1065,17 @@ export function draw(run, pose, time, fallTime, streak) {
     trail(pivot.turn, x, y, angle, 100*(sample.length || sample.reach));
   }
   const side = run.hops%2 ? 1 : -1;
-  if (streak && impact < .46) {
+  if (!quiet.matches && mode !== 'miss' && impact < .17) {
+    latch(x,y,impact,!previous || streak ? '#ffd36b' : run.contact.edge ? '#ffa267' : mint);
+  }
+  if (streak >= 2 && impact < .46) {
     // Pick the side opposite the arriving elbow once, so the label never flips mid-swing.
     const below = !vertical && Math.sin(run.angle + side*Math.atan2(35, 50)) < 0;
     stamp(sx(pivot), sy(pivot), impact, streak, below);
   }
-  const compression = mode==='miss' ? fallTime : impact;
-  const flex = !quiet.matches && (previous || mode==='miss') && compression < .19
-    ? Math.sin(compression*Math.PI/.19)*(run.contact?.edge ? 9 : 6 + Math.min(streak, 5)*.6) : 0;
+  const flex = hinge(run, sample, impact, fallTime, streak);
   const blink = now%3.3 > 3.17 || (run.contact?.edge && impact < .16);
-  const face = mode==='miss' ? 'miss' : streak >= 2 ? 'hearts' : mode==='clear' ||
+  const face = mode==='miss' ? 'miss' : streak === 10 ? 'hearts' : mode==='clear' ||
     (run.contact?.perfect && impact < .29) ? 'happy' : '';
   const kick = sample.reach > 1 ? springKick(age+fallTime) : 0;
   compass(x, y, angle, side, !!sample.hit && mode==='swing', flex, blink, face, 100*(sample.length || sample.reach), kick);

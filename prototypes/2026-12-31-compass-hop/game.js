@@ -2,8 +2,8 @@ import { newEndless, advanceEndless, endlessBest, recordEndless } from './endles
 import { buildMap } from './map.js?v=rotohop-f279ef-c4c4f5';
 import { openRecord } from './medals.js?v=rotohop-f279ef-c4c4f5';
 import { start, pose, plant, courses, locationIndex } from './course.js?v=rotohop-f279ef-c4c4f5';
-import { draw, resize, departure, drawMenu, menuDuration } from './paint.js?v=rotohop-f279ef-c4c4f5';
-import { quiet, settings } from './options.js?v=rotohop-f279ef-c4c4f5';
+import { draw, resize, departure, drawMenu, menuDuration } from './paint.js?v=rotohop-guide-1';
+import { quiet, settings } from './options.js?v=rotohop-guide-1';
 import { play, toggleSound } from './sound.js?v=rotohop-f279ef-c4c4f5';
 
 const bay = document.querySelector('#bay');

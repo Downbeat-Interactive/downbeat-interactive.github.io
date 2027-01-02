@@ -348,6 +348,7 @@ dialog button {
 #back, #earlier button { display:block; margin:.92em auto 7px; min-width:8em; min-height:44px }
 @media (max-height:400px) {
   #settings, #earlier { padding-block:9px 12px }
+  #settings .setting { min-height:45px }
   #settings h2, #earlier h2 { margin-bottom:.15em }
   #back, #earlier button { margin-top:.4em }
 }
@@ -605,6 +606,7 @@ main.endless #limit { font-size:.86em }
   <h2 id="settings-title">Options</h2>
   <button id="music" class="setting" role="switch" aria-checked="true" autofocus>Music<span aria-hidden="true"></span></button>
   <button id="effects" class="setting" role="switch" aria-checked="true">Sound Effects<span aria-hidden="true"></span></button>
+  <button id="guide" class="setting" role="switch" aria-checked="false">Trajectory guide<span aria-hidden="true"></span></button>
   <label class="setting" for="motion">Reduced Motion
     <select id="motion">
       <option value="system">System</option>
@@ -680,6 +682,6 @@ main.endless #limit { font-size:.86em }
     <button id="toMap">Map</button>
   </div>
 </dialog>
-<script type="module" src="game.js?v=rotohop-f279ef-c4c4f5"></script>
+<script type="module" src="game.js?v=rotohop-guide-1"></script>
 </body>
 </html>

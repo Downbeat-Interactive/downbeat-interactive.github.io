@@ -25,6 +25,17 @@ motion.addEventListener('change', () => {
 system.addEventListener('change', updateMotion);
 updateMotion();
 
+const guide = document.querySelector('#guide');
+const guideKey = 'compass-hop:trajectory-guide';
+export let showGuide = false;
+try { showGuide = localStorage.getItem(guideKey) === 'on'; } catch { /* storage optional */ }
+guide?.setAttribute('aria-checked', String(showGuide));
+guide?.addEventListener('click', () => {
+  showGuide = !showGuide;
+  guide.setAttribute('aria-checked', String(showGuide));
+  try { localStorage.setItem(guideKey, showGuide ? 'on' : 'off'); } catch { /* session only */ }
+});
+
 open.addEventListener('click', () => settings.showModal());
 document.querySelector('#back').addEventListener('click', () => settings.close());
 settings.addEventListener('close', () => open.focus({ preventScroll:true }));
