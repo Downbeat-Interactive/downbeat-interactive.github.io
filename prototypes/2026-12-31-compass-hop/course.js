@@ -75,6 +75,19 @@ function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.
     gold.turn = side;
     return gold;
   }
+  // On a split rune the gold pad crosses once at a fixed time after
+  // planting. The two halves travel different arcs to get there.
+  // Both can take the permanent bank if it has passed.
+  function intercept(side, seconds, extra = 0) {
+    const launch = end;
+    const start = stones.length;
+    const last = fork(side, 1.78, .36, 0, extra);
+    const passing = stones.slice(start).find(b => b.gold);
+    launch.flyTo = passing;
+    passing.fly = -side;
+    passing.crossAt = seconds;
+    return last;
+  }
   // Board the gold ferry, then ride across to the far landing. The
   // stationary bank is reachable both before boarding and on the return.
   // A paired ferry shuttles against the first one, closing the gap.
@@ -82,7 +95,9 @@ function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.
     const { x, y, id } = end;
     end.turn = side;
     end.channel = id;
-    const rider = stone(x+.94, y-side*.28, .345, true, side*.47);
+    const rider = stone(x+.94, y-side*.24, .345, true, side*.435);
+    // Frame the outside of the moving swing as well as its two exits.
+    rider.track = y-side*.32;
     rider.turn = side;
     rider.channel = id;
     const far = stone(x+1.90, y-side*(paired ? .83 : .94), .34, true, paired ? -side*.33 : 0);
@@ -90,8 +105,8 @@ function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.
     if (paired) far.channel = id;
 
     stone(x+.26, y+side*.97, .36).turn = side;
-    stone(x+1.18, y+side*.89, .375).turn = side;
-    stone(x+2.32, y+side*.84, .36).turn = side;
+    stone(x+1.49, y+side*.68, .36).turn = side;
+    stone(x+2.32, y+side*.65, .36).turn = side;
     end = stone(x+2.64, y-side*.20, .39);
     return far;
   }
@@ -190,7 +205,7 @@ function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.
     for (const pad of series) pad.rush = gate;
     last.junction = gate;
   }
-  layout({ stride, fork, flyby, ferry, stone, zigzag, rail, dial, pulse, inside, vault, relay, sprint, chargeFork });
+  layout({ stride, fork, flyby, intercept, ferry, stone, zigzag, rail, dial, pulse, inside, vault, relay, sprint, chargeFork });
   end = stones.at(-1);
   // Build the route graph at full reach.
   for (const a of stones.slice().sort((a, b) => b.x-a.x)) {
@@ -548,26 +563,27 @@ const additions = [
       stride(-25,.30).tempo = 2.04; stride(-44,.32); dial(-11);
       fork(-1,1.82,.275).tempo = 1.98; stride(34,.36);
     }, 1.86,.30),
-    crossing('Orbit', 91, 'Choose before the fork', ({ stride, dial, fork }) => {
+    crossing('Orbit', 99, 'Turn into the passing gold', ({ stride, dial, fork, intercept }) => {
       stride(0,.42); dial(12); dial(-22);
       fork(-1,1.80,.26,0,1);
       dial(27); stride(-34,.29); dial(10);
-      fork(1,1.8,.24);
+      intercept(1,.69);
       dial(-14); dial(38); stride(-30,.32);
       // Turn out of a short arc into an off-axis double skip.
-      dial(20); dial(-23); fork(-1,1.78,.26,0,1).crumble = true;
-      dial(36); stride(-39,.31); stride(12,.34);
-    }, 1.87,.34),
-    crossing('Eclipse', 103, 'Read the turn after gold', ({ stride, dial, fork }) => {
+      dial(20); dial(-23); intercept(-1,.58,1).crumble = true;
+      dial(36); dial(-39); dial(33); dial(-28); stride(12,.34);
+    }, 1.87,.37),
+    crossing('Eclipse', 116, 'Switch sides before gold', ({ stride, dial, intercept }) => {
       stride(0,.41); dial(0); dial(37); dial(-39); dial(18);
-      fork(1,1.76,.245);
-      dial(-31); dial(31); stride(3,.30); dial(-18);
-      fork(-1,1.76,.245);
+      intercept(1,.60);
+      // Mirror the first interception, then break the alternating rhythm
+      // with a solid pad. The last pickup leads to a double skip.
+      dial(-34); dial(36); dial(-33); dial(28); dial(-22);
+      intercept(-1,.55);
       dial(29); dial(-37); dial(42); dial(-34); stride(14,.34);
-      // Chase one more gold line between two runs of quick dials.
-      dial(-35); dial(42); dial(-16); fork(-1,1.78,.245);
-      dial(12); dial(39); stride(-30,.34);
-    }, 1.75,.34),
+      dial(-35); dial(42); dial(-31); dial(29); intercept(1,.46,1);
+      dial(-12); dial(-39); stride(30,.34);
+    }, 1.72,.375),
   ],
   [
     crossing('Tandem', 92, 'Ride the pulses in pairs', ({ stride, pulse, zigzag, stone }) => {
@@ -710,10 +726,11 @@ const revised = {
   Fracture:[25,26], Gates:[10,10], Vesper:[20,20], Solstice:[15,15], Surge:[11,11],
   Tandem:[20,21], Squall:[21,24], Thunder:[18,25], Tempest:[18,21], Monsoon:[20,24],
 };
-// Previous hop ranges on 2a06cfb5. Give the new ice and speed courses their
+// Previous hop ranges on 2a06cfb5. Give the changed crossings their
 // own layouts without moving the old, name-keyed records out of history.
 const extended = {
   Floes:[20,22], Slalom:[22,25], Fracture:[29,32],
+  Orbit:[22,25], Eclipse:[26,29],
   Tempest:[26,31], Monsoon:[28,34], Rush:[29,36], Dynamo:[48,61],
 };
 for (const course of courses) {
@@ -784,7 +801,7 @@ export function pose(run) {
   if (flight) {
     const bearing = Math.atan2(flight.y-pivot.y, flight.x-pivot.x);
     const arc = ((bearing-angle)*pivot.turn + TAU*2)%TAU || TAU;
-    const arrival = arc * period/TAU;
+    const arrival = flight.crossAt ?? arc * period/TAU;
     travel *= 1 - age/arrival;
     departed = age - arrival - .18;
   }
