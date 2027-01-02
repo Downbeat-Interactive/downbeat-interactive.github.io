@@ -678,7 +678,7 @@ export function pose(run) {
 }
 
 // Replay just the chosen pad against the same active clock and contact
-// geometry. Ignore glances under 60 ms. Two misses exhaust the bonus.
+// geometry. Ignore glances under 60 ms. The count is capped for the result text.
 const grace = .020;
 function missedPasses(run, target) {
   const until = run.age - grace;
@@ -760,8 +760,8 @@ export function plant(run, sample) {
   // A shortcut pays the difference on entry, never again at the merge.
   // Procedural forks declare the actual hop difference at the branch.
   const progress = course.endless ? 1 + (hit.skip || 0) : run.pivot.remaining - hit.remaining;
-  const shortest = hit === course.end && run.hops + 1 === course.first.minimum;
-  const stars = !shortest ? 0 : passes >= 2 ? 1 : passes || longArc ? 2 : 3;
+  // A chosen pad's first usable pass counts on either dial half.
+  const stars = hit !== course.end ? 0 : passes ? 1 : run.hops + 1 === course.first.minimum ? 3 : 2;
   const landed = {
     passes, longArc, stars, power,
     course, pivot: course.carry || hit.split ? { ...hit, turn: sample.turnFor(hit) } : hit,
