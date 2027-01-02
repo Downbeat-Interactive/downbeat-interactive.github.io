@@ -7,7 +7,7 @@ const keys=new Set(), arrows={
   KeyW:[0,-1], ArrowUp:[0,-1], KeyA:[-1,0], ArrowLeft:[-1,0],
   KeyS:[0,1], ArrowDown:[0,1], KeyD:[1,0], ArrowRight:[1,0]
 };
-let state, stick=null, face, fx, shown, pending, paused;
+let state, stick=null, strike=null, face, fx, shown, pending, paused;
 let last=performance.now();
 const stopped=()=>!['play','ready'].includes(state.phase);
 
@@ -17,8 +17,8 @@ function begin() {
 }
 function release() {
   keys.clear();
-  stick=null;
-  $('nub').style.transform='';
+  strike=null;
+  stopMoving();
 }
 function resetView() {
   release();
@@ -139,6 +139,13 @@ window.addEventListener('keydown',e=>{
   if(e.altKey || e.ctrlKey || e.metaKey)return;
   if(e.code==='KeyM' && !e.repeat){$('sound').click();return}
   if(!$('overlay').hidden) {
+    if(e.key==='Tab') {
+      e.preventDefault();
+      const buttons=[...$('options').children];
+      const i=buttons.indexOf(document.activeElement);
+      buttons[(i+(e.shiftKey?-1:1)+buttons.length)%buttons.length].focus({preventScroll:true});
+      return;
+    }
     if(e.repeat && ['Space','Enter'].includes(e.code)){e.preventDefault();return}
     if(!e.repeat && state.phase==='choice' && ['Digit1','Digit2'].includes(e.code))
       $('options').children[Number(e.code.at(-1))-1].click();
@@ -163,45 +170,84 @@ $('sound').onclick=()=>{
   $('sound').blur();
 };
 $('keyAction').onclick=press;
-$('action').onpointerdown=e=>{if(e.button===0)press()};
-$('action').onclick=e=>{if(!e.detail)press()};
+// One owner per thumb. A held action never repeats, and sliding from the
+// steering side across the button cannot plant or cut.
+const actionButton=$('action');
+actionButton.onpointerdown=e=>{
+  if(e.button!==0 || strike!==null || paused || stopped())return;
+  e.preventDefault();
+  strike=e.pointerId;
+  actionButton.setPointerCapture(strike);
+  press();
+};
+actionButton.onpointerup=actionButton.onpointercancel=actionButton.onlostpointercapture=e=>{
+  if(strike===e.pointerId)strike=null;
+};
+actionButton.onclick=e=>{if(!e.detail && !e.pointerType)press()};
 
+function stopMoving() {
+  stick=null;
+  $('stick').classList.remove('held');
+  $('stick').style.transform=$('nub').style.transform='';
+}
 function steer(e) {
   if(stick?.id!==e.pointerId)return;
   update(performance.now());
+  if(!stick)return; // The run may have ended during that update.
   const x=e.clientX-stick.x,y=e.clientY-stick.y;
-  const mag=Math.hypot(x,y), scale=Math.max(stick.r,mag);
-  stick.dx=mag<5?0:x/scale;
-  stick.dy=mag<5?0:y/scale;
-  $('nub').style.transform='translate('+stick.dx*stick.r+'px,'+stick.dy*stick.r+'px)';
+  const mag=Math.hypot(x,y), r=stick.r;
+  // Float the origin behind a long swipe, so turning back only takes
+  // one thumb radius. A resting thumb and small jitters stay neutral.
+  const gain=Math.max(0,Math.min(1,(mag-5)/(r-5)))/(mag||1);
+  stick.dx=x*gain;
+  stick.dy=y*gain;
+  if(mag>r) {
+    stick.x=e.clientX-stick.dx*r;
+    stick.y=e.clientY-stick.dy*r;
+  }
+  if(stick.zone) {
+    const b=stick.zone;
+    const shift=(v,start,size)=>{
+      const limit=Math.max(0,size/2-2*r);
+      return Math.max(-limit,Math.min(limit,v-start-size/2));
+    };
+    const tx=shift(stick.x,b.left,b.width),ty=shift(stick.y,b.top,b.height);
+    $('stick').style.transform='translate('+tx+'px,'+ty+'px)';
+  }
+  $('nub').style.transform='translate('+stick.dx*r+'px,'+stick.dy*r+'px)';
 }
 for(const area of [$('move'),$('court')]) {
   area.onpointerdown=e=>{
     if(stick || stopped() || paused || e.button!==0)return;
+    e.preventDefault();
     unlock();
     area.setPointerCapture(e.pointerId);
-    const b=$('stick').getBoundingClientRect();
-    const fixed=area===$('move');
-    stick={id:e.pointerId,x:fixed?b.left+b.width/2:e.clientX,
-      y:fixed?b.top+b.height/2:e.clientY,r:b.width*.245||32,dx:0,dy:0};
+    $('stick').classList.add('held');
+    const zone=area===$('move')?area.getBoundingClientRect():null;
+    stick={id:e.pointerId,x:e.clientX,y:e.clientY,zone,r:$('stick').offsetWidth/4||32,dx:0,dy:0};
     steer(e);
   };
   area.onpointermove=steer;
   area.onpointerup=area.onpointercancel=area.onlostpointercapture=e=>{
-    if(stick?.id===e.pointerId){update(performance.now());stick=null;$('nub').style.transform=''}
+    if(stick?.id!==e.pointerId)return;
+    update(performance.now());
+    stopMoving();
   };
 }
 $('pad').oncontextmenu=e=>e.preventDefault();
 window.addEventListener('blur',release);
-document.addEventListener('visibilitychange',()=>{
+function suspend() {
   release();
-  last=performance.now();
-  if(document.hidden && state.phase==='play') {paused=true;show()}
-  if(!document.hidden)fit();
+  if(!paused && state.phase==='play'){paused=true;show()}
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)suspend();
+  else fit();
 });
+window.addEventListener('pagehide',suspend);
 function fit(){resize();render()}
 $('hearts').innerHTML='<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M1 4 5 1H9L12 4 15 1H19L23 4V10L12 21 1 10Z"/></svg>'.repeat(health);
 begin();fit();animate();
-window.addEventListener('resize',fit);
+window.addEventListener('resize',()=>{stopMoving();strike=null;fit()});
 window.addEventListener('pageshow',fit);
 new ResizeObserver(fit).observe($('board'));
