@@ -269,10 +269,12 @@ function render() {
   shown = pose(run);
   const label = run.mode !== 'swing' ? outcome.textContent + ' Retry'
     : !shown.hit ? sky[run.course.region]
+    : shown.hit.fly ? 'Plant on passing gold'
     : shown.hit.tempo ? (shown.hit.tempo < 2 ? 'Plant to speed up' : 'Plant to ease the swing')
     : shown.hit.crumble ? 'Plant on crumbling gold' : shown.hit.gear ? 'Plant to shift the gears'
     : shown.hit.reach < 1 ? 'Plant for a short stride' : shown.hit.reach ? 'Plant on spring' : shown.hit.key ? 'Plant on switch'
-    : shown.hit.rush ? 'Plant on chain' : shown.hit.gold ? 'Plant on shortcut' : shown.hit.slide ? 'Plant on sliding ice' : 'Plant on stone';
+    : shown.hit.rush ? 'Plant on chain' : shown.hit.gold ? 'Plant on shortcut'
+    : shown.hit.slide || shown.hit.slideX ? 'Plant on sliding ice' : 'Plant on stone';
   const spin = shown.hit && shown.turnFor(shown.hit);
   const action = spin && run.mode === 'swing' && (shown.hit.split || spin !== run.pivot.turn)
     ? label + (spin === run.pivot.turn ? ', keep ' : ', reverse ') + (spin < 0 ? 'anticlockwise' : 'clockwise') : label;
@@ -360,6 +362,7 @@ function press(event) {
     if (pad.rush && streak) landing.textContent += boost ? ' · ' + boost + '/3' : ' · Chain reset';
     const gate = pad.junction || pad.key;
     const hint = pad.crumble ? 'Leave on this pass' : pad.gear ? 'Gear shifted · Gold open'
+      : pad.flyTo ? 'Gold flies past once'
       : pad.next.some(b => b.gear) ? 'Diamond shifts the gears'
       : pad.reach < 1 ? 'Short stride' : pad.next.some(b => b.reach < 1) ? 'Purple shortens one stride'
       : pad.reach ? 'Long stride' : gate ? run.power === 3 ? 'Gold open' : 'Take the outer lane'

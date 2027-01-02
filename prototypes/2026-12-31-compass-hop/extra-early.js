@@ -45,11 +45,16 @@ export function buildEarlyExtras(crossing) {
       }, 2.51, .43),
     ],
     [
-      // Isolate the ride on the planted foot before a pair moves together.
-      crossing('Bobbing', 43, 'Ride the moving pin', ({ stride }) => {
+      // Ride one moving pin, then pick the time of the return stroke.
+      crossing('Bobbing', 59, 'Ride the moving pin', ({ stride, fork, stone }) => {
         stride(0, .45); stride(25, .39, .22); stride(-31, .40);
+        fork(-1, 1.74, .32, .16);
         stride(20, .37, -.24); stride(-20, .38);
         stride(0, .37, .22); stride(0, .36, .22);
+        const bank = stride(0, .39);
+        const buoy = stride(37, .38, -.16);
+        stone(buoy.x, bank.y-.60, .37, false, .16).turn = -1;
+        stride(-37, .37);
         stride(0, .37, -.18); stride(0, .42);
       }, 2.38, .39, 2.22),
 
@@ -143,14 +148,23 @@ export function buildEarlyExtras(crossing) {
         stone(17.42, 0, .39);
       }, 2.07, .32, 2.38),
 
-      // A straight skip retains the current spin. A diagonal changes it.
-      // The middle landing moves, so the two ladders have distinct exits.
-      crossing('Cairns', 54, 'Skip or reverse', ({ stride, zigzag }) => {
-        stride(0, .41); zigzag(5, 53, .33);
-        stride(17, .37, .19); stride(0, .36);
-        zigzag(6, 54, .32); stride(0, .37);
-        zigzag(2, 36, .365); stride(0, .39);
-      }, 2.13, .28, 2.25),
+      // Catch a gold cloud once as it blows past, or turn onto the wide
+      // ledge. A moving pair leads into the second pass from the other side.
+      crossing('Cairns', 76, 'Gold flies past once', ({ stride, zigzag, flyby, stone }) => {
+        stride(0, .41); zigzag(2, 45, .36);
+        stride(24, .38); flyby(1, .33);
+        stride(-16, .365).turn = -1;
+        stride(31, .37, .16); stride(-19, .36, -.16);
+        // A quick downbeat, then bank the other way for the returning cloud.
+        const ledge = stride(0, .38);
+        ledge.tempo = 1.55;
+        const [inside] = zigzag(2, 38, .36);
+        // Reverse now or stay on the moving bank for a quicker return.
+        stone(inside.x, ledge.y+.62, .345, false, .17).tempo = 1.47;
+        stride(-21, .365); flyby(-1);
+        stride(14, .37); zigzag(4, 43, .35);
+        stride(0, .39);
+      }, 1.94, .27, 2.25),
 
       // Skips around the cloud banks bookend a moving approach and two forks.
       crossing('Tailwind', 71, 'Pick your turn', ({ stride, fork, zigzag }) => {
@@ -163,46 +177,50 @@ export function buildEarlyExtras(crossing) {
       }, 1.97, .31, 2.12),
     ],
     [
-      // The first two rails pull away from the following turn.
-      // Read the rail before snapping back across the centre.
-      crossing('Rink', 60, 'Follow the ice rail', ({ stride, rail, fork }) => {
+      // First slide sideways, then ride forward across a longer gap. A
+      // backward rail pulls the pin away from a deceptively close target.
+      crossing('Rink', 74, 'Follow the ice arrows', ({ stride, rail, fork }) => {
         stride(0, .43); rail(.40, 20); stride(-12, .39);
         rail(-.42, -23); stride(14, .38);
-        rail(.41, 23); stride(-19, .39);
+        rail(0, 0, .40); stride(0, .38, 0, 1.19);
+        fork(-1, 1.74, .335, .12);
+        rail(0, 0, -.38); stride(0, .38, 0, .82);
         stride(16, .38); rail(-.43, -24); stride(14, .40);
-        // First crack: a fixed gold pad with just one broad exit.
-        stride(0, .39);
         fork(1, 1.8, .335).crumble = true;
-        rail(.38, 12); stride(-18, .39);
+        rail(.31, 12, .26); stride(9, .39, 0, 1.12);
       }, 2.07, .32),
 
-      // Both lanes lead to the same island. The short lane slides
-      // inward, first from one side of the island, then the other.
-      crossing('Floes', 78, 'Gold slides inward', ({ stride, fork, rail, zigzag }) => {
+      // Two islands pass each other. Pick a drifting entry, then ride
+      // a diagonal slide back onto firm ice before the next split.
+      crossing('Floes', 87, 'Cut between moving floes', ({ stride, fork, rail, zigzag, stone }) => {
         stride(0, .42); rail(-.38, 12); stride(8, .37);
         fork(1, 1.74, .30).slide = .39;
-        stride(0, .36); rail(.43, 28); stride(-15, .35);
-        // The second sliding skip also breaks. Recover on fixed ice.
-        const thin = fork(-1, 1.74, .30);
-        thin.slide = -.39;
+        const shelf = stride(0, .36, .14);
+        const floe = stride(36, .36, -.15);
+        stone(floe.x, shelf.y-.58, .34, false, -.15).turn = -1;
+        stride(-36, .36);
+        rail(.27, 21, .32); stride(16, .35, 0, 1.18);
+        const thin = fork(-1, 1.74, .30, .12);
         thin.crumble = true;
         stride(0, .36); zigzag(2, 39, .345);
-        rail(.40, 15); stride(-21, .37);
-        stride(0, .35); rail(-.42, -21); stride(18, .39);
+        rail(.30, 15, -.28); stride(-17, .37, 0, .85);
+        stride(0, .35, -.21); rail(-.42, -21); stride(18, .39);
       }, 1.95, .31),
 
-      // Choose a rail that moves across the next swing, or take the
-      // stationary detour. A late reversal decides which rung to aim at.
-      crossing('Icefall', 76, 'Slide, then skip', ({ stride, rail, fork, zigzag }) => {
+      // A descending stair of skips feeds the fastest pass of the floe.
+      // If it leaves, the outside route still lands at the next rail.
+      crossing('Icefall', 92, 'Slide, skip, chase the arrow', ({ stride, rail, fork, zigzag, flyby }) => {
         stride(0, .40); rail(.44, 18); stride(-14, .35);
-        rail(-.43, -10); stride(0, .355);
+        rail(0, -10, .38); stride(0, .355, 0, 1.19);
         fork(-1, 1.78, .29).slide = -.44;
         stride(0, .36); zigzag(4, 53, .34);
-        stride(0, .37); rail(-.45, 20); stride(-12, .34);
-        const ledge = fork(1, 1.78, .29);
+        stride(-26, .37); flyby(-1, .32);
+        rail(-.29, 12, -.29); stride(12, .34, 0, .84);
+        const ledge = fork(1, 1.78, .30);
         ledge.slide = .44;
         ledge.crumble = true;
-        stride(0, .35); rail(.42, 23); rail(-.42, -17); stride(23, .39);
+        stride(0, .35, .19); stride(20, .32, -.14).turn = -1;
+        rail(-.42, -17); stride(23, .39);
       }, 1.87, .32),
     ],
   ];

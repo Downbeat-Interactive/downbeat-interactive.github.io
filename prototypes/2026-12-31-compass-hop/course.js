@@ -17,17 +17,19 @@ function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.
     end = stone(end.x + reach*Math.cos(angle*unit), end.y + reach*Math.sin(angle*unit), radius, false, drift);
     return end;
   }
-  function rail(distance, angle = 0) {
+  function rail(across, angle = 0, along = 0) {
     stride(angle, .285);
-    end.slide = distance;
+    end.slide = across;
+    end.slideX = along;
+    return end;
   }
   function dial(angle) {
     stride(angle, .45);
     end.split = true;
     end.axis = angle*unit;
   }
-  function pulse(angle, phase) {
-    stride(angle, .39);
+  function pulse(angle, phase, drift = 0) {
+    stride(angle, .39, drift);
     end.phase = phase;
     return end;
   }
@@ -61,6 +63,17 @@ function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.
     }
     end = stone(x + width + extra, y, .36);
     return shortcut;
+  }
+  // A single moving shortcut. Its outer bank remains available indefinitely.
+  // Start on a fixed pivot, sweeping against the incoming gold pad.
+  function flyby(side, radius = .31) {
+    const launch = end;
+    const gold = fork(-side, 1.76, radius);
+    // If gold slips past, the foot reaches the wide bank later this turn.
+    launch.turn = gold.fly = -side;
+    launch.flyTo = gold;
+    gold.turn = side;
+    return gold;
   }
   // The purple inside turn commits to a close catch (~.66 spans).
   // From purple the middle of the ordinary bank is ~1.25 spans away:
@@ -157,7 +170,7 @@ function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.
     for (const pad of series) pad.rush = gate;
     last.junction = gate;
   }
-  layout({ stride, fork, stone, zigzag, rail, dial, pulse, inside, vault, relay, sprint, chargeFork });
+  layout({ stride, fork, flyby, stone, zigzag, rail, dial, pulse, inside, vault, relay, sprint, chargeFork });
   end = stones.at(-1);
   // Build the route graph at full reach.
   for (const a of stones.slice().sort((a, b) => b.x-a.x)) {
@@ -205,16 +218,19 @@ const originals = [
     stride(-23, .32).turn = -1;
     stride(9, .415);
   }, 2.44, .41),
-  crossing('Pearls', 50, 'Aim for the brass marks', ({ stride, fork }) => {
+  crossing('Pearls', 61, 'Aim for the brass marks', ({ stride, fork }) => {
     // The orbit grazes alternating inside and outside edges of the disks.
     stride(-15, .44);
-    stride(-26, .31, 0, 1.20);
+    stride(-26, .31, 0, 1.20).turn = -1;
     stride(18, .29, 0, .82);
     stride(28, .32, 0, 1.20);
-    stride(0, .36);
-    fork(1, 1.78, .225);
+    // Skim the far rim, then reverse through the close return.
+    fork(-1, 1.84, .31, 0, 0, 1.16);
+    stride(-10, .35, 0, .90).turn = -1;
+    stride(19, .36);
+    fork(1, 1.78, .245).turn = -1;
     stride(-5, .285, 0, .82);
-    stride(-31, .305, 0, 1.21);
+    stride(-31, .305, 0, 1.21).turn = -1;
     stride(32, .285, 0, .82);
     stride(6, .405);
   }, 2.70, .38),
@@ -256,18 +272,20 @@ const originals = [
     stride(-41, .38).turn = -1;
     stride(40, .39); stride(0, .42);
   }, 1.97, .35),
-  crossing('Bounce', 80, 'Red speeds up · Blue eases', ({ stride, zigzag }) => {
+  crossing('Bounce', 89, 'Red speeds up · Blue eases', ({ stride, zigzag, fork }) => {
     stride(0, .45);
     const first = zigzag(4);
     first[1].tempo = 1.58;
     first[2].tempo = 2.12;
-    stride(0, .43).tempo = 1.52;
+    // Taking the direct red path changes the next beat. The broad
+    // shoulders hold the current tempo. Blue reverses the trade later.
+    fork(1, 1.78, .35).tempo = 1.52;
     stride(0, .42);
     // Break the steady bounce with a longer arc and a tight pair.
     zigzag(2, 42, .35)[0].tempo = 2.08;
     zigzag(2, 22, .325)[0].tempo = 1.49;
     zigzag(2, 47, .32)[0].tempo = 2.02;
-    stride(0, .40);
+    fork(-1, 1.72, .33).tempo = 2.08;
     // A quick pickup, two slower tight turns, then sprint off the bank.
     stride(21, .36).tempo = 1.53;
     const echo = zigzag(4, 43, .355);
@@ -311,7 +329,7 @@ const originals = [
     // Preserve all 17 original metre marks and their spin periods.
     stride(0, .40, 0, 1.04);
   }, 2.08, .33 * 79/45),
-  crossing('Flash', 65, 'Two fast runs · One fork', ({ stride, fork, zigzag }) => {
+  crossing('Flash', 83, 'Catch gold between bursts', ({ stride, fork, zigzag, flyby }) => {
     stride(0, .46);
     zigzag(2, 42, .36);
     zigzag(2, 23, .31);
@@ -322,52 +340,63 @@ const originals = [
     zigzag(2, 44, .32);
     zigzag(2, 18, .30);
     zigzag(4, 46, .32);
-    stride(0, .39);
+    // A flying pickup breaks the rush, followed by a syncopated exit.
+    stride(20, .36); flyby(1, .34);
+    stride(9, .39).tempo = 1.85;
+    zigzag(2, 36, .355); stride(0, .39);
   }, 1.68, .44),
   // Frost Fjord. Rails carry the planted pin once and then stop.
-  crossing('Skate', 74, 'Ride the ice rail', ({ stride, rail, fork }) => {
-    stride(0, .40);
-    rail(.46, 24); stride(-11, .33);
-    rail(-.48, -25); stride(10, .32);
-    rail(.42, -12); rail(-.44, 29); stride(-24, .29);
-    rail(-.46); rail(-.42); stride(0, .32);
-    // A stable landing separates the two changes in rail direction.
+  crossing('Skate', 87, 'Ride out · Snap back', ({ stride, rail, fork, flyby }) => {
+    stride(0, .40); rail(.46, 24); stride(-11, .33);
+    // Forward over the gap, backward into a close catch. The second
+    // return is off-axis and feeds the passing express floe.
+    rail(0, -25, .42); stride(0, .36, 0, 1.20);
+    rail(0, 8, -.41); stride(0, .345, 0, .81);
+    fork(1, 1.76, .305, -.125);
+    rail(.28, -12, .32); stride(21, .34, 0, 1.20);
+    rail(-.26, 17, -.31); stride(18, .345, 0, .84);
+    stride(27, .37); flyby(1);
+    stride(-17, .35).turn = -1;
     fork(-1, 1.76, .30).crumble = true;
-    rail(-.38, -24); stride(14, .34).turn = -1;
     rail(.39, 23); stride(-10, .37);
   }, 1.88, .32),
-  crossing('Slalom', 81, 'Read the slide', ({ stride, rail, fork, zigzag }) => {
+  crossing('Slalom', 94, 'Lean through the gates', ({ stride, rail, fork, zigzag }) => {
     stride(-10, .40);
-    rail(-.46, 15); rail(.47, -12); stride(10, .29);
-    fork(-1, 1.8, .21);
-    rail(.40, 32); stride(-28, .275);
-    rail(-.46, -8); rail(.44, 12); rail(-.48, -12);
-    stride(0, .29); stride(0, .34);
-    // Cut across the rail to a reversing shortcut, or ride around it.
-    const cut = fork(1, 1.76, .285);
-    cut.turn = -1;
+    rail(-.46, 15); rail(.47, -12); stride(10, .32);
+    fork(-1, 1.8, .29, .15);
+    // Opposite diagonal pushes take a slalom line through two drifting gates.
+    rail(.34, 32, -.24); stride(-28, .33, .11, .84).turn = -1;
+    rail(-.34, -8, .25); stride(-13, .345, -.13, 1.15);
+    fork(1, 1.76, .305).turn = -1;
+    rail(.44, 12); rail(-.48, -12); stride(0, .32);
+    const cut = fork(-1, 1.76, .31, -.15);
     cut.crumble = true;
     stride(0, .35); zigzag(2, 38, .32); rail(-.38); stride(13, .36);
   }, 1.76, .32),
-  crossing('Fracture', 90, 'Link the cracks', ({ stride, rail, zigzag, fork }) => {
+  crossing('Fracture', 106, 'Chase the cracks or go wide', ({ stride, rail, zigzag, fork, flyby }) => {
     stride(0, .40);
     rail(.47); rail(-.48, 6); rail(.44, -9);
-    stride(3, .265);
-    zigzag(4, 41, .30);
-    rail(-.44); rail(-.46, 8); rail(.47, -12); stride(4, .26);
-    zigzag(2, 35, .28); stride(0, .34);
-    // Two consecutive cracks share one permanent outside route.
-    stride(0, .36);
+    stride(3, .33); fork(1, 1.77, .33, .14).crumble = true;
+    zigzag(4, 41, .32);
+    rail(0, 0, -.39); stride(0, .33, 0, .81);
+    // The rider can cut straight to a passing crack or bank safely
+    // around it before the linked crumbling pair.
+    stride(-26, .36); flyby(-1, .33).crumble = true;
+    rail(.23, -12, .35); stride(12, .35, 0, 1.18);
+    zigzag(2, 35, .32); stride(0, .34);
     fork(-1, 1.8, .315, 0, 1, 1, true);
-    rail(-.4, -15); stride(12, .35);
+    rail(-.4, -15); stride(12, .35, .18);
     zigzag(2, 40, .335); stride(0, .365);
   }, 1.65, .32),
   // Sunken Court. Each wing sets the spin until the next dial.
-  crossing('Gates', 45, 'Pick a turn on the dial', ({ stride, dial }) => {
+  crossing('Gates', 68, 'Pick a turn on the dial', ({ stride, dial, fork }) => {
     stride(0, .40); dial(0);
     stride(-42, .29); stride(40, .30);
     dial(5); stride(42, .28); stride(-42, .29);
     dial(-5); stride(-38, .27); stride(38, .33);
+    // Read a simple choice after each wing, then mirror it.
+    dial(0); fork(1, 1.80, .33);
+    dial(-12); fork(-1, 1.74, .30); stride(6, .37);
   }, 1.94, .32),
   crossing('Glyph', 83, 'Choose the short arc', ({ stride, dial, fork }) => {
     stride(0, .41); dial(0);
@@ -379,47 +408,59 @@ const originals = [
     dial(-38); fork(1, 1.82, .255, 0, 1);
     dial(-18); dial(28); stride(-35,.31); stride(2,.36);
   }, 1.8, .31),
-  crossing('Solstice', 60, 'Chain the dials', ({ stride, dial }) => {
+  crossing('Solstice', 89, 'Chain the dials', ({ stride, dial, fork }) => {
     stride(0, .40); dial(0);
     dial(-38); dial(39); stride(-6, .265);
     dial(24); stride(-44, .255); dial(28);
     dial(-33); dial(40); dial(-42); stride(31, .29);
     dial(0); stride(-30, .27); stride(30, .30);
-  }, 1.68, .33),
+    // Hold the opening chain, then route its last turn through two
+    // opposite banks. The short arc and the first pad seen can differ.
+    dial(-27); fork(-1, 1.79, .295); dial(31);
+    fork(1, 1.78, .30); stride(19, .36, 0, 1.027);
+  }, 1.68, .33 * 89/60),
   // Storm Crown. The outer shell stays visible through the whole pulse.
-  crossing('Surge', 46, 'Catch the bright core', ({ stride, pulse }) => {
+  crossing('Surge', 71, 'Catch the moving bright core', ({ stride, pulse, fork }) => {
     stride(0, .40);
     pulse(-18, 0); pulse(21, .25); pulse(-21, .50);
-    stride(28, .27); pulse(-32, 0); pulse(4, .5);
-    pulse(-28, .25); pulse(31, .50); pulse(-14, .75);
-    stride(0, .32);
-  }, 1.78, .33, 1.12),
-  crossing('Squall', 87, 'Gold stays within reach', ({ stride, pulse, fork }) => {
-    stride(-12, .40); pulse(15, 0); pulse(0, .42);
-    fork(-1, 1.8, .38, 0, 0, 1.23).phase = .15;
-    pulse(30, .1); pulse(-34, .55); stride(4, .24);
-    fork(1, 1.84, .38, 0, 0, 1.23).phase = .7;
-    pulse(0, .25); pulse(0, .6); stride(0, .32);
-    // The return gust changes direction. Decide whether to stay on gold
-    // or take the outside of the bend.
+    // First a full-size moving target. Then the core grows while crossing.
+    stride(28, .34, .19); stride(0, .36);
+    fork(1, 1.78, .37, -.18).phase = .18;
+    pulse(-32, 0, .12); pulse(4, .5);
+    pulse(-28, .25); pulse(31, .50); stride(0, .34);
+    fork(-1, 1.76, .385, .17, 1).phase = .65;
+    pulse(-14, .75, -.12); stride(0, .36);
+  }, 1.78, .33, 1.29),
+  crossing('Squall', 94, 'Gold cuts the crosswind', ({ stride, pulse, fork, flyby }) => {
+    stride(-12, .40); pulse(15, 0, .14); pulse(0, .42);
+    // Two windward skips, then race the single crossing of the calm eye.
+    fork(-1, 1.8, .385, -.14, 0, 1.11).phase = .15;
+    pulse(30, .1); pulse(-34, .55); stride(4, .32);
+    fork(1, 1.84, .38, .14, 0, 1.12).phase = .7;
+    pulse(0, .25, .105); pulse(0, .6, -.105); stride(-16, .36);
+    flyby(-1, .37).phase = .44;
     pulse(-36,.25).turn = -1; pulse(29,.75); stride(-8,.34);
-    const pair = fork(-1,1.82,.385,0,1,1.19);
+    const pair = fork(-1,1.82,.385,.105,1,1.115);
     pair.phase = .45;
     pair.crumble = true;
-    pulse(18,.2); stride(-24,.35);
-  }, 1.67, .32, .99),
-  crossing('Tempest', 65, 'Watch the next pulse', ({ stride, pulse, zigzag, fork }) => {
-    stride(0, .39); pulse(4, .3);
+    pulse(18,.2,.11); stride(-24,.35);
+  }, 1.67, .32, 1.19),
+  crossing('Tempest', 96, 'Chase the eye of the storm', ({ stride, pulse, zigzag, fork, flyby }) => {
+    stride(0, .39); pulse(4, .3, .105);
     zigzag(4, 43, .385, 0);
-    pulse(-4, .4); stride(0, .265);
-    fork(-1, 1.8, .38, 0, 0, 1.235).phase = .5;
-    // The fast straight skip is swept. Four wider turns avoid the bar.
+    pulse(-4, .4); stride(0, .345);
+    fork(-1, 1.8, .38, -.12, 0, 1.1).phase = .5;
     const gust = pulse(0, 0);
     gust.sweep = zigzag(4, 58.5, .40, .5)[1];
     gust.sweep.swept = true;
     gust.sweepOffset = .05;
-    zigzag(2, 29, .385, .55); zigzag(2, 45, .385, .05); stride(0, .32);
-  }, 1.57, .30, .95),
+    zigzag(2, 29, .385, .55); zigzag(2, 45, .385, .05);
+    // Accelerate through the gap, or peel off on the permanent bank.
+    stride(24, .37); flyby(1, .37).phase = .15;
+    stride(-17, .35, .15); stride(19, .34, -.15);
+    stride(0, .36); fork(1, 1.76, .36, .18).phase = .55;
+    stride(-12, .37);
+  }, 1.57, .30, 1.19),
   crossing('Vault', 99, 'Spring over the long bank', ({ stride, vault, zigzag }) => {
     // Read a single launch from either side before linking two in a row.
     stride(0, .43); vault(1, false, .32);
@@ -449,14 +490,16 @@ const originals = [
 const additions = [
   ...buildEarlyExtras(crossing),
   [
-    crossing('Vesper', 80, 'Keep the turn through a pair', ({ stride, dial }) => {
+    crossing('Vesper', 92, 'Keep the turn through a pair', ({ stride, dial, fork }) => {
       // Keep once, mirror the staircase, then change sides twice.
       stride(0,.42); dial(-27); dial(24); stride(44,.32);
       stride(-10,.32); dial(28); dial(-27); stride(-44,.32);
-      dial(24); dial(-33); dial(39); stride(-28,.34);
+      dial(24); dial(-33); dial(39);
+      fork(1,1.78,.29).tempo = 1.54; stride(-28,.34);
       // Now read ahead two beats before each change of handedness.
       dial(-4); stride(26,.32).tempo = 1.46; stride(43,.31); dial(10);
-      stride(-25,.30).tempo = 2.04; stride(-44,.32); dial(-11); stride(34,.36);
+      stride(-25,.30).tempo = 2.04; stride(-44,.32); dial(-11);
+      fork(-1,1.82,.275).tempo = 1.98; stride(34,.36);
     }, 1.86,.30),
     crossing('Orbit', 91, 'Choose before the fork', ({ stride, dial, fork }) => {
       stride(0,.42); dial(12); dial(-22);
@@ -480,46 +523,51 @@ const additions = [
     }, 1.75,.34),
   ],
   [
-    crossing('Tandem', 79, 'Catch the pulses in pairs', ({ stride, pulse, zigzag, stone }) => {
+    crossing('Tandem', 92, 'Ride the pulses in pairs', ({ stride, pulse, zigzag, stone }) => {
       stride(0,.42);
-      // Echo the opening pair in reverse, then link two without a rest.
-      pulse(38,0); pulse(-38,.5); stride(-4,.34).tempo = 2.06;
+      pulse(38,0,.11); pulse(-38,.5,.11); stride(-4,.34).tempo = 2.06;
       zigzag(2, 42, .40, .5); stride(8,.33).tempo = 1.43;
+      // First the pair travels together. Then the gold pair pulls apart.
+      const bridge = stride(0,.35);
+      for (const dx of [.39,1.39,2.39]) stone(bridge.x+dx,bridge.y+.92,.35);
+      pulse(-27,.35,.16).gold = true; pulse(0,.35,.16).gold = true;
+      stride(27,.36);
       zigzag(4, 38, .40, .25);
-      // Pulse together on the short line, then answer a half-cycle apart.
       const bank = stride(6,.35);
       for (const dx of [.39,1.39,2.39]) stone(bank.x+dx,bank.y-.92,.35);
-      pulse(27,.1).gold = true;
-      pulse(0,.1).gold = true;
+      pulse(27,.1,-.16).gold = true; pulse(0,.6,.16).gold = true;
       stride(-27,.36);
       pulse(19,.35); pulse(-26,.85);
       zigzag(2, 40, .41, .85); stride(0,.36);
     }, 1.82,.29,1.24),
-    crossing('Thunder', 92, 'Skip before red or go wide', ({ stride, zigzag, pulse }) => {
-      // Break the straight-through skip rhythm at each bank. Keep the
-      // straight reach close to one span even at minimum pulse.
+    crossing('Thunder', 102, 'Skip before red or go wide', ({ stride, zigzag, pulse, fork }) => {
+      // Keep each swept straight line fixed. Its entrances move, and the
+      // crosswind lane after the first bar runs opposite the opening rhythm.
       stride(0,.41);
       const first = pulse(32,0);
       first.sweep = zigzag(4,58.5,.40,.25)[1];
-      stride(26,.34);
-      const second = pulse(-31,.5);
+      stride(26,.34, .19); stride(0,.35);
+      fork(-1,1.78,.36,-.15).phase = .7;
+      const second = pulse(-15,.5);
       second.sweep = zigzag(6,58.5,.40,0)[1];
       first.sweep.swept = second.sweep.swept = true;
-      stride(-33,.34);
-      // Reverse through two short bursts. This time the last straight
-      // skip is clear, but the late pulse makes the diagonal inviting.
-      pulse(4,.25); zigzag(2,41,.40,.5); stride(-4,.34);
+      stride(-33,.34,-.16);
+      pulse(4,.25); zigzag(2,41,.40,.5); stride(-4,.34,.21);
       pulse(-23,.6); zigzag(4,58.5,.40,.25); stride(32,.36);
     }, 1.83,.31,1.23),
-    crossing('Monsoon', 74, 'Link the skips between pulses', ({ stride, zigzag, pulse, fork }) => {
-      stride(0,.40); zigzag(4,42,.385,.2); stride(0,.33);
-      fork(-1,1.8,.38,0,0,1.21).phase = .2;
+    crossing('Monsoon', 98, 'Catch the two passing eyes', ({ stride, zigzag, pulse, fork, flyby }) => {
+      stride(0,.40); zigzag(4,42,.385,.2); stride(0,.34);
+      fork(-1,1.8,.38,.13,0,1.11).phase = .2;
+      stride(-15,.36); flyby(-1,.37).phase = .65;
       const eye = pulse(-8,.4);
       eye.sweep = zigzag(4,58.5,.405,.5)[1];
       eye.sweep.swept = true;
-      stride(8,.34); fork(1,1.8,.38,0,0,1.21).phase = .75;
-      pulse(0,.55); zigzag(4,39,.38,.65); stride(0,.35);
-    }, 1.8,.31,1.07),
+      stride(8,.35); fork(1,1.8,.38,-.14,0,1.10).phase = .75;
+      // The wind turns through the last passing eye into a rapid exit.
+      pulse(0,.55,.13); stride(0,.355,-.18); stride(18,.34);
+      flyby(1,.37).phase = .2;
+      stride(18,.35); zigzag(4,39,.38,.65); stride(0,.35);
+    }, 1.8,.31,1.25),
   ],
   [
     crossing('Winder', 101, 'Purple takes the inside line', ({ stride, inside, vault }) => {
@@ -571,6 +619,20 @@ export const courses = additions.flatMap(([a,b,c], region) => {
   for (const course of group) course.region = region;
   return group;
 });
+// b3555eec hop bounds. Only these routes have changed since the previous
+// campaign. Keep the name and map position stable across layout revisions.
+const revised = {
+  Pearls:[11,12], Bobbing:[9,9], Bounce:[23,23], Cairns:[13,18], Flash:[20,21],
+  Rink:[15,16], Floes:[18,20], Skate:[17,18], Slalom:[20,22], Icefall:[19,23],
+  Fracture:[25,26], Gates:[10,10], Vesper:[20,20], Solstice:[15,15], Surge:[11,11],
+  Tandem:[20,21], Squall:[21,24], Thunder:[18,25], Tempest:[18,21], Monsoon:[20,24],
+};
+for (const course of courses) {
+  if (!revised[course.name]) continue;
+  course.revision = 2;
+  [course.previousMinimum, course.previousMaximum] = revised[course.name];
+}
+
 // These old routes end before the new minimum. Back up their genuine
 // records before a longer clear can replace them. Never convert old stars
 // into credit on the extended route or erase the existing live keys.
@@ -622,12 +684,31 @@ export function pose(run) {
   const phase = (run.elapsed + (run.mode === 'clear' ? 0 : age))*TAU/run.course.wave;
   const tide = Math.sin(phase);
   const progress = Math.min(1, age/(period*.57));
-  const slide = (pivot.slide || 0)*progress*progress*(3-2*progress);
+  const glide = progress*progress*(3-2*progress);
+  const pivotX = pivot.x + (pivot.slideX || 0)*glide;
+  const slide = (pivot.slide || 0)*glide;
+  // A fly-by travels once from its visible staging point, crossing the
+  // orbit on the first sweep. Its time starts only on the launch pad.
+  const flight = pivot.flyTo;
+  let departed = 0, travel = .52;
+  if (flight) {
+    const bearing = Math.atan2(flight.y-pivot.y, flight.x-pivot.x);
+    const arc = ((bearing-angle)*pivot.turn + TAU*2)%TAU || TAU;
+    const arrival = arc * period/TAU;
+    travel *= 1 - age/arrival;
+    departed = age - arrival - .18;
+  }
   // The optional gear translates its entire bank together. The route graph
   // is shared, so only the run stores whether the gear was engaged.
   const u = Math.min(1,age/.36);
   const lift = pivot.gear ? u*u*(3-2*u) : run.engaged ? 1 : 0;
-  const level = b => b.y + b.drift*tide + (b === pivot ? slide : 0) + (b.shift || 0)*lift;
+  function level(b) {
+    if (b.fly) {
+      if (b === pivot) return b.y + contact.offset*Math.max(0,1-age/.24)**2;
+      return b.y + b.fly*(b === flight ? travel : .52);
+    }
+    return b.y + b.drift*tide + (b === pivot ? slide : 0) + (b.shift || 0)*lift;
+  }
   // Forecast, feedback and collision all read the same moving rim.
   const radius = b => {
     if (b.phase === undefined) return b.r;
@@ -637,11 +718,14 @@ export function pose(run) {
     const swell = Math.cos(phase+b.phase*TAU);
     // Leave the centre and a full early catch on swept Thunder skips.
     if (b.swept) return b.r*(.86+.14*swell);
+    // A moving core can cross the foot against the wind. Keep the
+    // smallest storm face usable at that higher relative speed.
+    if (run.course.region === 5 && !b.gold) return .215 + (b.r-.215)*(.5+.5*swell);
     return b.gold ? .32 + (b.r-.32)*(.5+.5*swell) : b.r*(.7+.3*swell);
   };
   // Seat the new pin at the centre, freeing the other foot immediately.
   const settle = contact ? Math.max(0, 1 - age/.15)**2 : 0;
-  const x = pivot.x + (contact ? contact.x - pivot.x : 0) * settle;
+  const x = pivotX + (contact ? contact.x - pivot.x : 0) * settle;
   const y = level(pivot) + (contact ? contact.dy : 0) * settle;
   // Blend the small angular offset slowly enough to keep turning clockwise
   // even after catching the trailing edge of the widest stone.
@@ -655,7 +739,7 @@ export function pose(run) {
   const bar = pivot.sweep ? .39 + (pivot.sweepOffset || 0) - .22*Math.cos(heading-.42) : 0;
   const blocked = b => b === pivot.sweep && tip.y >= b.y+bar;
   const gap = b => Math.hypot(b.x-tip.x, level(b)-tip.y) - radius(b);
-  const next = targets(pivot, run.power);
+  const next = departed > 0 ? pivot.next.filter(b => b !== flight) : targets(pivot, run.power);
   const hit = next.find(b => gap(b) <= 0 && !blocked(b));
   // Judge timing within the usable arc, including an off-centre pass.
   function arcFor(b, fromX = x, fromY = y) {
@@ -674,7 +758,7 @@ export function pose(run) {
     arc.bearing += turnFor(hit)*arc.span;
   }
   const perfect = !!arc && Math.cos(heading-arc.bearing) >= Math.cos(.4*arc.span);
-  return { x, y, heading, tip, hit, reach, next, pivot, power: run.power, perfect, level, gap, bar, blocked, arcFor, radius, turnFor };
+  return { x, y, pivotX, departed, heading, tip, hit, reach, next, pivot, power: run.power, perfect, level, gap, bar, blocked, arcFor, radius, turnFor };
 }
 
 // Replay just the chosen pad against the same active clock and contact
@@ -749,7 +833,7 @@ export function plant(run, sample) {
     return { ...run, mode: 'miss', near, reason };
   }
   const { course } = run;
-  const bearing = Math.atan2(level(hit)-level(run.pivot), hit.x-run.pivot.x);
+  const bearing = Math.atan2(level(hit)-level(run.pivot), hit.x-sample.pivotX);
   const missed = run.passes < 2 || hit.rush ? missedPasses(run, hit) : 0;
   const passes = Math.min(2, run.passes + missed);
   const power = charge(hit, run.power, missed > 0);
@@ -772,6 +856,7 @@ export function plant(run, sample) {
     hops: run.hops + 1, perfects: run.perfects + Number(perfect),
     mode: hit === course.end ? 'clear' : 'swing',
   };
+  if (hit.fly) landed.contact.offset = level(hit)-hit.y;
   if (hit.gear || run.engaged) landed.engaged = true;
   if (hit.crumble) landed.breakAt = breakTime(landed);
   return landed;
