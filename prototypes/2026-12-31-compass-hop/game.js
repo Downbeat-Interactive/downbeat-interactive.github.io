@@ -1,4 +1,4 @@
-import { newEndless, advanceEndless, endlessBest, recordEndless } from './endless.js?v=rotohop-f279ef-c4c4f5';
+import { newEndless, advanceEndless, sizeEndless, endlessBest, recordEndless } from './endless.js?v=rotohop-f279ef-c4c4f5';
 import { buildMap } from './map.js?v=rotohop-f279ef-c4c4f5';
 import { openRecord } from './medals.js?v=rotohop-f279ef-c4c4f5';
 import { start, pose, plant, courses, locationIndex } from './course.js?v=rotohop-f279ef-c4c4f5';
@@ -188,6 +188,7 @@ function step(by) {
 }
 
 function render() {
+  if (run.course.endless) sizeEndless(run);
   shown = pose(run);
   const label = run.mode !== 'swing' ? outcome.textContent + ' Retry'
     : !shown.hit ? sky[run.course.region]
@@ -294,7 +295,8 @@ function press(event) {
       : pad.next.some(b => b.split) ? 'Pick a turn on the dial'
       : pad.next.some(b => b.slide) ? 'Ice slides after landing'
       : pad.next.some(b => b.phase !== undefined) ? 'Catch the bright core'
-      : pad.next.length > 1 ? 'Gold skips a hop' : 'Perfects grow pads';
+      : pad.next.some(b => b.gold) ? 'Gold skips a hop'
+      : pad.next.length > 1 ? 'Tight side turns sooner' : 'Perfects grow pads';
     cue.textContent = 'to plant · ' + hint;
   } else {
     const clear = run.mode === 'clear';
