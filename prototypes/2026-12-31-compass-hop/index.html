@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#082337">
-<title>RotoStep | Downbeat Interactive</title>
-<meta name="description" content="Swing a tiny robot from stone to stone. Tap or press Space to plant your foot across 42 crossings or an endless route in RotoStep.">
+<title>RotoHop | Downbeat Interactive</title>
+<meta name="description" content="Swing a tiny robot from stone to stone. Tap or press Space to plant your foot across 42 crossings or an endless route in RotoHop.">
 <link rel="icon" href="data:,">
 <style>
 * { box-sizing: border-box }
@@ -376,6 +376,7 @@ dialog button {
 #past:disabled { cursor:default }
 #past small { display:block; color:#badeec; font-size:12px; text-align:right }
 #earlier { text-align:center; font-size:15px }
+#earlier select { max-width:100% }
 #earlier p { margin:.55em 0; color:#badeec }
 #earlier output { display:block; margin:.75em 0; line-height:1.45; white-space:pre-line }
 #map .rail b::before { content:'✓'; color:#87efc5 }
@@ -558,7 +559,7 @@ main.endless #limit { font-size:.86em }
         <path fill="#fff8e5" d="M8 37 16 16 24 24Z"/>
         <circle cx="20" cy="20" r="3" fill="#132638"/>
       </svg>
-      Roto<span>Step</span>
+      Roto<span>Hop</span>
     </h1>
     <nav aria-label="Game">
       <button id="leave" type="button">‹ Menu</button>
@@ -589,7 +590,7 @@ main.endless #limit { font-size:.86em }
 </main>
 <dialog id="start" class="sheet" aria-labelledby="title">
   <div class="scene">
-    <h2 id="title">Roto<em>Step</em></h2>
+    <h2 id="title">Roto<em>Hop</em></h2>
     <button id="play" class="action" autofocus>Play</button>
     <button id="endless"><span aria-hidden="true">∞</span>Endless</button>
     <button id="options" aria-haspopup="dialog" aria-label="Options">
@@ -618,7 +619,7 @@ main.endless #limit { font-size:.86em }
     <button id="menu">‹ Menu</button>
     <h2 id="mapTitle">Crossings</h2>
     <button id="advance" hidden></button>
-    <button id="past" aria-haspopup="dialog" disabled><b id="progress" aria-label="Crossings cleared"></b><small title="View earlier routes"></small></button>
+    <button id="past" aria-haspopup="dialog" disabled><b id="progress" aria-label="Crossings cleared"></b><small title="View past records"></small></button>
   </div>
   <div id="world">
     <div id="atlas">
@@ -629,15 +630,15 @@ main.endless #limit { font-size:.86em }
     </div>
   </div>
   <div class="rail bottom">
-    <a href="https://downbeat-feedback.jackson-dean.chatgpt.site/?game=2026-12-31-compass-hop" target="_blank" rel="noopener noreferrer" aria-label="Send feedback for RotoStep"><span>Send </span>feedback</a>
+    <a href="https://downbeat-feedback.jackson-dean.chatgpt.site/?game=2026-12-31-compass-hop" target="_blank" rel="noopener noreferrer" aria-label="Send feedback for RotoHop"><span>Send </span>feedback</a>
     <span id="pick"><strong></strong><span></span></span>
     <button id="close">Resume ›</button>
   </div>
 </dialog>
 <dialog id="earlier" aria-labelledby="earlier-title">
-  <h2 id="earlier-title">Earlier routes</h2>
-  <p>Your shorter routes are saved here. The map counts current clears.</p>
-  <select aria-label="Earlier route" autofocus></select>
+  <h2 id="earlier-title">Past records</h2>
+  <p>Clears on unchanged routes keep one star. Earn higher stars by playing again.</p>
+  <select aria-label="Past record" autofocus></select>
   <output></output>
   <form method="dialog"><button class="action">Back to map</button></form>
 </dialog>
@@ -668,9 +669,9 @@ main.endless #limit { font-size:.86em }
     <span>Streak <b></b> <small></small></span>
   </p>
   <p id="rules">
-    <b>1★</b><span>Fewest hops</span>
-    <b>2★</b><span>Fewest hops, at most one missed pass</span>
-    <b>3★</b><span>Fewest hops, first pass on each chosen pad<span id="dialRule"> and short turns on dials</span></span>
+    <b>1★</b><span>Finish the crossing</span>
+    <b>2★</b><span>Land on each chosen pad on its first usable pass</span>
+    <b>3★</b><span>Fewest hops<span id="minimum"></span> with no missed passes</span>
   </p>
   </article>
   <div>
@@ -679,6 +680,6 @@ main.endless #limit { font-size:.86em }
     <button id="toMap">Map</button>
   </div>
 </dialog>
-<script type="module" src="game.js?v=route-records"></script>
+<script type="module" src="game.js?v=rotohop-f279ef-c4c4f5"></script>
 </body>
 </html>

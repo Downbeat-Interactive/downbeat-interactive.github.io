@@ -115,8 +115,8 @@ export function buildMap(courses, records, choose) {
       pin.lastChild.textContent = done ? starRow(records[i].stars) : '';
       pin.setAttribute('aria-current', String(i===index));
       pin.setAttribute('aria-label', (i+1)+'. '+courses[i].name+
-        (done ? ', cleared, best '+best[i]+' hops, '+records[i].stars+' of 3 stars' : ', '+courses[i].length+' metres')+
-        (records[i].perfects === null ? '' : ', best '+records[i].perfects+' perfects, streak '+records[i].streak));
+        (done ? ', cleared, best '+best[i]+' hops, '+records[i].stars+' of 3 stars, shortest route '+courses[i].first.minimum+' hops' : ', '+courses[i].length+' metres')+
+        (records[i].perfects === null ? '' : ', best '+records[i].perfects+(records[i].perfects===1?' perfect':' perfects')+', streak '+records[i].streak));
       if (links[i]) links[i][1].classList.toggle('lit', done);
     });
     showBest(index);

@@ -1,9 +1,10 @@
-import { newEndless, advanceEndless, endlessBest, recordEndless } from './endless.js';
-import { buildMap } from './map.js';
-import { start, pose, plant, courses, locationIndex } from './course.js';
-import { draw, resize, departure, drawMenu, menuDuration } from './paint.js';
-import { quiet, settings } from './options.js';
-import { play, toggleSound } from './sound.js';
+import { newEndless, advanceEndless, endlessBest, recordEndless } from './endless.js?v=rotohop-f279ef-c4c4f5';
+import { buildMap } from './map.js?v=rotohop-f279ef-c4c4f5';
+import { openRecord } from './medals.js?v=rotohop-f279ef-c4c4f5';
+import { start, pose, plant, courses, locationIndex } from './course.js?v=rotohop-f279ef-c4c4f5';
+import { draw, resize, departure, drawMenu, menuDuration } from './paint.js?v=rotohop-f279ef-c4c4f5';
+import { quiet, settings } from './options.js?v=rotohop-f279ef-c4c4f5';
+import { play, toggleSound } from './sound.js?v=rotohop-f279ef-c4c4f5';
 
 const bay = document.querySelector('#bay');
 const metres = document.querySelector('#metres');
@@ -28,93 +29,10 @@ let run = start(), shown, last = performance.now(), water = 0, splash = 0;
 let held = false;
 let streak = 0, longest = 0;
 
-// Keep existing shortest-clear saves. Perfect records count completed attempts,
-// including misses. No stored value means unknown, distinct from a real zero.
-const keyFor = course => 'compass-hop:best:' + course.name;
-const starsKey = course => 'compass-hop:stars:' + course.name;
-const perfectKey = course => 'compass-hop:perfect:' + course.name;
 const sky = ['Over water', 'Over lava', 'Above clouds', 'Over ice', 'Above the ruins', 'In the storm', 'Over the gears'];
 const miss = ['Splash!', 'Sizzle!', 'Whoosh!', 'Crack!', 'Tumble!', 'Zap!', 'Clank!'];
-// A streak can start anywhere. Bound it by the most progress a connected
-// chain of this many perfect landings can cover on the actual course.
-function streakLimit(first, perfects) {
-  const pads = [first, ...first.ahead];
-  let best = new Map(pads.map(a => [a, 0]));
-  for (let i = 0; i < perfects; i++) {
-    best = new Map(pads.map(a => [a, Math.max(0, ...a.next.map(b =>
-      a.remaining - b.remaining + best.get(b)))]));
-  }
-  return Math.max(...best.values());
-}
-
-// course.js owns the snapshots. Never award a shorter route's results here.
-function earlierResult(course) {
-  try {
-    const raw = JSON.parse(localStorage.getItem('compass-hop:short:' + course.name));
-    if (!raw) return;
-    const { hops, stars, perfect } = raw;
-    if (hops != null && !(Number.isInteger(hops) && hops > 0 && hops < course.first.minimum)) return;
-    const parts = [hops ? hops + ' hops' : 'Unfinished'];
-    if (hops && /^[0-3]$/.test(stars)) parts.push(stars + '/3 stars');
-    let pair;
-    try { pair = JSON.parse(perfect); } catch { /* A clear may have no pair. */ }
-    let text = parts.join(' · ');
-    if (Number.isInteger(pair?.perfects) && pair.perfects >= 0 && pair.perfects < course.first.minimum &&
-        Number.isInteger(pair.streak) && pair.streak >= 0 && pair.streak < course.first.minimum) {
-      text += '\n' + pair.perfects + (pair.perfects === 1 ? ' perfect' : ' perfects') + ' · ×' + pair.streak + ' streak';
-    } else if (!hops) return;
-    return { hops, perfect, text };
-  } catch { /* Storage optional. */ }
-}
-const earlier = courses.map(earlierResult);
-const records = courses.map((course, i) => {
-  const record = { hops: Infinity, stars: 0, perfects: null, streak: null };
-  try {
-    const hops = Number(localStorage.getItem(keyFor(course)));
-    if (Number.isInteger(hops) && hops >= course.first.minimum && hops <= course.first.remaining) {
-      record.hops = hops;
-      // Older shortest clears establish only the first star.
-      if (hops === course.first.minimum) {
-        const stars = Number(localStorage.getItem(starsKey(course)));
-        record.stars = stars === 2 || stars === 3 ? stars : 1;
-      }
-    }
-    const raw = localStorage.getItem(perfectKey(course));
-    if (raw === earlier[i]?.perfect) return record;
-    const saved = JSON.parse(raw);
-    if (Number.isInteger(saved?.perfects) && Number.isInteger(saved.streak) &&
-        saved.streak >= 0 && saved.perfects >= 0 && saved.perfects <= course.first.remaining &&
-        saved.streak <= (saved.version === 2 ? streakLimit(course.first, saved.perfects) : saved.perfects)) {
-      record.perfects = saved.perfects;
-      record.streak = saved.streak;
-    }
-  } catch { /* storage optional */ }
-  return record;
-});
-
-function finish(clear) {
-  const best = records[selected];
-  if (clear && run.hops < best.hops) {
-    best.hops = run.hops;
-    try { localStorage.setItem(keyFor(run.course), best.hops); } catch { /* session only */ }
-  }
-  if (clear && run.stars > best.stars) {
-    best.stars = run.stars;
-    try { localStorage.setItem(starsKey(run.course), best.stars); } catch { /* session only */ }
-  }
-  if (best.perfects === null || run.perfects > best.perfects || longest > best.streak) {
-    best.perfects = Math.max(run.perfects, best.perfects ?? 0);
-    best.streak = Math.max(longest, best.streak ?? 0);
-    const { perfects, streak } = best;
-    try {
-      // Distinguish an identical repeat of a shorter route's archived pair.
-      const route = earlier[selected] ? run.course.first.minimum : undefined;
-      localStorage.setItem(perfectKey(run.course), JSON.stringify({ version: 2, perfects, streak, route }));
-    } catch { /* session only */ }
-  }
-  return best;
-}
-
+const campaign = courses.map(openRecord);
+const records = campaign.map(entry => entry.best);
 const showNodes = buildMap(courses, records, choose);
 const locationKey = 'compass-hop:location';
 try {
@@ -123,17 +41,21 @@ try {
 
 const historyDialog = document.querySelector('#earlier');
 const past = chart.querySelector('#past');
-if (past && historyDialog && earlier.some(Boolean)) {
+if (past && historyDialog && campaign.some(entry => entry.history.length)) {
   const list = historyDialog.querySelector('select');
-  const show = () => { historyDialog.querySelector('output').textContent = earlier[list.value].text; };
-  earlier.forEach((item, i) => {
-    if (item) list.add(new Option(courses[i].name, i));
+  const rows = [];
+  campaign.forEach(({ history }, i) => {
+    for (const { label, text } of history) {
+      list.add(new Option(courses[i].name + ' · ' + label, rows.length));
+      rows.push({ i, text });
+    }
   });
-  const clears = earlier.filter(item => item?.hops).length;
+  const show = () => { historyDialog.querySelector('output').textContent = rows[list.selectedIndex].text; };
   past.disabled = false;
-  past.querySelector('small').textContent = clears ? clears + ' prior ›' : 'History ›';
+  past.querySelector('small').textContent = 'History ›';
   past.addEventListener('click', () => {
-    if (earlier[selected]) list.value = selected;
+    const index = rows.findLastIndex(row => row.i === selected);
+    if (index >= 0) list.selectedIndex = index;
     show();
     historyDialog.showModal();
   });
@@ -269,10 +191,12 @@ function render() {
   shown = pose(run);
   const label = run.mode !== 'swing' ? outcome.textContent + ' Retry'
     : !shown.hit ? sky[run.course.region]
+    : shown.hit.fly ? 'Plant on passing gold'
     : shown.hit.tempo ? (shown.hit.tempo < 2 ? 'Plant to speed up' : 'Plant to ease the swing')
     : shown.hit.crumble ? 'Plant on crumbling gold' : shown.hit.gear ? 'Plant to shift the gears'
     : shown.hit.reach < 1 ? 'Plant for a short stride' : shown.hit.reach ? 'Plant on spring' : shown.hit.key ? 'Plant on switch'
-    : shown.hit.rush ? 'Plant on chain' : shown.hit.gold ? 'Plant on shortcut' : shown.hit.slide ? 'Plant on sliding ice' : 'Plant on stone';
+    : shown.hit.rush ? 'Plant on chain' : shown.hit.gold ? 'Plant on shortcut'
+    : shown.hit.slide || shown.hit.slideX ? 'Plant on sliding ice' : 'Plant on stone';
   const spin = shown.hit && shown.turnFor(shown.hit);
   const action = spin && run.mode === 'swing' && (shown.hit.split || spin !== run.pivot.turn)
     ? label + (spin === run.pivot.turn ? ', keep ' : ', reverse ') + (spin < 0 ? 'anticlockwise' : 'clockwise') : label;
@@ -360,6 +284,7 @@ function press(event) {
     if (pad.rush && streak) landing.textContent += boost ? ' · ' + boost + '/3' : ' · Chain reset';
     const gate = pad.junction || pad.key;
     const hint = pad.crumble ? 'Leave on this pass' : pad.gear ? 'Gear shifted · Gold open'
+      : pad.flyTo ? 'Gold flies past once'
       : pad.next.some(b => b.gear) ? 'Diamond shifts the gears'
       : pad.reach < 1 ? 'Short stride' : pad.next.some(b => b.reach < 1) ? 'Purple shortens one stride'
       : pad.reach ? 'Long stride' : gate ? run.power === 3 ? 'Gold open' : 'Take the outer lane'
@@ -386,7 +311,7 @@ function press(event) {
       return;
     }
     const improved = clear && run.stars > records[selected].stars;
-    const best = finish(clear);
+    const best = campaign[selected].finish(run, longest);
     const stats = 'Perfects ' + run.perfects + ' · Best ' + best.perfects +
       '\nStreak ×' + longest + ' · Best ×' + best.streak;
     if (clear) {
@@ -401,12 +326,14 @@ function press(event) {
       rating.querySelectorAll('.medal').forEach((star, i) => star.classList.toggle('earned', i < run.stars));
       rating.setAttribute('aria-label', run.stars + ' of 3 stars this run, best ' + best.stars);
       record.querySelector('strong').textContent = improved ? 'New best!' : 'Best ' + best.stars + '/3';
-      record.querySelector('span').textContent = !run.stars ? 'Extra hops'
-        : run.passes ? (run.passes === 1 ? '1 missed pass' : '2+ missed passes')
-        : run.longArc ? 'Long dial turn'
-        : run.perfects === run.hops ? 'Flawless crossing' : 'First pass on every hop';
-      const dialRule = win.querySelector('#dialRule');
-      if (dialRule) dialRule.hidden = !run.course.carry;
+      const target = run.course.first.minimum;
+      const extra = run.hops - target;
+      record.querySelector('span').textContent = run.passes
+        ? (run.passes === 1 ? '1 missed pass' : '2+ missed passes')
+        : extra > 0 ? 'No misses · ' + extra + (extra === 1 ? ' extra hop' : ' extra hops')
+        : run.perfects === run.hops ? 'Flawless crossing' : 'First pass · Fewest hops';
+      const minimum = win.querySelector('#minimum');
+      if (minimum) minimum.textContent = ' (' + target + ')';
       showRules(false);
       // An older cached page may still contain only Retry and Map.
       const final = !winNext || selected === courses.length - 1;

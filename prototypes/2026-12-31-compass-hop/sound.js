@@ -9,7 +9,8 @@ const MUSIC = 1, EFFECTS = 2;
 const MUSIC_GAIN = .30;
 const clips = new Map();
 let context, output, musicLevel, voice, pendingMusic;
-let requested = false, activated = false;
+let loading = false, musicStarted = false, loads = 0, activated = false;
+let explicitSound = false, ownsPlayback = false;
 let mix = MUSIC | EFFECTS, muted = false;
 try {
   muted = localStorage.getItem(key) === '1';
@@ -29,11 +30,14 @@ function canPlayMusic() {
   return enabled(MUSIC) && !document.hidden && context.state === 'running';
 }
 
-async function startMusic() {
-  if (!canPlayMusic()) return;
+async function startMusic(allowRetry = false) {
+  if (musicStarted || loading || !canPlayMusic()) return;
+  // A transient fetch/decode failure gets one retry on a later game action.
+  if (!pendingMusic && loads && (!allowRetry || loads >= 2)) return;
+  loading = true;
   try {
-    if (!requested) {
-      requested = true;
+    if (!pendingMusic) {
+      loads++;
       const url = new URL('./quarter-turn.mp3', import.meta.url);
       const response = await fetch(url, { mode:'same-origin' });
       if (!response.ok) return;
@@ -43,26 +47,54 @@ async function startMusic() {
     if (!pendingMusic || !canPlayMusic()) return;
     const loop = context.createBufferSource();
     loop.buffer = pendingMusic;
-    pendingMusic = null;
     loop.loop = true; // Use the full decoded buffer, including at resampled rates.
     loop.connect(musicLevel);
     loop.start();
+    musicStarted = true;
+    pendingMusic = null;
   } catch { /* Effects remain available without the soundtrack. */ }
+  finally { loading = false; }
+}
+
+// Web Audio can follow the iPhone silent switch. Leave normal Play alone.
+// Request media output only after the player explicitly turns sound back on.
+function playback(active) {
+  if (!explicitSound) return;
+  try {
+    const session = navigator.audioSession;
+    if (active && session?.type === 'auto') {
+      session.type = 'playback';
+      ownsPlayback = true;
+    } else if (!active && ownsPlayback) {
+      if (session?.type === 'playback') session.type = 'auto';
+      ownsPlayback = false;
+    }
+  } catch { /* Audio session selection is optional, including in embeds. */ }
+}
+
+function resume() {
+  // iOS can leave the context interrupted after an app switch. Queue both
+  // calls inside the gesture, without waiting for a pending suspend promise.
+  if (context.state === 'interrupted') context.suspend().catch(() => {});
+  context.resume().catch(() => {});
 }
 
 function unlock() {
   if (!activated || muted || document.hidden) return false;
   if (!context) {
-    const audio = new AudioContext({ latencyHint:'interactive' });
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return false;
+    const audio = new Audio({ latencyHint:'interactive' });
     output = audio.createGain();
     musicLevel = audio.createGain();
     musicLevel.gain.value = enabled(MUSIC) ? MUSIC_GAIN : 0;
     musicLevel.connect(output).connect(audio.destination);
     context = audio;
-    context.addEventListener('statechange', startMusic);
+    context.addEventListener('statechange', () => startMusic());
+    playback(true);
   }
-  if (context.state !== 'running') context.resume().catch(() => {});
-  startMusic();
+  if (context.state !== 'running') resume();
+  startMusic(true);
   return true;
 }
 
@@ -200,6 +232,7 @@ function pause() {
   voice?.level.disconnect();
   release();
   context.suspend().catch(() => {});
+  playback(false);
 }
 
 function sync() {
@@ -209,10 +242,11 @@ function sync() {
   if (!context) return;
   if (muted || document.hidden) return pause();
   if (!enabled(EFFECTS)) release();
+  playback(true);
   const now = context.currentTime;
   musicLevel.gain.setTargetAtTime(enabled(MUSIC) ? MUSIC_GAIN : 0, now, .008);
   output.gain.setTargetAtTime(1, now, .004);
-  context.resume().catch(() => {});
+  resume();
   startMusic();
 }
 
@@ -220,6 +254,7 @@ function sync() {
 // turning on one switch enables only that channel.
 function setMix(next) {
   const previous = activeMix();
+  if (next & ~previous) explicitSound = true;
   muted = !next;
   if (next) mix = next;
   try {
@@ -238,9 +273,11 @@ sync();
 document.addEventListener('visibilitychange', sync);
 window.addEventListener('pagehide', pause);
 window.addEventListener('pageshow', sync);
-// Some touch browsers grant audio only on release, after pointerdown.
-window.addEventListener('pointerup', event => {
-  if (event.isTrusted && !muted && !document.hidden && context?.state === 'suspended') {
-    context.resume().catch(() => {});
-  }
-});
+// Touch activation can arrive after the hop's pointerdown, even if the
+// browser suppressed its subsequent click. Keep the same graph and loop.
+function onRelease(event) {
+  if (!event.isTrusted || muted || document.hidden || !context) return;
+  if (context.state === 'suspended' || context.state === 'interrupted') resume();
+}
+window.addEventListener('pointerup', onRelease, true);
+window.addEventListener('touchend', onRelease, { capture:true, passive:true });

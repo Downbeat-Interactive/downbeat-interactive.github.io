@@ -1,4 +1,4 @@
-import { start } from './course.js';
+import { start } from './course.js?v=rotohop-f279ef-c4c4f5';
 
 const key = 'rotostep:endless:best';
 // Keep the original numeric distance key readable by older builds.

@@ -1,5 +1,5 @@
-import { TAU, courses } from './course.js';
-import { quiet } from './options.js';
+import { TAU, courses } from './course.js?v=rotohop-f279ef-c4c4f5';
+import { quiet } from './options.js?v=rotohop-f279ef-c4c4f5';
 
 const canvas = document.querySelector('canvas');
 const ctx = canvas.getContext('2d');
@@ -342,13 +342,13 @@ function spinBadge(x,y,direction,size=1) {
 }
 
 function iceRail(rock,x,y) {
-  at(x,y,vertical ? 0 : Math.PI/2,()=>{
-    const d = 100*rock.slide;
+  const angle = Math.atan2(rock.slide, rock.slideX || 0) - (vertical ? Math.PI/2 : 0);
+  at(x,y,angle,()=>{
+    const d = 100*Math.hypot(rock.slide, rock.slideX || 0);
     line(0,0,d,0,12,'#09385b');
     line(0,0,d,0,6,'#82f1ff');
     dot(d,0,8,white,'#094366',2);
-    const s = Math.sign(d);
-    poly([[d-2*s,-5],[d+5*s,0],[d-2*s,5]],'#155081');
+    poly([[d-2,-5],[d+5,0],[d-2,5]],'#155081');
   });
 }
 
@@ -494,7 +494,15 @@ function stone({rock, x, y, active, near, hull}, sample) {
     arc(0,0,r+4,-Math.PI/2,end,5,'#ff5826');
     arc(0,0,r+4,-Math.PI/2,end,2,'#fff2ad');
   });
-  if (gold && !rock.gate) at(x, y, vertical ? -Math.PI/2 : 0, () => {
+  if (rock.fly && sample.pivot !== rock) at(x,y,(vertical ? 0 : Math.PI/2) + (rock.fly > 0 ? Math.PI : 0),()=>{
+    // The arrow travels with the pad. A small contrail keeps it distinct
+    // from permanent gold, even when the flight hasn't started.
+    for (const s of [-1,1]) line(-r-18,8*s,-r-5,8*s,3,white);
+    line(-r-24,0,-r-6,0,2,white);
+    line(-10,0,4,0,4,'#7c3c10');
+    poly([[1,-9],[13,0],[1,9]],'#7c3c10');
+  });
+  if (gold && !rock.gate && !rock.fly) at(x, y, vertical ? -Math.PI/2 : 0, () => {
     const mark = '#814413';
     for (const p of [-6,2]) {
       line(p-2, -6, p+4, 0, 3, mark);
@@ -515,7 +523,7 @@ function shortTurn(sample, dial) {
   const exits = dial.minimum == null ? dial.next
     : dial.next.filter(b => b.minimum + 1 === dial.minimum);
   if (exits.length !== 1) return 0;
-  const incoming = sample.arcFor(dial, sample.pivot.x, sample.level(sample.pivot));
+  const incoming = sample.arcFor(dial, sample.pivotX, sample.level(sample.pivot));
   const outgoing = sample.arcFor(exits[0], dial.x, sample.level(dial));
   const bend = Math.sin(outgoing.bearing - (incoming.bearing + Math.PI));
   return outgoing.span && Math.abs(bend) > 1e-9 ? Math.sign(bend) : 0;
@@ -559,7 +567,7 @@ function forecast(run, sample, x, y, turn) {
   ctx.setLineDash([]);
   ctx.globalAlpha = 1;
   for (const b of sample.next) {
-    const { bearing, span } = sample.arcFor(b, run.pivot.x, sample.level(run.pivot));
+    const { bearing, span } = sample.arcFor(b, sample.pivotX, sample.level(run.pivot));
     const target = bearing + turn;
     const endSpan = b === run.pivot.sweep ? Math.min(span,Math.asin(sample.bar)) : span;
     if (!span) continue;
@@ -638,6 +646,13 @@ function surveyor(x, y, angle, flex, blink, face) {
       if (face==='miss') {
         line(a-2, -2, a+2, 2, 2, '#ff907d');
         line(a-2, 2, a+2, -2, 2, '#ff907d');
+      } else if (face==='hearts') {
+        const cx = side*5.4 + Math.cos(angle)*.8;
+        ctx.beginPath();
+        ctx.moveTo(cx,4.7);
+        ctx.bezierCurveTo(cx-9,-2.2,cx-2.3,-6.4,cx,-2.2);
+        ctx.bezierCurveTo(cx+2.3,-6.4,cx+9,-2.2,cx,4.7);
+        path('#ff7593','#ffcfcb',.8);
       } else if (face==='happy') {
         arc(a, 2.5, 2.8, Math.PI+.15, TAU-.15, 2.5, '#ffec96');
       } else if (blink) {
@@ -755,9 +770,31 @@ export function departure(run, shown, next) {
   const wake = (run.wake || []).filter(p => next.elapsed-p.time < fadeTime);
   for (const rock of [run.pivot, ...run.pivot.ahead]) {
     if (rock.id===next.pivot.id || next.pivot.ahead.has(rock)) continue;
-    wake.push({x:rock.x, y:shown.level(rock), r:shown.radius(rock), time:next.elapsed});
+    if (rock === run.pivot.flyTo && shown.departed > 0) continue;
+    const source = rock === run.pivot;
+    wake.push({ x:source ? shown.pivotX : rock.x, y:shown.level(rock), r:shown.radius(rock), time:next.elapsed,
+      push:source ? shown.heading + Math.PI : null, rock });
   }
   return wake;
+}
+
+// Only the pad just pushed off recoils. Move its spent shell and
+// fragments together along the reverse of the actual planted stride.
+function recoil(p, x, y, age, turn) {
+  if (quiet.matches || age >= fadeTime) return;
+  const t = age/fadeTime;
+  const d = 37*t*(2-t), angle = p.push + turn;
+  x += d*Math.cos(angle);
+  y += d*Math.sin(angle);
+  at(x,y,0,()=>{
+    const r = 100*p.r*(1-.35*t);
+    const skin = skinOf(p.rock);
+    ctx.globalAlpha = .86*(1-t*t);
+    if (skin>0 && skin<6) support(p.rock,r);
+    dot(0,0,r*.95,skin>0 && skin<6 ? faceColors(p.rock)[1] : '#daaa6b',ink,2);
+    dot(0,0,r*.81,null,'#ffffff66',2);
+  });
+  dissolve(x,y,p.r*100,age);
 }
 
 function dissolve(x,y,r,age) {
@@ -820,7 +857,10 @@ function focus(a) {
 let view, launch;
 function follow(run, age) {
   const { pivot, previous, period } = run;
-  const x = pivot.x, y = focus(pivot) + (run.engaged && pivot.shift || 0);
+  // Centre the rail, not its starting point. A backward glide must
+  // leave space for the red tip even on a second sweep.
+  const x = pivot.x + (pivot.slideX || 0)*.5;
+  const y = focus(pivot) + (run.engaged && pivot.shift || 0);
   if (!previous || !view) {
     launch = null;
     return view = { pivot, x, y, vx: 0, vy: 0 };
@@ -850,7 +890,7 @@ function seat(run, sample) {
   const duration = run.period < 2.25 ? .175 : .22;
   if (!contact || age >= duration || sample.hit || sample.reach > 1 || run.previous.reach > 1) return sample;
   const u = age/duration, offset = (1-u)**2*(1+2*u);
-  const x = pivot.x + (contact.x-pivot.x)*offset;
+  const x = sample.pivotX + (contact.x-pivot.x)*offset;
   const y = sample.level(pivot) + contact.dy*offset;
   const length = sample.reach + ((run.previous.reach || 1)-sample.reach)*offset;
   const tip = { x: x + length*Math.cos(sample.heading), y: y + length*Math.sin(sample.heading) };
@@ -863,7 +903,8 @@ export function draw(run, pose, time, fallTime, streak) {
   const { x: cx, y: cy } = follow(run, age + fallTime);
   const turn = vertical ? -Math.PI/2 : 0;
   // Keep the camera steady as the drifting pin and free foot move together.
-  const cross = a => 100*((a.drift || a.slide || a.shift ? sample.level(a) : a.y)-cy);
+  const cross = a => 100*((a.drift || a.slide || a.shift || a.fly ? sample.level(a) : a.y)-cy);
+  const along = a => 100*((a === pivot ? sample.pivotX : a.x)-cx);
   // Pull back over several strides before the first possible spring.
   // Use the continuous camera position, including during a landing pan.
   let inset = run.course.region===6 ? 174 : 145;
@@ -875,19 +916,21 @@ export function draw(run, pose, time, fallTime, streak) {
     h = canvas.height/zoom;
     inset += 29*wide;
   }
-  const sx = a => vertical ? w/2 + cross(a) : inset + 100*(a.x-cx);
-  const sy = a => vertical ? h-inset - 100*(a.x-cx) : h/2 + cross(a);
+  const sx = a => vertical ? w/2 + cross(a) : inset + along(a);
+  const sy = a => vertical ? h-inset - along(a) : h/2 + cross(a);
   const x = sx(sample), y = sy(sample), angle = sample.heading + turn;
   const now = quiet.matches ? 0 : time;
   // Reduced motion keeps only the essential, continuous follow. No parallax.
   const scroll = quiet.matches ? 0 : 100;
   landscape(run.course.region, now, scroll*(vertical?cy:cx), scroll*(vertical?-cx:cy));
   for (const p of run.wake || []) {
-    dissolve(sx(p),sy(p),p.r*100,run.elapsed+age+fallTime-p.time);
+    const since = run.elapsed+age+fallTime-p.time;
+    if (p.push != null) recoil(p,sx(p),sy(p),since,turn);
+    else dissolve(sx(p),sy(p),p.r*100,since);
   }
   if (region===3 || run.course.endless) {
     for (const a of [pivot,...pivot.ahead]) {
-      if (!a.slide) continue;
+      if (!a.slide && !a.slideX) continue;
       const track = { x:a.x, y:a.y };
       iceRail(a,sx(track),sy(track));
     }
@@ -925,6 +968,10 @@ export function draw(run, pose, time, fallTime, streak) {
   }
   const pads = [];
   for (const rock of pivot.ahead) {
+    if (rock === pivot.flyTo && sample.departed > 0) {
+      dissolve(sx(rock),sy(rock),rock.r*100,sample.departed);
+      continue;
+    }
     const u = sx(rock), v = sy(rock);
     // Let the canvas clip partial pads. Include the shadow and outer drift curls.
     const extent = rock.r*142 + 20;
@@ -968,7 +1015,7 @@ export function draw(run, pose, time, fallTime, streak) {
   const flex = !quiet.matches && (previous || mode==='miss') && compression < .19
     ? Math.sin(compression*Math.PI/.19)*(run.contact?.edge ? 9 : 6 + Math.min(streak, 5)*.6) : 0;
   const blink = now%3.3 > 3.17 || (run.contact?.edge && impact < .16);
-  const face = mode==='miss' ? 'miss' : mode==='clear' ||
+  const face = mode==='miss' ? 'miss' : streak >= 2 ? 'hearts' : mode==='clear' ||
     (run.contact?.perfect && impact < .29) ? 'happy' : '';
   const kick = sample.reach > 1 ? springKick(age+fallTime) : 0;
   compass(x, y, angle, side, !!sample.hit && mode==='swing', flex, blink, face, 100*(sample.length || sample.reach), kick);
