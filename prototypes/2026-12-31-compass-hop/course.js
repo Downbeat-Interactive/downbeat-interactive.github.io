@@ -75,6 +75,26 @@ function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.
     gold.turn = side;
     return gold;
   }
+  // Board the gold ferry, then ride across to the far landing. The
+  // stationary bank is reachable both before boarding and on the return.
+  // A paired ferry shuttles against the first one, closing the gap.
+  function ferry(side, paired = false) {
+    const { x, y, id } = end;
+    end.turn = side;
+    end.channel = id;
+    const rider = stone(x+.94, y-side*.28, .345, true, side*.47);
+    rider.turn = side;
+    rider.channel = id;
+    const far = stone(x+1.90, y-side*(paired ? .83 : .94), .34, true, paired ? -side*.33 : 0);
+    far.turn = -side;
+    if (paired) far.channel = id;
+
+    stone(x+.26, y+side*.97, .36).turn = side;
+    stone(x+1.18, y+side*.89, .375).turn = side;
+    stone(x+2.32, y+side*.84, .36).turn = side;
+    end = stone(x+2.64, y-side*.20, .39);
+    return far;
+  }
   // The purple inside turn commits to a close catch (~.66 spans).
   // From purple the middle of the ordinary bank is ~1.25 spans away:
   // reachable at normal stride, beyond the .74 sweep even at the rim.
@@ -170,7 +190,7 @@ function crossing(name, length, hint, layout, pace = 2.98, gain = .55, wave = 2.
     for (const pad of series) pad.rush = gate;
     last.junction = gate;
   }
-  layout({ stride, fork, flyby, stone, zigzag, rail, dial, pulse, inside, vault, relay, sprint, chargeFork });
+  layout({ stride, fork, flyby, ferry, stone, zigzag, rail, dial, pulse, inside, vault, relay, sprint, chargeFork });
   end = stones.at(-1);
   // Build the route graph at full reach.
   for (const a of stones.slice().sort((a, b) => b.x-a.x)) {
@@ -360,20 +380,20 @@ const originals = [
     fork(-1, 1.76, .30).crumble = true;
     rail(.39, 23); stride(-10, .37);
   }, 1.88, .32),
-  crossing('Slalom', 94, 'Lean through the gates', ({ stride, rail, fork, zigzag }) => {
+  crossing('Slalom', 103, 'Cross the opposing floes', ({ stride, rail, fork, zigzag, ferry }) => {
     stride(-10, .40);
     rail(-.46, 15); rail(.47, -12); stride(10, .32);
     fork(-1, 1.8, .29, .15);
     // Opposite diagonal pushes take a slalom line through two drifting gates.
     rail(.34, 32, -.24); stride(-28, .33, .11, .84).turn = -1;
     rail(-.34, -8, .25); stride(-13, .345, -.13, 1.15);
-    fork(1, 1.76, .305).turn = -1;
+    stride(0, .36); ferry(-1, true);
     rail(.44, 12); rail(-.48, -12); stride(0, .32);
     const cut = fork(-1, 1.76, .31, -.15);
     cut.crumble = true;
     stride(0, .35); zigzag(2, 38, .32); rail(-.38); stride(13, .36);
   }, 1.76, .32),
-  crossing('Fracture', 106, 'Chase the cracks or go wide', ({ stride, rail, zigzag, fork, flyby }) => {
+  crossing('Fracture', 127, 'Ride the cracked return', ({ stride, rail, zigzag, fork, flyby, ferry }) => {
     stride(0, .40);
     rail(.47); rail(-.48, 6); rail(.44, -9);
     stride(3, .33); fork(1, 1.77, .33, .14).crumble = true;
@@ -386,8 +406,11 @@ const originals = [
     zigzag(2, 35, .32); stride(0, .34);
     fork(-1, 1.8, .315, 0, 1, 1, true);
     rail(-.4, -15); stride(12, .35, .18);
+    // Commit to the breaking far floe or ride back to the fixed bank.
+    stride(0, .37).tempo = 1.36;
+    ferry(1, true).crumble = true;
     zigzag(2, 40, .335); stride(0, .365);
-  }, 1.65, .32),
+  }, 1.65, .36),
   // Sunken Court. Each wing sets the spin until the next dial.
   crossing('Gates', 68, 'Pick a turn on the dial', ({ stride, dial, fork }) => {
     stride(0, .40); dial(0);
@@ -445,7 +468,7 @@ const originals = [
     pair.crumble = true;
     pulse(18,.2,.11); stride(-24,.35);
   }, 1.67, .32, 1.19),
-  crossing('Tempest', 96, 'Chase the eye of the storm', ({ stride, pulse, zigzag, fork, flyby }) => {
+  crossing('Tempest', 163, 'Chase the eye of the storm', ({ stride, pulse, zigzag, fork, flyby }) => {
     stride(0, .39); pulse(4, .3, .105);
     zigzag(4, 43, .385, 0);
     pulse(-4, .4); stride(0, .345);
@@ -459,8 +482,20 @@ const originals = [
     stride(24, .37); flyby(1, .37).phase = .15;
     stride(-17, .35, .15); stride(19, .34, -.15);
     stride(0, .36); fork(1, 1.76, .36, .18).phase = .55;
-    stride(-12, .37);
-  }, 1.57, .30, 1.19),
+    // A fast bank wraps around the eye. The two drifting gold pads
+    // move apart before the return, with a fixed three-pad way around.
+    stride(-12, .37).tempo = 1.16;
+    zigzag(4, 36, .38);
+    stride(-29, .37).turn = -1; stride(31, .37); stride(0, .38);
+    fork(-1, 1.8, .37, .105, 1).phase = .35;
+
+    // One broader turn to spot the opposite fly-by, then accelerate
+    // through the solid shoulders instead of rushing a shrinking core.
+    stride(32, .38).tempo = 2.02;
+    zigzag(2, 39, .38);
+    stride(-18, .37); flyby(-1, .385).phase = .65;
+    zigzag(2, 23, .38); zigzag(4, 39, .38); stride(-16, .40);
+  }, 1.57, .54, 1.19),
   crossing('Vault', 99, 'Spring over the long bank', ({ stride, vault, zigzag }) => {
     // Read a single launch from either side before linking two in a row.
     stride(0, .43); vault(1, false, .32);
@@ -477,13 +512,25 @@ const originals = [
     vault(-1, true); stride(0, .36);
     relay(-1); stride(14, .35);
   }, 1.82, .29),
-  crossing('Rush', 119, 'Chain 3 first passes', ({ stride, sprint, relay, vault, inside }) => {
+  crossing('Rush', 208, 'Chain 3 first passes', ({ stride, sprint, relay, vault, inside, chargeFork, zigzag }) => {
     stride(0, .39); sprint(6, 40);
     stride(0, .36); inside(-1, true);
     relay(1, true); stride(4, .30);
     sprint(4, 46); stride(0, .34);
-    vault(1, true, .28); stride(0, .36);
-  }, 1.72, .27),
+    vault(1, true, .31); stride(0, .36);
+
+    // Choose whether to power the shortcut. The first lane flows into
+    // the close turn, the outside lane gives more room to line up.
+    chargeFork(-1); stride(0, .37);
+    inside(1); stride(0, .36).tempo = 1.12;
+    zigzag(2, 31, .38); zigzag(2, 41, .375);
+    stride(-21, .36).turn = -1;
+    stride(24, .37); stride(0, .37);
+    // Carry a long run of catches through the last gate, then change
+    // the spacing immediately after the shortcut.
+    sprint(6, 36); stride(0, .36); zigzag(2, 24, .38);
+    stride(0, .40);
+  }, 1.73, .67),
 ];
 
 // Three additional crossings per region.
@@ -555,7 +602,7 @@ const additions = [
       pulse(4,.25); zigzag(2,41,.40,.5); stride(-4,.34,.21);
       pulse(-23,.6); zigzag(4,58.5,.40,.25); stride(32,.36);
     }, 1.83,.31,1.23),
-    crossing('Monsoon', 98, 'Catch the two passing eyes', ({ stride, zigzag, pulse, fork, flyby }) => {
+    crossing('Monsoon', 167, 'Catch the two passing eyes', ({ stride, zigzag, pulse, fork, flyby, stone }) => {
       stride(0,.40); zigzag(4,42,.385,.2); stride(0,.34);
       fork(-1,1.8,.38,.13,0,1.11).phase = .2;
       stride(-15,.36); flyby(-1,.37).phase = .65;
@@ -566,8 +613,29 @@ const additions = [
       // The wind turns through the last passing eye into a rapid exit.
       pulse(0,.55,.13); stride(0,.355,-.18); stride(18,.34);
       flyby(1,.37).phase = .2;
-      stride(18,.35); zigzag(4,39,.38,.65); stride(0,.35);
-    }, 1.8,.31,1.25),
+      stride(18,.35); zigzag(4,39,.38,.65);
+      // Both wind lanes earn the same medal. Catch the early reversing
+      // side for an accelerated return or ride the later broad pair.
+      const bank = stride(0,.37);
+      const early = stride(-36,.35,-.13);
+      early.turn = -1;
+      early.tempo = 1.10;
+      stone(early.x,bank.y+.59,.405,false,.11);
+      const returnPad = stride(0,.36,-.13);
+      returnPad.turn = -1;
+      stone(returnPad.x,bank.y+.59,.39,false,.11);
+      stride(36,.38);
+
+      // The wind rises in pairs. Read the second angle before choosing
+      // the moving gold line, then cross the current in reverse.
+      zigzag(2, 39, .37); zigzag(2, 26, .38);
+      stride(0,.37); fork(1,1.77,.38,-.12,1).phase = .45;
+      stride(17,.36,.14); stride(-24,.38,-.095).turn = -1;
+      stride(31,.375); stride(-32,.36).turn = -1;
+      stride(0,.38); fork(-1,1.8,.385,.15).phase = .16;
+      stride(-14,.385); zigzag(2,34,.385);
+      stride(-27,.38,.12); stride(31,.385,-.12); stride(-11,.40);
+    }, 1.78,.68,1.25),
   ],
   [
     crossing('Winder', 101, 'Purple takes the inside line', ({ stride, inside, vault }) => {
@@ -586,7 +654,7 @@ const additions = [
       vault(-1,true,.28); stride(0,.36);
       zigzag(2, 25, .33); chargeFork(1); stride(-6,.37);
     }, 1.76,.29),
-    crossing('Dynamo', 153, 'Link the machines', ({ stride, vault, inside, chargeFork, relay, sprint, zigzag }) => {
+    crossing('Dynamo', 245, 'Link the machines', ({ stride, vault, inside, chargeFork, relay, sprint, zigzag, fork }) => {
       // Charge, then choose between the vault and the wide approach to the gear.
       stride(0,.41); chargeFork(-1);
       stride(0,.35); vault(1); stride(0,.35); relay(-1,true);
@@ -597,10 +665,25 @@ const additions = [
       vault(-1,true,.28); stride(0,.35); inside(1);
       stride(0,.34); chargeFork(1);
 
-      // Two launches, two quick cuts and a last run across the gap.
-      stride(0,.34); vault(1,true,.28); stride(0,.34);
+      // A linked launch shrinks to the close stride and opens back out.
+      stride(0,.34); vault(1,true,.315); stride(0,.34);
       zigzag(2,40,.34); stride(0,.33); inside(-1,true); stride(0,.39);
-    }, 1.70,.31),
+
+      // Open the last gear on the approach, or stay on the fixed bank.
+      // The two exits feed a longer arc before the fast reverse pair.
+      relay(1,true); stride(12,.36);
+      zigzag(2,25,.36); stride(27,.38).tempo = 1.07;
+      stride(-34,.36).turn = -1; stride(33,.37); stride(0,.375);
+      sprint(4, 39); stride(0,.37);
+
+      // The close cut trades a wide shoulder for a very short return.
+      // Move between banks one last time at full speed.
+      inside(1); stride(4,.38);
+      zigzag(2,34,.38); stride(0,.38);
+      fork(-1,1.8,.37,0,1).turn = -1;
+      stride(16,.38); stride(-38,.38).turn = -1; stride(30,.39);
+      stride(-18,.37).turn = -1; stride(36,.385); stride(0,.405);
+    }, 1.71,.75),
   ]
 ];
 
@@ -627,10 +710,17 @@ const revised = {
   Fracture:[25,26], Gates:[10,10], Vesper:[20,20], Solstice:[15,15], Surge:[11,11],
   Tandem:[20,21], Squall:[21,24], Thunder:[18,25], Tempest:[18,21], Monsoon:[20,24],
 };
+// Previous hop ranges on 2a06cfb5. Give the new ice and speed courses their
+// own layouts without moving the old, name-keyed records out of history.
+const extended = {
+  Floes:[20,22], Slalom:[22,25], Fracture:[29,32],
+  Tempest:[26,31], Monsoon:[28,34], Rush:[29,36], Dynamo:[48,61],
+};
 for (const course of courses) {
-  if (!revised[course.name]) continue;
-  course.revision = 2;
-  [course.previousMinimum, course.previousMaximum] = revised[course.name];
+  const prior = extended[course.name] || revised[course.name];
+  if (!prior) continue;
+  course.revision = extended[course.name] ? 3 : 2;
+  [course.previousMinimum, course.previousMaximum] = prior;
 }
 
 // These old routes end before the new minimum. Back up their genuine
@@ -702,7 +792,15 @@ export function pose(run) {
   // is shared, so only the run stores whether the gear was engaged.
   const u = Math.min(1,age/.36);
   const lift = pivot.gear ? u*u*(3-2*u) : run.engaged ? 1 : 0;
+  // The ferry starts when its approach becomes active. One trip per
+  // revolution gives a repeatable first pass, even on a later pass.
+  // Preserve the exact position when the moving target becomes the pin.
+  const trip = (contact?.trip || 0) + age/period;
   function level(b) {
+    if (b.channel !== undefined && b.drift) {
+      const t = b.channel === pivot.channel ? trip : 0;
+      return b.y - b.drift*Math.cos(TAU*(t+.095));
+    }
     if (b.fly) {
       if (b === pivot) return b.y + contact.offset*Math.max(0,1-age/.24)**2;
       return b.y + b.fly*(b === flight ? travel : .52);
@@ -857,6 +955,9 @@ export function plant(run, sample) {
     mode: hit === course.end ? 'clear' : 'swing',
   };
   if (hit.fly) landed.contact.offset = level(hit)-hit.y;
+  if (hit.channel !== undefined && hit.drift) {
+    landed.contact.trip = ((run.contact?.trip || 0) + run.age/run.period)%1;
+  }
   if (hit.gear || run.engaged) landed.engaged = true;
   if (hit.crumble) landed.breakAt = breakTime(landed);
   return landed;

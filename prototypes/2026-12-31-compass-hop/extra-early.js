@@ -190,11 +190,11 @@ export function buildEarlyExtras(crossing) {
         rail(.31, 12, .26); stride(9, .39, 0, 1.12);
       }, 2.07, .32),
 
-      // Two islands pass each other. Pick a drifting entry, then ride
-      // a diagonal slide back onto firm ice before the next split.
-      crossing('Floes', 87, 'Cut between moving floes', ({ stride, fork, rail, zigzag, stone }) => {
-        stride(0, .42); rail(-.38, 12); stride(8, .37);
-        fork(1, 1.74, .30).slide = .39;
+      // Approach the first ferry from steady ground. The far bank
+      // stays still while the gold pin carries the player across.
+      crossing('Floes', 92, 'Ride gold across the channel', ({ stride, fork, rail, zigzag, stone, ferry }) => {
+        stride(0, .42); ferry(1);
+        rail(-.38, 12); stride(8, .37);
         const shelf = stride(0, .36, .14);
         const floe = stride(36, .36, -.15);
         stone(floe.x, shelf.y-.58, .34, false, -.15).turn = -1;
